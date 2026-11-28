@@ -20,7 +20,7 @@ from models import SupplierBoardOrderLine
 from models import SupplierBoardSection, SupplierBoardCardSection
 from tools.supplier_board_sections import rich_text, validate_section, section_colors
 from tools.supplier_card_files import card_payload, card_metadata, validate_attachments
-from models import SupplierBoardAttachment
+from models import SupplierBoardAttachment, ActivityPhoto, ActivityAttachment
 import re
 
 
@@ -86,6 +86,19 @@ def board_data():
         SupplierArrival.created_at.desc(),SupplierArrival.id.desc()).all() if card_ids else []
     latest_arrival_by_card={}
     for arrival in arrivals: latest_arrival_by_card.setdefault(arrival.card_id,arrival)
+    lot_photos = {}
+    for model, file_kind in [(ActivityPhoto, 'photos'), (ActivityAttachment, 'attachments')]:
+        files = db.session.query(model, SupplierArrival.card_id, SupplierArrival.received_on, OperationalActivity.cycle).join(
+            OperationalActivity, model.activity_id == OperationalActivity.id).join(
+            SupplierArrival, OperationalActivity.arrival_id == SupplierArrival.id).filter(
+            SupplierArrival.card_id.in_(card_ids), OperationalActivity.kind == 'lots')
+        if model is ActivityAttachment:
+            files = files.filter(ActivityAttachment.purpose == 'result', ActivityAttachment.mimetype.like('image/%'))
+        for item, card_id, received_on, cycle in files.order_by(SupplierArrival.id, model.id):
+            lot_photos.setdefault(card_id, []).append(dict(
+                id=f'{file_kind}-{item.id}', label=item.label if file_kind == 'photos' else item.filename,
+                received_on=received_on.isoformat(), previous_cycle=item.cycle != cycle,
+                url=url_for('supplier_orders.lot_photo', card_id=card_id, file_kind=file_kind, file_id=item.id)))
     arrival_ids={arrival.id for arrival in latest_arrival_by_card.values()}
     tasks_by_arrival={}
     if arrival_ids:
@@ -97,7 +110,29 @@ def board_data():
                 owner=' '.join(filter(None,[task.owner.name,task.owner.surname])) if task.owner_id and task.owner else None,
             ))
     return jsonify(ok=True, columns=[dict(id=c.id, name=c.name, is_terminal=c.is_terminal) for c in columns],
-                   cards=[_supplier_card_dict(card, supplier_names, tasks_by_arrival.get(latest_arrival_by_card.get(card.id).id, []) if card.id in latest_arrival_by_card else []) for card in cards], sections=_section_definitions())
+                   cards=[dict(_supplier_card_dict(card, supplier_names, tasks_by_arrival.get(latest_arrival_by_card.get(card.id).id, []) if card.id in latest_arrival_by_card else []), lot_photos=lot_photos.get(card.id, [])) for card in cards], sections=_section_definitions())
+
+
+@supplier_orders_bp.get('/api/board/cards/<int:card_id>/lots/<file_kind>/<int:file_id>')
+@role_required('office')
+def lot_photo(card_id, file_kind, file_id):
+    from flask import abort
+    from tools.activity_photos import photo_path
+    model = {'photos': ActivityPhoto, 'attachments': ActivityAttachment}.get(file_kind)
+    if model is None: abort(404)
+    item = model.query.join(OperationalActivity, model.activity_id == OperationalActivity.id).join(
+        SupplierArrival, OperationalActivity.arrival_id == SupplierArrival.id).filter(
+        model.id == file_id, SupplierArrival.card_id == card_id, OperationalActivity.kind == 'lots').first_or_404()
+    if model is ActivityPhoto:
+        path = photo_path(item.storage_name)
+        if not path.is_file(): abort(404)
+        response = send_file(path, mimetype='image/jpeg', max_age=0)
+    else:
+        if item.purpose != 'result' or not item.mimetype.startswith('image/'): abort(404)
+        response = send_file(BytesIO(item.content), mimetype=item.mimetype, download_name=item.filename, max_age=0)
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 def _section_definitions():

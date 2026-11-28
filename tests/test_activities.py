@@ -72,6 +72,38 @@ class ActivityTests(unittest.TestCase):
     def image(self):
         output=BytesIO();Image.new('RGB',(10,10),'red').save(output,format='PNG');output.seek(0);return output
 
+    def test_lot_photos_remain_available_on_card_and_context_reaches_existing_tasks(self):
+        self.arrival()
+        card=db.session.get(board.SupplierBoardCard,self.card['id'])
+        card.order_text='12 bottiglie Rosso\n6 bottiglie Bianco'
+        card.notes='Controllare integrità cartoni'
+        card.transmission_notes='Consegnare in magazzino'
+        db.session.commit()
+        self.login(2)
+        rows=self.rows();lots=next(row for row in rows if row['kind']=='lots')
+        for row in rows:
+            detail=self.client.get(f"/activities/api/{row['id']}").json['activity']
+            context={item['label']:item['text'] for item in detail['source_context']}
+            self.assertEqual(context['Ordine'],card.order_text)
+            self.assertEqual(context['Note scheda'],card.notes)
+        uploaded=self.upload(lots)
+        self.assertEqual(uploaded.status_code,201,uploaded.json)
+        completed=self.act(uploaded.json['activity'],'complete')
+        self.assertEqual(completed.status_code,200,completed.json)
+        self.login(1)
+        response=self.client.get('/supplier-orders/api/board')
+        self.assertEqual(response.status_code,200)
+        photos=response.json['cards'][0]['lot_photos']
+        self.assertEqual(len(photos),1)
+        photo=self.client.get(photos[0]['url'])
+        self.assertEqual(photo.status_code,200)
+        self.assertEqual(photo.mimetype,'image/jpeg');photo.close()
+        self.assertEqual(self.client.get(photos[0]['url'].replace(f"cards/{card.id}/",'cards/999/')).status_code,404)
+        self.arrival(key='second-delivery-456')
+        self.assertEqual(len(self.client.get('/supplier-orders/api/board').json['cards'][0]['lot_photos']),1)
+        self.login(4)
+        self.assertEqual(self.client.get(photos[0]['url'],headers={'Content-Type':'application/json'}).status_code,403)
+
     def upload(self,row,label='Prodotto A, lotto 123'):
         return self.client.post(f"/activities/api/{row['id']}/photos",data={'revision':str(row['revision']),'label':label,'photo':(self.image(),'lotto.png')},content_type='multipart/form-data',headers={'X-Requested-With':'XMLHttpRequest'})
 

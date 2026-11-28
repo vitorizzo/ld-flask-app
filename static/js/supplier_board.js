@@ -25,6 +25,10 @@
   const attachments=card.attachments||[];if(!attachments.length)return '';
   return `<div class="supplier-board-attachments" aria-label="Allegati scheda"><strong>Allegati</strong>${attachments.map(file=>`<a href="${esc(file.url)}" download="${esc(file.filename)}" aria-label="Scarica allegato ${esc(file.filename)}">${esc(file.filename)}</a>`).join('')}</div>`;
  }
+ function lotPhotos(card){
+  const photos=card?.lot_photos||[];
+  return photos.length?`<section class="supplier-lot-photos"><strong>Foto dei lotti (${photos.length})</strong><div>${photos.map(photo=>`<a href="${esc(photo.url)}" target="_blank" rel="noopener"><img src="${esc(photo.url)}" alt="${esc(photo.label)}" loading="lazy"><span>${esc(photo.label)} · ${esc(photo.received_on)}${photo.previous_cycle?' · lavorazione precedente':''}</span></a>`).join('')}</div></section>`:'';
+ }
  function render() {
   SupplierBoardSections.disposeHints();
   const query = $('supplierFilter').value.trim().toLocaleLowerCase();
@@ -39,7 +43,7 @@
     <div class="supplier-section-badges">${SupplierBoardSections.badges(card)}</div>
     ${activityBadges(card)}
     ${card.order_pdf_url?`<a class="supplier-card-pdf-link" href="${esc(card.order_pdf_url)}" target="_blank" rel="noopener">PDF ordine allegato</a>`:''}
-    ${cardAttachments(card)}
+    ${cardAttachments(card)}${lotPhotos(card)}
     <div class="supplier-card-footer"><label class="visually-hidden" for="supplierMove${card.id}">Sposta ${esc(card.title)}</label><select class="form-select" id="supplierMove${card.id}" data-move="${card.id}">${options(card.column_id)}</select></div>
    </article>`).join('') || '<div class="kiosk-empty">Nessuna scheda</div>'}</div></div>`).join('');
   $('supplierColumnTabs').querySelectorAll('button').forEach(button=>button.onclick=()=>{
@@ -75,6 +79,7 @@
   $('supplierCardArrival').hidden=!card||card.is_draft||card.is_archived;
   $('supplierCardArrival').dataset.cardId=card?.id||'';
   if($('supplierCardActivityBadges'))$('supplierCardActivityBadges').innerHTML=card?activityBadges(card):'';
+  if($('supplierCardLotPhotos'))$('supplierCardLotPhotos').innerHTML=lotPhotos(card);
   $('supplierCardDelete').hidden = !card;
   $('supplierCardEditOrder').hidden = !card?.order_edit_url || card.is_archived;
   if (card?.order_edit_url) $('supplierCardEditOrder').href = card.order_edit_url;

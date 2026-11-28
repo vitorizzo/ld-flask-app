@@ -1,3 +1,11 @@
+## 2026-11-28 - Foto lotti nella scheda e testo condiviso con le attivit?
+
+- La bacheca e il dettaglio scheda mostrano le foto delle attivit? lotti con anteprima/apertura diretta, data arrivo e indicazione dei cicli precedenti. Include tutti gli arrivi della scheda, anche se un arrivo successivo sostituisce i badge. Comprende ActivityPhoto e gli allegati immagine di esito.
+- GET /supplier-orders/api/board/cards/<card_id>/lots/<file_kind>/<file_id>: accesso office tramite il decoratore esistente, verifica appartenenza alla scheda e attivit? lots, private/no-store. Non dipende dalla visibilit? personale dell'attivit?; nessuna copia dei file.
+- Il dettaglio delle attivit? di arrivo espone source_context: testo ordine, note scheda/trasmissione, sezioni in testo semplice e righe ordine con quantit?. Lettura corrente dalla scheda, anche per attivit? gi? create; non ? uno snapshot. Gli allegati continuano a essere selezionati alla creazione.
+- Verifiche: 25 test attivit? passati, incluso upload/completamento/apertura foto dalla scheda, accesso negato, appartenenza, secondo arrivo e testo nelle tre attivit? preesistenti. Sintassi JS e diff check OK. Suite test_supplier_board.py non eseguibile con la fixture attuale: i ruoli SimpleNamespace non espongono id richiesto dal decoratore; 9 errori in 5 test. QA visiva e deploy non eseguiti.
+- Nessuna migrazione. Attivazione: aggiornare codice e riavviare web; verificare su dispositivo le foto gi? salvate e il testo ordine. File foto devono essere presenti nell'instance storage gi? usato dalle attivit?.
+
 ## Bacheca fornitori e attività all'arrivo (2026-10-24)
 
 - Alla conferma `Merce arrivata`, la scheda passa a `In Attesa dei lotti` se è selezionato l'invio dei lotti; senza quell'attività passa a `Da Caricare`. Il cambio colonna aggiorna la revisione nello stesso commit dell'arrivo.

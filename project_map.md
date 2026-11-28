@@ -1,3 +1,10 @@
+## Foto lotti e contesto scheda nelle attivit? (2026-11-28)
+
+- routes/supplier_orders.py: board_data espone lot_photos da tutti gli arrivi, foto e immagini di esito; endpoint protetto office /api/board/cards/<card_id>/lots/<file_kind>/<file_id> per aprirle con verifica appartenenza e no-store.
+- static/js/supplier_board.js, static/css/supplier_board.css, templates/supplier_orders/board.html: anteprime lotti nella bacheca e nella modale scheda.
+- tools/activities.py: activity_data(detail=True) espone source_context letto dalla scheda collegata (ordine, note, sezioni, righe ordine). static/js/activities.js lo mostra automaticamente, anche per attivit? esistenti. Nessun nuovo modello o migrazione; allegati selezionati nel flusso esistente.
+- tests/test_activities.py: regressione completa foto e testo condiviso; dettagli verifiche/attivazione in status.md.
+
 ## Arrivo fornitori: colonne, allegati e destinatari attivitÃ  (2026-10-24)
 
 - `routes/activities.py` sposta la scheda in `In Attesa dei lotti` quando l'arrivo include l'attivitÃ  lotti, altrimenti in `Da Caricare`; la revisione scheda viene aggiornata nello stesso commit dell'arrivo.

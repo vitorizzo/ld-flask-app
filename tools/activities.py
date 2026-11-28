@@ -116,6 +116,21 @@ def activity_data(row, user, detail=False):
         source=dict(id=arrival.id,label=arrival.label,reference=arrival.reference,received_on=arrival.received_on.isoformat(),
                     partial=arrival.partial,note=arrival.note,card_id=arrival.card_id) if arrival else None)
     if detail:
+        from models import SupplierBoardCard
+        from tools.supplier_board_sections import rich_text
+        card = db.session.get(SupplierBoardCard, arrival.card_id) if arrival and arrival.card_id else None
+        context = []
+        if card:
+            for label, text in [('Ordine', card.order_text), ('Note scheda', card.notes), ('Note di trasmissione', card.transmission_notes)]:
+                if text and text.strip(): context.append(dict(label=label, text=text))
+            for section in sorted(card.sections, key=lambda item: (item.section.order_index, item.section_id)):
+                text = rich_text(section.content_html)[1]
+                if text.strip(): context.append(dict(label=section.section.name, text=text))
+            if card.order_lines:
+                context.append(dict(label='Prodotti ordinati', text='\n'.join(
+                    f'{line.order_description or line.description} · {line.supplier_code or line.matrix_code} · Quantità: {line.quantity}'
+                    for line in card.order_lines if line.quantity > 0)))
+        data['source_context'] = context
         data['role_ids'] = [t.role_id for t in row.targets]
         data['result_recipients']['role_ids'] = [t.role_id for t in row.result_roles]
         child_rows=visible_query(user,include_results=True).filter_by(parent_id=row.id).order_by(OperationalActivity.completed_at.desc(),OperationalActivity.id).all()
