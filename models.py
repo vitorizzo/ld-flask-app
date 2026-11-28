@@ -1247,6 +1247,32 @@ class ActivityPhoto(db.Model):
     activity = db.relationship('OperationalActivity', backref=db.backref('photos', cascade='all, delete-orphan', order_by='ActivityPhoto.id'))
 
 
+class HolidayOrderColumn(db.Model):
+    __tablename__ = 'holiday_order_columns'
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(64), nullable=False)
+    order_index = db.Column(db.Integer, nullable=False)
+    is_terminal = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+
+
+class HolidayOrderCard(db.Model):
+    __tablename__ = 'holiday_order_cards'
+    id = db.Column(db.Integer, primary_key=True)
+    column_id = db.Column(db.Integer, db.ForeignKey('holiday_order_columns.id', ondelete='RESTRICT'), nullable=False, index=True)
+    title = db.Column(db.String(200), nullable=False)
+    customer = db.Column(db.String(200), nullable=False, default='')
+    phone = db.Column(db.String(80), nullable=False, default='')
+    holiday = db.Column(db.String(100), nullable=False, default='')
+    reference = db.Column(db.String(160), nullable=False, default='')
+    expected_date = db.Column(db.Date)
+    order_text = db.Column(db.Text, nullable=False, default='')
+    notes = db.Column(db.Text, nullable=False, default='')
+    is_archived = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    revision = db.Column(db.Integer, nullable=False, default=1, server_default='1')
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class SupplierBoardColumn(db.Model):
     __tablename__ = "supplier_board_columns"
     id = db.Column(db.Integer, primary_key=True)

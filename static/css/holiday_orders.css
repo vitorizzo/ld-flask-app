@@ -1,0 +1,6 @@
+.holiday-orders-page .supplier-board-filters select { width:auto; max-width:100%; }
+.holiday-orders-page .holiday-badge { background:var(--ld-surface); color:var(--ld-text); padding:.2em .5em; border:1px solid var(--ld-border); border-radius:var(--ld-radius); display:inline-block; margin:.3em 0; }
+#holidayModal.modal { z-index:12110 !important; }
+body.holiday-modal-open .modal-backdrop.show { z-index:12100 !important; }
+#holidayArchive[hidden] { display:none !important; }
+@media(max-width:600px) { .holiday-orders-page .supplier-board-head { align-items:flex-start; flex-direction:column; } .holiday-orders-page .supplier-board-filters select { width:100%; } #holidayModal .supplier-card-fields { grid-template-columns:1fr; } }

@@ -1,3 +1,11 @@
+## 2026-11-28 - Prima bacheca ordini festivit?
+
+- Nuova /holiday-orders/board con shell/tema/modali e layout colonne condivisi con le bacheche esistenti. Creazione/modifica manuale schede, ricerca nei testi, filtro festivit?/edizione, data prevista, cliente/recapito/riferimento, ordine e note; spostamento via selettore o drag desktop, archiviazione/ripristino.
+- HolidayOrderColumn e HolidayOrderCard indipendenti dalle bacheche clienti/fornitori. Salvataggi con revisione obbligatoria e lock su scheda; accesso office con policy funzioni esistente. Nessuna automazione, sincronizzazione Slack/Trello o creazione attivit? collegata nella prima bozza.
+- Migrazione z5a6b7c8d9e0 dopo z4f5a6b7c8d9: due tabelle, indice, quattro colonne iniziali Da preparare / In preparazione / Pronti / Consegnati e menu Ordini festivit? con riferimento al ruolo office.
+- Verifiche: 5 test dedicati passati per CRUD/spostamento/archivio/ripristino, conflitto revisione, validazione senza scritture, permessi, compilazione template e migrazione con seed/menu/downgrade. Sintassi JS/Python, head Alembic unico e diff check OK. QA visiva su browser/dispositivo non eseguita.
+- Nessun deploy o migrazione sul database operativo eseguito. Attivazione: aggiornare codice, flask db upgrade, riavvio web. Prossima ripartenza: rivedere la prima bozza con l'utente e definire colonne e funzionamento specifici.
+
 ## 2026-11-28 - Foto lotti nella scheda e testo condiviso con le attivit?
 
 - La bacheca e il dettaglio scheda mostrano le foto delle attivit? lotti con anteprima/apertura diretta, data arrivo e indicazione dei cicli precedenti. Include tutti gli arrivi della scheda, anche se un arrivo successivo sostituisce i badge. Comprende ActivityPhoto e gli allegati immagine di esito.

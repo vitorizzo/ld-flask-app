@@ -1,3 +1,10 @@
+## Bacheca ordini festivit? (2026-11-28)
+
+- models.py: HolidayOrderColumn/HolidayOrderCard con colonna, titolo, cliente/recapito, festivit?, data, riferimento, ordine/note, archivio e revisione. Schema indipendente; migrazione z5a6b7c8d9e0 aggiunge quattro colonne iniziali e menu con minimum_role_id office.
+- routes/holiday_orders.py registrato da tools/app_factory.py su /holiday-orders: GET /board, GET /api/board, POST /api/board/cards, PUT /api/board/cards/<id>. Decoratore office e controllo concorrenza con revisione/lock.
+- templates/holiday_orders/board.html, static/js/holiday_orders.js, static/css/holiday_orders.css: bacheca responsive con CSS condivisi kiosk_overview/supplier_board/ld_modal, filtro festivit? e ricerca, editor standard montato nel body con lifecycle shown/hidden, archivio/ripristino e drag/selettore colonne.
+- tests/test_holiday_orders.py: API, permessi, validazioni, conflitti, template, migrazione/seed/menu/downgrade. Prima bozza manuale, funzionamento da concordare successivamente.
+
 ## Foto lotti e contesto scheda nelle attivit? (2026-11-28)
 
 - routes/supplier_orders.py: board_data espone lot_photos da tutti gli arrivi, foto e immagini di esito; endpoint protetto office /api/board/cards/<card_id>/lots/<file_kind>/<file_id> per aprirle con verifica appartenenza e no-store.
