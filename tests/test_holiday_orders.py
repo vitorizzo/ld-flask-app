@@ -8,7 +8,8 @@ from sqlalchemy import create_engine, text
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from extensions import db
-from models import HolidayOrderColumn, HolidayOrderCard, HolidayOrderProposal, HolidayOrderProgress, Role, FunctionAccessPolicy
+from models import (HolidayOrderColumn, HolidayOrderCard, HolidayOrderProposal, HolidayOrderProgress,
+                    HolidayOrderSection, HolidayOrderCardSection, Role, FunctionAccessPolicy)
 from routes.holiday_orders import holiday_orders_bp
 import test_supplier_board  # SQLite compiler for the project's JSONB types.
 
@@ -19,7 +20,9 @@ class HolidayOrderTests(unittest.TestCase):
         self.app.config.update(TESTING=True,SQLALCHEMY_DATABASE_URI='sqlite://')
         db.init_app(self.app);self.app.register_blueprint(holiday_orders_bp,url_prefix='/holiday-orders')
         self.ctx=self.app.app_context();self.ctx.push()
-        db.metadata.create_all(db.engine,tables=[m.__table__ for m in [Role,FunctionAccessPolicy,HolidayOrderColumn,HolidayOrderCard,HolidayOrderProposal,HolidayOrderProgress]])
+        db.metadata.create_all(db.engine,tables=[m.__table__ for m in [Role,FunctionAccessPolicy,HolidayOrderColumn,HolidayOrderCard,HolidayOrderProposal,HolidayOrderProgress,HolidayOrderSection,HolidayOrderCardSection]])
+        db.session.add_all([HolidayOrderSection(id=i+1,name=name,order_index=i) for i,name in enumerate(
+            ['In attesa di prodotti','Completati','In lavorazione','Fatturazione','Consegna'])])
         db.session.add(Role(id=1,name='office',weight=40))
         db.session.add_all([HolidayOrderColumn(id=1,name='Da preparare',order_index=0),HolidayOrderColumn(id=2,name='Pronti',order_index=1)])
         db.session.commit()
@@ -56,6 +59,55 @@ class HolidayOrderTests(unittest.TestCase):
         self.assertEqual(self.create().status_code,403)
         self.assertEqual(self.client.get('/holiday-orders/api/board',content_type='application/json').status_code,403)
         self.assertEqual(self.client.post('/holiday-orders/api/board/cards/1/workflow',json={'action':'proposal','revision':1}).status_code,403)
+        self.assertEqual(self.client.get('/holiday-orders/api/board/columns',content_type='application/json').status_code,403)
+        self.assertEqual(self.client.put('/holiday-orders/api/board/columns',json={}).status_code,403)
+
+    def test_category_sections_persist_sanitize_clear_and_preserve_in_workflow(self):
+        card=self.create(sections={'1':'<p>Mancano <strong>10 bottiglie</strong><script>alert(1)</script><img src=x onerror=alert(1)></p>','4':'<p>Fattura a fine consegna</p>'}).json['card']
+        self.assertEqual(len(card['sections']),2)
+        self.assertNotIn('script',card['sections'][0]['content_html']);self.assertNotIn('<img',card['sections'][0]['content_html'])
+        self.assertEqual(card['sections'][0]['name'],'In attesa di prodotti')
+        self.assertIn('10 bottiglie',card['sections'][0]['text'])
+        board=self.client.get('/holiday-orders/api/board').json
+        self.assertEqual(len(board['sections']),5)
+        card=self.proposal(card).json['card'];self.assertEqual(len(card['sections']),2)
+        endpoint=f"/holiday-orders/api/board/cards/{card['id']}"
+        self.assertEqual(self.client.put(endpoint,json=dict(revision=1,sections={'1':'Perduto'})).status_code,409)
+        response=self.client.put(endpoint,json=dict(revision=card['revision'],sections={'1':''}));self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual([s['section_id'] for s in response.json['card']['sections']],[4])
+
+    def test_invalid_sections_rollback_card_data(self):
+        card=self.create().json['card'];endpoint=f"/holiday-orders/api/board/cards/{card['id']}"
+        for sections in [[],{'999':'Testo'},{'01':'Testo'},{'0':'Testo'},{'1':123},{'1':'x'*20001}]:
+            self.assertEqual(self.client.put(endpoint,json=dict(title='Non salvato',revision=card['revision'],sections=sections)).status_code,400)
+        db.session.expire_all();self.assertEqual(db.session.get(HolidayOrderCard,card['id']).title,'Cesto Rossi')
+        self.assertEqual(HolidayOrderCardSection.query.count(),0)
+
+    def test_column_configuration_create_rename_reorder_delete_and_stale(self):
+        config=self.client.get('/holiday-orders/api/board/columns').json
+        rows=config['columns']
+        rows[0]['name']='In definizione';rows.reverse();rows.append(dict(id=None,name='Annullati',is_terminal=True))
+        saved=self.client.put('/holiday-orders/api/board/columns',json=dict(revision=config['revision'],columns=rows,deleted_ids=[]))
+        self.assertEqual(saved.status_code,200,saved.json)
+        self.assertEqual([c['name'] for c in saved.json['columns']],['Pronti','In definizione','Annullati'])
+        self.assertNotEqual(config['revision'],saved.json['revision'])
+        self.assertEqual(self.client.put('/holiday-orders/api/board/columns',json=dict(revision=config['revision'],columns=rows)).status_code,409)
+        config=saved.json;deleted=config['columns'][-1]['id']
+        response=self.client.put('/holiday-orders/api/board/columns',json=dict(revision=config['revision'],columns=config['columns'][:-1],deleted_ids=[deleted]))
+        self.assertEqual(response.status_code,200,response.json);self.assertIsNone(db.session.get(HolidayOrderColumn,deleted))
+
+    def test_occupied_columns_include_archived_orders_and_reject_invalid_config(self):
+        self.create(is_archived=True)
+        config=self.client.get('/holiday-orders/api/board/columns').json
+        self.assertEqual(config['columns'][0]['card_count'],1)
+        endpoint='/holiday-orders/api/board/columns';revision=config['revision'];rows=config['columns']
+        attempts=[dict(columns=rows[1:],deleted_ids=[1]),dict(columns=rows[1:],deleted_ids=[]),dict(columns=[],deleted_ids=[1,2]),
+                  dict(columns=[rows[0],dict(rows[1],name=rows[0]['name'])],deleted_ids=[]),
+                  dict(columns=[dict(rows[0],is_terminal='true'),rows[1]],deleted_ids=[]),
+                  dict(columns=[dict(rows[0],id=True),rows[1]],deleted_ids=[])]
+        for body in attempts:
+            response=self.client.put(endpoint,json=dict(revision=revision,**body));self.assertEqual(response.status_code,400,response.json)
+        self.assertEqual(self.client.get(endpoint).json['revision'],revision)
 
     def workflow(self, card, action, **extra):
         return self.client.post(f"/holiday-orders/api/board/cards/{card['id']}/workflow",json=dict(revision=card['revision'],action=action,**extra))
@@ -155,6 +207,18 @@ class HolidayOrderTests(unittest.TestCase):
         from jinja2 import Environment,FileSystemLoader
         template=Environment(loader=FileSystemLoader(root)).get_template('holiday_orders/board.html')
         self.assertIsNotNone(template)
+        from jinja2 import ChoiceLoader,DictLoader
+        from html.parser import HTMLParser
+        class IdParser(HTMLParser):
+            def __init__(self): super().__init__();self.ids=[]
+            def handle_starttag(self,tag,attrs):
+                self.ids.extend(value for key,value in attrs if key=='id')
+        env=Environment(loader=ChoiceLoader([DictLoader({'base.html':'{% block content %}{% endblock %}{% block extra_js %}{% endblock %}'}),FileSystemLoader(root)]))
+        rendered=env.get_template('holiday_orders/board.html').render(app_version='test',url_for=lambda endpoint,filename,**kw:filename)
+        parser=IdParser();parser.feed(rendered)
+        self.assertEqual(len(parser.ids),len(set(parser.ids)))
+        self.assertTrue({'holidayConfigureColumns','holidayColumnsModal','supplierSectionEditor','supplierCardDetails'}.issubset(parser.ids))
+        self.assertIn('js/supplier_board_sections.js',rendered)
 
     def test_migration_seed_menu_and_downgrade(self):
         path=Path(__file__).resolve().parents[1]/'migrations/versions/z5a6b7c8d9e0_holiday_orders.py'
@@ -191,5 +255,32 @@ class HolidayOrderTests(unittest.TestCase):
                 self.assertEqual({c['name'] for c in inspect(conn).get_columns('holiday_order_proposals')},set(HolidayOrderProposal.__table__.columns.keys()))
                 modules[1].downgrade()
                 self.assertEqual(conn.execute(text('SELECT title FROM holiday_order_cards')).scalar(),'Preesistente')
+                modules[0].downgrade()
+        engine.dispose()
+
+    def test_section_migration_seeds_columns_without_moving_existing_orders(self):
+        folder=Path(__file__).resolve().parents[1]/'migrations/versions'
+        modules=[]
+        for filename in ['z5a6b7c8d9e0_holiday_orders.py','z7c8d9e0f1a2_holiday_board_sections.py']:
+            spec=importlib.util.spec_from_file_location(filename,folder/filename)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);modules.append(module)
+        engine=create_engine('sqlite://')
+        with engine.begin() as conn:
+            conn.execute(text('CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT)'))
+            conn.execute(text('CREATE TABLE menus (name TEXT, weight INTEGER, minimum_role_id INTEGER, sort_order INTEGER, parent_id INTEGER, route TEXT, is_active BOOLEAN, is_visible BOOLEAN, item_type TEXT, id INTEGER PRIMARY KEY)'))
+            with Operations.context(MigrationContext.configure(conn)):
+                modules[0].upgrade()
+                conn.execute(text("INSERT INTO holiday_order_cards (column_id,title) VALUES (1,'Esistente')"))
+                # A manually added definition must be reused, not duplicated.
+                conn.execute(text("INSERT INTO holiday_order_columns (name,order_index,is_terminal) VALUES ('In definizione',-1,false)"))
+                modules[1].upgrade()
+                names=conn.execute(text('SELECT name FROM holiday_order_columns ORDER BY order_index')).scalars().all()
+                self.assertEqual(names[0],'In definizione');self.assertEqual(names[-1],'Annullati')
+                self.assertEqual(names.count('In definizione'),1)
+                self.assertEqual(conn.execute(text('SELECT count(*) FROM holiday_order_sections')).scalar(),5)
+                self.assertEqual(conn.execute(text('SELECT column_id FROM holiday_order_cards')).scalar(),1)
+                modules[1].downgrade()
+                self.assertEqual(conn.execute(text('SELECT title FROM holiday_order_cards')).scalar(),'Esistente')
+                self.assertEqual(conn.execute(text('SELECT count(*) FROM holiday_order_columns')).scalar(),6)
                 modules[0].downgrade()
         engine.dispose()

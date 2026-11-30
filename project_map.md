@@ -1,3 +1,11 @@
+## Colonne e sezioni ordini festività (2026-11-30)
+
+- models.py: HolidayOrderSection e HolidayOrderCardSection (testo per categoria/scheda, relazione selectin, univocità card/section). Migrazione z7c8d9e0f1a2 crea e inizializza cinque categorie e aggiunge In definizione / Annullati alle colonne.
+- tools/holiday_board_config.py: revisione hash e validazione atomica colonne, eliminazioni esplicite/protezione occupate e sanitizzazione sezioni tramite rich_text esistente. routes/holiday_orders.py: GET/PUT /api/board/columns, sections nel payload bacheca e schede, salvataggio con revisione.
+- static/js/holiday_columns.js e templates/holiday_orders/_columns.html: configuratore standard con nuovo/rinomina/riordina/elimina, busy/retry e lifecycle modale. holiday_orders.js integra badge/ricerca e il componente sezioni condiviso.
+- templates/holiday_orders/_sections.html: editor sezioni con markup della bacheca fornitori. static/js/supplier_board_sections.js accetta cardIds e configure=false per riusarlo negli ordini festività, con default fornitori conservati; dirty() protegge modifiche alle sezioni dalle azioni workflow.
+- tests/test_holiday_orders.py, tests/test_holiday_columns.mjs e tests/test_holiday_sections.mjs: API, migrazioni, template, controller, riaperture e compatibilità componente. Dettagli operativi in docs/holiday_orders.md.
+
 ## Proposte e lavorazione ordini festività (2026-11-30)
 
 - models.py: HolidayOrderProposal (versioni, budget Numeric, composizioni e preparate per composizione), HolidayOrderProgress (incrementi persistenti), HolidayOrderCard.delivered_count. Migrazione z6b7c8d9e0f1; i prototipi non sono approvabili e l'approvazione sostituisce la versione attiva.

@@ -1273,6 +1273,24 @@ class HolidayOrderCard(db.Model):
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
     delivered_count = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     proposals = db.relationship('HolidayOrderProposal', cascade='all, delete-orphan', lazy='selectin', order_by='HolidayOrderProposal.id')
+    sections = db.relationship('HolidayOrderCardSection', cascade='all, delete-orphan', lazy='selectin')
+
+
+class HolidayOrderSection(db.Model):
+    __tablename__ = 'holiday_order_sections'
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(80), nullable=False, unique=True)
+    order_index = db.Column(db.Integer, nullable=False)
+
+
+class HolidayOrderCardSection(db.Model):
+    __tablename__ = 'holiday_order_card_sections'
+    __table_args__ = (db.UniqueConstraint('card_id', 'section_id', name='uq_holiday_order_card_section'),)
+    id = db.Column(db.Integer, primary_key=True)
+    card_id = db.Column(db.Integer, db.ForeignKey('holiday_order_cards.id', ondelete='CASCADE'), nullable=False, index=True)
+    section_id = db.Column(db.Integer, db.ForeignKey('holiday_order_sections.id', ondelete='RESTRICT'), nullable=False)
+    content_html = db.Column(db.Text, nullable=False, default='')
+    section = db.relationship('HolidayOrderSection', lazy='joined')
 
 
 class HolidayOrderProposal(db.Model):

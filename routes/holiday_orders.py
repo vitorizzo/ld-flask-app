@@ -2,7 +2,10 @@
 from datetime import date
 from flask import Blueprint, jsonify, render_template, request
 from extensions import db
-from models import HolidayOrderCard, HolidayOrderColumn
+from models import HolidayOrderCard, HolidayOrderColumn, HolidayOrderSection, HolidayOrderCardSection
+from sqlalchemy.exc import IntegrityError
+from tools.supplier_board_sections import rich_text
+from tools.holiday_board_config import column_revision, validate_columns, section_texts
 from tools.role_required import role_required
 from tools.holiday_orders import (prepared_count, active_proposal, proposal_data, create_proposal,
                                   approve_proposal, record_progress, requirements)
@@ -21,7 +24,9 @@ def card_data(card):
                 budget=str(latest.budget) if latest else None,
                 prepared_count=prepared_count(card), delivered_count=card.delivered_count,
                 active_proposal_id=active.id if active else None,
-                proposals=[proposal_data(p) for p in card.proposals], requirements=requirements(card))
+                proposals=[proposal_data(p) for p in card.proposals], requirements=requirements(card),
+                sections=[dict(section_id=s.section_id,name=s.section.name,content_html=rich_text(s.content_html)[0],text=rich_text(s.content_html)[1])
+                          for s in sorted(card.sections,key=lambda s:(s.section.order_index,s.section_id))])
 
 
 @holiday_orders_bp.get('/board')
@@ -38,7 +43,8 @@ def board_data():
     if request.args.get('archived') != '1': query = query.filter_by(is_archived=False)
     cards = query.order_by(HolidayOrderCard.expected_date.asc().nullslast(), HolidayOrderCard.id.desc()).all()
     return jsonify(ok=True, columns=[dict(id=c.id, name=c.name, is_terminal=c.is_terminal) for c in columns],
-                   cards=[card_data(card) for card in cards])
+                   cards=[card_data(card) for card in cards],
+                   sections=[dict(id=s.id,name=s.name,order_index=s.order_index) for s in HolidayOrderSection.query.order_by(HolidayOrderSection.order_index,HolidayOrderSection.id)])
 
 
 @holiday_orders_bp.post('/api/board/cards')
@@ -52,6 +58,7 @@ def save_card(card_id=None):
     if card_id and (type(payload.get('revision')) is not int or payload['revision'] != card.revision):
         return jsonify(ok=False, error='La scheda è cambiata. Aggiorna la bacheca e riaprila.'), 409
     try:
+        texts = section_texts(payload)
         values = {}
         for field, maximum in [('title',200), ('customer',200), ('phone',80), ('holiday',100),
                                ('reference',160), ('order_text',40000), ('notes',40000)]:
@@ -61,7 +68,7 @@ def save_card(card_id=None):
             values[field] = value.strip()
         if not values['title']: raise ValueError('Inserisci il titolo della scheda.')
         column_id = payload.get('column_id', card.column_id)
-        if type(column_id) is not int or db.session.get(HolidayOrderColumn, column_id) is None:
+        if type(column_id) is not int or HolidayOrderColumn.query.filter_by(id=column_id).with_for_update(read=True).first() is None:
             raise ValueError('Seleziona una colonna valida.')
         expected = payload.get('expected_date', card.expected_date.isoformat() if card.expected_date else '')
         if not isinstance(expected, str): raise ValueError('Data non valida.')
@@ -73,10 +80,53 @@ def save_card(card_id=None):
         db.session.rollback()
         return jsonify(ok=False, error=str(exc)), 400
     for field, value in values.items(): setattr(card, field, value)
+    if texts is not None:
+        existing={s.section_id:s for s in card.sections}
+        for section_id,content in texts.items():
+            section=existing.get(section_id)
+            if not content:
+                if section: card.sections.remove(section)
+            elif section: section.content_html=content
+            else: card.sections.append(HolidayOrderCardSection(section_id=section_id,content_html=content))
     card.column_id = column_id; card.expected_date = expected_date; card.is_archived = archived
     card.revision = card.revision + 1 if card_id else 1
     db.session.add(card); db.session.commit()
     return jsonify(ok=True, card=card_data(card)), 200 if card_id else 201
+
+
+def columns_data(columns):
+    counts=dict(db.session.query(HolidayOrderCard.column_id,db.func.count(HolidayOrderCard.id)).group_by(HolidayOrderCard.column_id).all())
+    return dict(ok=True,revision=column_revision(columns),columns=[dict(id=c.id,name=c.name,is_terminal=c.is_terminal,card_count=counts.get(c.id,0))
+        for c in sorted(columns,key=lambda c:(c.order_index,c.id))])
+
+
+@holiday_orders_bp.route('/api/board/columns',methods=['GET','PUT'])
+@role_required('office')
+def configure_columns():
+    columns=HolidayOrderColumn.query.order_by(HolidayOrderColumn.id)
+    if request.method=='GET': return jsonify(columns_data(columns.all()))
+    payload=request.get_json(silent=True)
+    if not isinstance(payload,dict): return jsonify(ok=False,error='Configurazione non valida.'),400
+    columns=columns.with_for_update().all()
+    # Re-read after the first row lock: include columns inserted by a writer
+    # that committed while this request was waiting for the shared board lock.
+    columns=HolidayOrderColumn.query.order_by(HolidayOrderColumn.id).populate_existing().with_for_update().all()
+    if payload.get('revision')!=column_revision(columns):
+        return jsonify(ok=False,error='Le colonne sono cambiate. Riapri la configurazione.'),409
+    occupied={value for value, in db.session.query(HolidayOrderCard.column_id).distinct()}
+    try:
+        rows,deleted=validate_columns(payload,columns,occupied)
+        existing={c.id:c for c in columns}
+        for row in rows:
+            column=existing[row['id']] if row['id'] is not None else HolidayOrderColumn()
+            column.name=row['name'];column.order_index=row['order_index'];column.is_terminal=row['is_terminal'];db.session.add(column)
+        for column_id in deleted: db.session.delete(existing[column_id])
+        db.session.commit()
+    except ValueError as exc:
+        db.session.rollback();return jsonify(ok=False,error=str(exc)),400
+    except IntegrityError:
+        db.session.rollback();return jsonify(ok=False,error='Le colonne o gli ordini sono cambiati. Aggiorna la configurazione.'),409
+    return jsonify(columns_data(HolidayOrderColumn.query.all()))
 
 
 @holiday_orders_bp.post('/api/board/cards/<int:card_id>/workflow')

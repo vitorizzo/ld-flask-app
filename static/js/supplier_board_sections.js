@@ -65,8 +65,10 @@
    hints.push(item);
   });
  }
- function create({api, getData, reload}) {
+ function create({api, getData, reload, cardIds={}, configure=true}) {
+  const $ = id => document.getElementById(cardIds[id] || id);
   let texts = {}, activeSection = null, definition = null, configBusy = false, colors = {};
+  let originalTexts = {};
   const definitions = () => getData().sections || [];
   function setEditorOpen(open) {
    $('supplierCardModal').classList.toggle('supplier-section-editing',open);
@@ -84,6 +86,7 @@
   function reset(card=null) {
    texts = Object.fromEntries(definitions().map(section=>[String(section.id),'']));
    (card?.sections || []).forEach(section=>{texts[section.section_id]=clean(section.content_html);});
+   originalTexts={...texts};
    activeSection=null;setEditorOpen(false);$('supplierSectionEditor').innerHTML='';$('supplierSectionEditorError').textContent='';renderCard();
   }
   function focusSection(id) {
@@ -128,6 +131,7 @@
   $('supplierSectionApply').onclick=applyText;$('supplierSectionCancel').onclick=closeEditor;
   $('supplierSectionClear').onclick=()=>{$('supplierSectionEditor').innerHTML='';applyText();};
 
+  if(configure) {
   function previewColors() {
    $('supplierBadgePreview').setAttribute('style',badgeStyle(colors));
    $('supplierBadgePreview').textContent=$('supplierSectionName').value.trim()||'Anteprima badge';
@@ -205,7 +209,9 @@
    $('supplierSectionDefinitionForm').onsubmit=null;$('supplierSectionDefinitionCancel').onclick=null;$('supplierSectionsReload').onclick=null;$('supplierSectionsError').textContent='';
   });
   $('supplierSectionsConfigure').onclick=()=>{bootstrap.Modal.getOrCreateInstance(modal).show();refreshDefinitions();};
-  return {reset, payload:()=>({...texts}), editing:()=>activeSection!==null, closeEditor};
+  }
+  return {reset, payload:()=>({...texts}), editing:()=>activeSection!==null, closeEditor,
+   dirty:()=>activeSection!==null||Object.keys(texts).some(key=>texts[key]!==originalTexts[key])};
  }
  window.SupplierBoardSections={create,clean,badges,bindHints,disposeHints,hideHints};
 })();

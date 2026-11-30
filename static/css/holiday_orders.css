@@ -3,6 +3,10 @@
 #holidayModal.modal { z-index:12110 !important; }
 body.holiday-modal-open .modal-backdrop.show { z-index:12100 !important; }
 #holidayArchive[hidden] { display:none !important; }
+#holidayColumnsModal.modal { z-index:12110 !important; }
+.holiday-column-row { display:flex; flex-wrap:wrap; align-items:center; gap:.5em; padding:.8em 0; border-bottom:1px solid var(--ld-border); }
+.holiday-column-row > input { flex:1; min-width:150px; }
+.holiday-column-row > small { flex-basis:100%; color:var(--ld-text-muted); }
 .holiday-workflow { border-top:1px solid var(--ld-border); margin-top:1.5em; padding-top:1em; }
 .holiday-workflow-actions { display:flex; flex-wrap:wrap; gap:.5em; }
 .holiday-proposal-editor,.holiday-composition,.holiday-proposal-history { padding:.8em; margin:.8em 0; border:1px solid var(--ld-border); border-radius:var(--ld-radius); background:var(--ld-surface); }

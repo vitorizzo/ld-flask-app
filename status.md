@@ -1,3 +1,11 @@
+## 2026-11-30 - Colonne configurabili e sezioni ordini festività
+
+- Aggiunto «Configura colonne»: CRUD nomi, ordine e flag finale, nuova colonna nel footer sempre accessibile, rimozioni differite fino a Salva. Revisione dell'intera configurazione, lock ordinati e verifica occupazione inclusi ordini archiviati; cancellazione vietata se occupata e almeno una colonna obbligatoria. Salvataggi schede acquisiscono un lock condiviso sulla colonna per evitare corse con le cancellazioni.
+- Migrazione z7c8d9e0f1a2 dopo z6b7c8d9e0f1: colonne In definizione (prima) e Annullati (ultima/finale), senza spostare ordini o duplicare nomi già presenti. Modelli HolidayOrderSection/HolidayOrderCardSection con cinque categorie: In attesa di prodotti, Completati, In lavorazione, Fatturazione, Consegna.
+- Schede con editor formattato riusato da SupplierBoardSections (mappatura controlli e configuratore facoltativo; default fornitori invariato). Testi salvati con revisione della scheda, sanitizzazione rich_text, badge/anteprima sulle schede con contenuto e ricerca nei testi. Sezioni indipendenti dalle automazioni del workflow; modifiche non salvate bloccano azioni che potrebbero perderle.
+- Verifiche: 16 test Python festività passati, inclusi CRUD colonne/conflitti/archiviate, sezioni/sanitizzazione/rollback, rendering template con ID univoci e migrazione/seed/downgrade con ordine esistente. Tre suite Node passate (workflow, colonne, editor sezioni condiviso con default fornitori), sintassi JS/Python, head Alembic unico e diff check OK. QA visiva non eseguita: resta il limite Edge documentato nella voce precedente.
+- Aggiornati docs/holiday_orders.md e project_map.md. Nessun deploy o migrazione sui dati operativi eseguiti. Attivare con aggiornamento codice, flask db upgrade fino a z7c8d9e0f1a2 e riavvio web; verificare modali e badge su dispositivo. Il downgrade preserva le colonne aggiunte per non perdere ordini/personalizzazioni.
+
 ## 2026-11-30 - Prototipi, proposte e progressivi ordini festività
 
 - Estesa la bacheca esistente: più ordini per cliente, versioni persistenti di prototipo/proposta/variazione con numero confezioni, budget per confezione e composizioni prodotto. Approvazione cliente registrata dall'operatore; lo storico conserva le versioni sostituite.

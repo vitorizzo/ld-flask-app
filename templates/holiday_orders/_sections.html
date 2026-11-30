@@ -1,0 +1,23 @@
+   <section class="supplier-card-sections" aria-labelledby="supplierCardSectionsTitle">
+    <h6 id="supplierCardSectionsTitle">Sezioni della scheda</h6>
+    <p class="supplier-section-help">Scegli una sezione per aggiungere o modificare il testo. Le modifiche si salvano con la scheda.</p>
+    <div id="supplierCardSectionButtons" class="supplier-section-buttons"></div>
+    <div id="supplierSectionEditorPanel" class="supplier-section-editor-panel" hidden>
+     <h6 id="supplierSectionEditorTitle"></h6>
+     <div id="supplierSectionToolbar" class="supplier-rich-toolbar" role="toolbar" aria-label="Formatta il testo">
+      <button type="button" class="btn btn-outline-secondary" data-rich-command="bold" aria-label="Grassetto"><strong>B</strong></button>
+      <button type="button" class="btn btn-outline-secondary" data-rich-command="italic" aria-label="Corsivo"><em>I</em></button>
+      <button type="button" class="btn btn-outline-secondary" data-rich-command="underline" aria-label="Sottolineato"><u>U</u></button>
+      <button type="button" class="btn btn-outline-secondary" data-rich-command="insertUnorderedList">Elenco puntato</button>
+      <button type="button" class="btn btn-outline-secondary" data-rich-command="insertOrderedList">Elenco numerato</button>
+      <button type="button" class="btn btn-outline-secondary" data-rich-command="indent">Aumenta rientro</button>
+      <button type="button" class="btn btn-outline-secondary" data-rich-command="outdent">Riduci rientro</button>
+      <button type="button" class="btn btn-outline-secondary" data-rich-command="removeFormat">Rimuovi formato</button>
+     </div>
+     <div id="supplierSectionEditor" class="supplier-rich-text supplier-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="supplierSectionEditorTitle" data-placeholder="Scrivi qui il contenuto della sezione…"></div>
+     <p class="supplier-section-help">Applica il testo, poi salva la scheda per memorizzarlo. Negli elenchi, Tab crea un sottoelenco; Maiusc + Tab riduce il rientro. Massimo 20.000 caratteri.</p>
+     <div id="supplierSectionEditorError" class="supplier-card-error" role="alert"></div>
+     <div class="supplier-section-editor-actions"><button id="supplierSectionApply" class="btn btn-info" type="button">Applica testo</button><button id="supplierSectionCancel" class="btn btn-outline-secondary" type="button">Annulla testo</button><button id="supplierSectionClear" class="btn btn-outline-danger" type="button">Svuota sezione</button></div>
+    </div>
+    <div id="supplierCardSectionContents"></div>
+   </section>

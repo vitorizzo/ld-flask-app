@@ -30,6 +30,16 @@ La preparazione non può superare la quantità prevista per la composizione; la 
 
 Le colonne della bacheca restano spostabili manualmente; l'approvazione o gli incrementi non cambiano automaticamente la colonna. Le schede archiviate devono essere ripristinate prima di aggiungere versioni o avanzamenti.
 
+## Colonne e sezioni della scheda
+
+«Configura colonne» permette di creare, rinominare, riordinare ed eliminare colonne vuote. Le cancellazioni vengono applicate solo con «Salva colonne». Una colonna con ordini, anche archiviati, non è eliminabile; deve restare almeno una colonna. Le modifiche concorrenti della configurazione vengono rilevate prima del salvataggio.
+
+La migrazione `z7c8d9e0f1a2` aggiunge «In definizione» come prima colonna e «Annullati» come ultima colonna finale, conservando le colonne e gli ordini precedenti. Se una di queste colonne era già stata aggiunta manualmente, non viene duplicata. Gli ordini si spostano nelle colonne con i comandi già presenti; lo spostamento in «Annullati» non cancella la scheda o lo storico.
+
+Le schede hanno cinque sezioni: In attesa di prodotti, Completati, In lavorazione, Fatturazione e Consegna. I pulsanti all'interno della scheda aprono l'editor formattato condiviso con la bacheca fornitori. Applicare il testo, poi salvare la scheda. Le sezioni con informazioni mostrano un badge in bacheca con anteprima su hover/focus/tocco; i testi sono inclusi nella ricerca. Svuotare e salvare una sezione rimuove il relativo badge.
+
+Queste sezioni contengono informazioni inserite dall'operatore; non aggiornano automaticamente contatori, fatture, disponibilità o stati delle colonne. Una proposta o un avanzamento non si possono salvare mentre ci sono modifiche alle sezioni non ancora salvate nella scheda.
+
 ## Implementazione e attivazione
 
 - `HolidayOrderProposal`: versione con quantità totale, budget decimale, composizioni JSON, stato, base già preparata e preparate per composizione.
@@ -38,3 +48,4 @@ Le colonne della bacheca restano spostabili manualmente; l'approvazione o gli in
 - `POST /holiday-orders/api/board/cards/<id>/workflow`: `proposal`, `approve`, `progress`. Accesso office, revisione obbligatoria e lock sulla scheda per serializzare le operazioni.
 - Migrazione `z6b7c8d9e0f1` dopo `z5a6b7c8d9e0`. Aggiornare il codice, eseguire `flask db upgrade`, riavviare web. Gli ordini preesistenti restano presenti con consegnate zero e senza proposte.
 - Verifiche: `python -B -m unittest discover -s tests -p test_holiday_orders.py` e `node tests/test_holiday_workflow.mjs`.
+- Per colonne e sezioni: `node tests/test_holiday_columns.mjs` e `node tests/test_holiday_sections.mjs`. Attivazione dell'estensione con `flask db upgrade` fino a `z7c8d9e0f1a2` e riavvio web. Il downgrade di questa estensione elimina le sezioni ma conserva le colonne aggiunte, per non perdere ordini o personalizzazioni.
