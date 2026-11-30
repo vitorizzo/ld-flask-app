@@ -83,28 +83,40 @@ def approve_proposal(card, proposal_id):
         raise ValueError('La preparazione è avanzata: crea una nuova proposta per le quantità residue aggiornate.')
     if any(not group['products'] for group in proposal.compositions):
         raise ValueError('Inserisci i prodotti di ogni composizione prima di approvarla.')
+    if sum(row.quantity for row in card.deliveries)>proposal.quantity:
+        raise ValueError('Le destinazioni superano la nuova quantità: aggiorna prima le consegne e i ritiri.')
     for row in card.proposals:
         if row.id != proposal.id and row.status in ('approved', 'draft'): row.status = 'superseded'
     proposal.status = 'approved'; proposal.approved_at = datetime.utcnow()
+    from tools.holiday_fulfillment import reconcile_supplies
+    reconcile_supplies(card)
 
 
 def record_progress(card, payload):
     active = active_proposal(card)
     if not active: raise ValueError('Approva prima una proposta cliente.')
     count = integer(payload.get('quantity'), 1)
-    kind = payload.get('kind'); key = None
+    kind = payload.get('kind'); key = None; delivery = None
     if kind == 'prepared':
         key = payload.get('composition_key')
         group = next((g for g in active.compositions if g['key'] == key), None)
         if group is None: raise ValueError('Seleziona una composizione della proposta approvata.')
         previous = (active.prepared or {}).get(key, 0)
         if previous + count > group['quantity']: raise ValueError('Superi le confezioni previste per questa composizione.')
+        from tools.holiday_fulfillment import consume_supplies
+        consume_supplies(card,group,count)
         active.prepared = dict(active.prepared or {}, **{key: previous+count})
     elif kind == 'delivered':
+        delivery_id=payload.get('delivery_id')
+        if type(delivery_id) is not int: raise ValueError('Seleziona la destinazione di consegna o ritiro.')
+        delivery=next((row for row in card.deliveries if row.id==delivery_id),None)
+        if delivery is None: raise ValueError('Destinazione non appartenente a questo ordine.')
+        if delivery.delivered_count+count>delivery.quantity: raise ValueError('Superi le confezioni previste per questa destinazione.')
         if card.delivered_count + count > prepared_count(card): raise ValueError('Non puoi consegnare più confezioni di quelle preparate.')
+        delivery.delivered_count += count
         card.delivered_count += count
     else: raise ValueError('Avanzamento non valido.')
-    db.session.add(HolidayOrderProgress(card_id=card.id, proposal_id=active.id, composition_key=key,
+    db.session.add(HolidayOrderProgress(card_id=card.id, proposal_id=active.id, composition_key=key,delivery_id=delivery.id if delivery else None,
         kind=kind, quantity=count, note=short_text(payload.get('note', ''), 1000)))
 
 

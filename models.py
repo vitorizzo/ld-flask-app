@@ -1274,12 +1274,48 @@ class HolidayOrderCard(db.Model):
     delivered_count = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     proposals = db.relationship('HolidayOrderProposal', cascade='all, delete-orphan', lazy='selectin', order_by='HolidayOrderProposal.id')
     sections = db.relationship('HolidayOrderCardSection', cascade='all, delete-orphan', lazy='selectin')
+    deliveries = db.relationship('HolidayOrderDelivery', cascade='all, delete-orphan', lazy='selectin', order_by='HolidayOrderDelivery.id')
+    supplies = db.relationship('HolidayOrderSupply', cascade='all, delete-orphan', lazy='selectin')
+    supply_events = db.relationship('HolidayOrderSupplyEvent', cascade='all, delete-orphan', lazy='selectin', order_by='HolidayOrderSupplyEvent.id')
+
+
+class HolidayOrderDelivery(db.Model):
+    __tablename__ = 'holiday_order_deliveries'
+    id = db.Column(db.Integer, primary_key=True)
+    card_id = db.Column(db.Integer, db.ForeignKey('holiday_order_cards.id', ondelete='CASCADE'), nullable=False, index=True)
+    quantity = db.Column(db.Integer, nullable=False)
+    requested_date = db.Column(db.Date)
+    place = db.Column(db.String(300), nullable=False)
+    method = db.Column(db.String(20), nullable=False)
+    delivered_count = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+
+
+class HolidayOrderSupply(db.Model):
+    __tablename__ = 'holiday_order_supplies'
+    __table_args__ = (db.UniqueConstraint('card_id', 'product_key', name='uq_holiday_order_supply_product'),)
+    id = db.Column(db.Integer, primary_key=True)
+    card_id = db.Column(db.Integer, db.ForeignKey('holiday_order_cards.id', ondelete='CASCADE'), nullable=False, index=True)
+    product_key = db.Column(db.String(64), nullable=False)
+    buckets = db.Column(db.JSON, nullable=False, default=list)
+
+
+class HolidayOrderSupplyEvent(db.Model):
+    __tablename__ = 'holiday_order_supply_events'
+    id = db.Column(db.Integer, primary_key=True)
+    card_id = db.Column(db.Integer, db.ForeignKey('holiday_order_cards.id', ondelete='CASCADE'), nullable=False, index=True)
+    product_key = db.Column(db.String(64), nullable=False)
+    action = db.Column(db.String(30), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    before = db.Column(db.JSON, nullable=False)
+    after = db.Column(db.JSON, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
 class HolidayOrderSection(db.Model):
     __tablename__ = 'holiday_order_sections'
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(80), nullable=False, unique=True)
+    code = db.Column(db.String(40), nullable=True, unique=True)
     order_index = db.Column(db.Integer, nullable=False)
 
 
@@ -1314,6 +1350,7 @@ class HolidayOrderProgress(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     card_id = db.Column(db.Integer, db.ForeignKey('holiday_order_cards.id', ondelete='CASCADE'), nullable=False, index=True)
     proposal_id = db.Column(db.Integer, db.ForeignKey('holiday_order_proposals.id', ondelete='RESTRICT'))
+    delivery_id = db.Column(db.Integer, db.ForeignKey('holiday_order_deliveries.id', ondelete='RESTRICT'))
     composition_key = db.Column(db.String(40))
     kind = db.Column(db.String(20), nullable=False)
     quantity = db.Column(db.Integer, nullable=False)

@@ -31,13 +31,14 @@
   }
  }));
  function badges(card) {
-  return (card.sections || []).filter(section=>section.text || clean(section.content_html)).map(section =>
+  return (card.badge_sections || card.sections || []).filter(section=>section.text || clean(section.content_html)).map(section =>
    `<button type="button" class="supplier-section-badge" style="${badgeStyle(section)}" data-section-hint="${card.id}:${section.section_id}" aria-label="Leggi ${esc(section.name)}">${esc(section.name)}</button>`).join('');
  }
  function bindHints(cards) {
   document.querySelectorAll('[data-section-hint]').forEach(button => {
    const [cardId, sectionId] = button.dataset.sectionHint.split(':').map(Number);
-   const section = cards.find(card=>card.id===cardId)?.sections?.find(item=>item.section_id===sectionId);
+   const card=cards.find(card=>card.id===cardId);
+   const section = (card?.badge_sections || card?.sections)?.find(item=>item.section_id===sectionId);
    if (!section) return;
    const item = {button,timer:null, over:false, instance:new bootstrap.Popover(button, {
     trigger:'manual', container:'body', placement:'top', html:true, animation:false,

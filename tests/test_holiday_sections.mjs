@@ -30,4 +30,9 @@ sections.reset({sections:[]});assert.equal(sections.payload()['2'],'');assert.eq
 // The existing supplier board still initializes its full configurator by default.
 const existing=context.window.SupplierBoardSections.create({api(){},getData:()=>({sections:definitions}),reload(){}});
 existing.reset();assert.equal(typeof get('supplierSectionsConfigure').onclick,'function');assert.ok(reads.includes('supplierSectionsModal'));
+const badge=context.window.SupplierBoardSections.badges;
+const manual={section_id:1,name:'In attesa di prodotti',text:'Nota manuale',content_html:'Nota manuale'};
+assert.equal(badge({sections:[manual],badge_sections:[]}), '');
+assert.match(badge({sections:[manual]}),/In attesa di prodotti/);
+assert.match(badge({sections:[],badge_sections:[manual]}),/In attesa di prodotti/);
 console.log('PASS shared section editor: holiday control mapping, category text, dirty state, apply/reset, optional configurator and supplier defaults');

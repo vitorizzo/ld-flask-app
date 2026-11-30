@@ -1,3 +1,11 @@
+## Destinazioni e disponibilità ordini festività (2026-11-30)
+
+- models.py: HolidayOrderDelivery (quantità, requested_date, luogo, modalità e consegnate); HolidayOrderSupply (bucket quantità per prodotto dell'ordine); HolidayOrderSupplyEvent (storico before/after); HolidayOrderProgress.delivery_id e HolidayOrderSection.code. Migrazione z8d9e0f1a2b3 preserva dati precedenti e aggiunge le nuove strutture.
+- tools/holiday_fulfillment.py: salvataggio ripartizioni, trasferimenti quantitativi tra stati, sostituzioni, conferma globale, consumo per composizione e riallineamento dopo approvazione. Chiamato dal workflow esistente sotto lock/revisione della scheda; non modifica giacenze gestionali.
+- routes/holiday_orders.py: DTO con destinazioni, prodotti/stati, storico, badge_sections calcolati e contatori. Salvataggio scheda accetta deliveries; workflow aggiunge supply/confirm_supplies e richiede delivery_id per consegna. Attesa prodotti guidata dal codice stabile waiting_products, con note manuali conservate.
+- static/js/holiday_fulfillment.js: editor destinazioni e riepilogo bacheca, avanzamenti per luogo, gestione prodotti e sostituzioni; holiday_orders.js integra dirty/busy e holiday_workflow.js i comandi operativi. supplier_board_sections.js accetta badge_sections opzionali, conservando il comportamento fornitori.
+- tests/test_holiday_orders.py e quattro suite Node (workflow, fulfillment, sections, columns) coprono casi operativi e migrazione. Procedure e limiti in docs/holiday_orders.md.
+
 ## Colonne e sezioni ordini festività (2026-11-30)
 
 - models.py: HolidayOrderSection e HolidayOrderCardSection (testo per categoria/scheda, relazione selectin, univocità card/section). Migrazione z7c8d9e0f1a2 crea e inizializza cinque categorie e aggiunge In definizione / Annullati alle colonne.

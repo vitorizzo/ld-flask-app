@@ -9,7 +9,8 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from extensions import db
 from models import (HolidayOrderColumn, HolidayOrderCard, HolidayOrderProposal, HolidayOrderProgress,
-                    HolidayOrderSection, HolidayOrderCardSection, Role, FunctionAccessPolicy)
+                    HolidayOrderSection, HolidayOrderCardSection, HolidayOrderDelivery,
+                    HolidayOrderSupply, HolidayOrderSupplyEvent, Role, FunctionAccessPolicy)
 from routes.holiday_orders import holiday_orders_bp
 import test_supplier_board  # SQLite compiler for the project's JSONB types.
 
@@ -20,8 +21,9 @@ class HolidayOrderTests(unittest.TestCase):
         self.app.config.update(TESTING=True,SQLALCHEMY_DATABASE_URI='sqlite://')
         db.init_app(self.app);self.app.register_blueprint(holiday_orders_bp,url_prefix='/holiday-orders')
         self.ctx=self.app.app_context();self.ctx.push()
-        db.metadata.create_all(db.engine,tables=[m.__table__ for m in [Role,FunctionAccessPolicy,HolidayOrderColumn,HolidayOrderCard,HolidayOrderProposal,HolidayOrderProgress,HolidayOrderSection,HolidayOrderCardSection]])
-        db.session.add_all([HolidayOrderSection(id=i+1,name=name,order_index=i) for i,name in enumerate(
+        db.metadata.create_all(db.engine,tables=[m.__table__ for m in [Role,FunctionAccessPolicy,HolidayOrderColumn,HolidayOrderCard,HolidayOrderProposal,HolidayOrderProgress,HolidayOrderSection,HolidayOrderCardSection,HolidayOrderDelivery,HolidayOrderSupply,HolidayOrderSupplyEvent]])
+        codes=['waiting_products','completed','processing','billing','delivery']
+        db.session.add_all([HolidayOrderSection(id=i+1,name=name,code=codes[i],order_index=i) for i,name in enumerate(
             ['In attesa di prodotti','Completati','In lavorazione','Fatturazione','Consegna'])])
         db.session.add(Role(id=1,name='office',weight=40))
         db.session.add_all([HolidayOrderColumn(id=1,name='Da preparare',order_index=0),HolidayOrderColumn(id=2,name='Pronti',order_index=1)])
@@ -110,17 +112,20 @@ class HolidayOrderTests(unittest.TestCase):
         self.assertEqual(self.client.get(endpoint).json['revision'],revision)
 
     def workflow(self, card, action, **extra):
+        if action=='progress' and extra.get('kind')=='delivered' and 'delivery_id' not in extra and card.get('deliveries'):
+            extra['delivery_id']=card['deliveries'][0]['id']
         return self.client.post(f"/holiday-orders/api/board/cards/{card['id']}/workflow",json=dict(revision=card['revision'],action=action,**extra))
 
     def proposal(self, card, kind='proposal', quantity=50, budget='70.00', groups=None):
         if groups is None: groups=[dict(label='Originale',quantity=quantity-card['prepared_count'],products=[dict(code='A',description='Vino A',units='1')])]
         return self.workflow(card,'proposal',kind=kind,quantity=quantity,budget=budget,compositions=groups)
 
-    def approved(self):
-        card=self.create().json['card']
+    def approved(self,confirm=True):
+        card=self.create(deliveries=[dict(quantity=50,place='Magazzino',method='pickup',requested_date='2026-12-20')]).json['card']
         response=self.proposal(card);self.assertEqual(response.status_code,200,response.json);card=response.json['card']
         response=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']);self.assertEqual(response.status_code,200,response.json)
-        return response.json['card']
+        card=response.json['card']
+        return self.workflow(card,'confirm_supplies').json['card'] if confirm else card
 
     def test_prototype_replaced_by_proposal_and_multiple_orders_same_customer(self):
         first=self.create().json['card'];second=self.create().json['card']
@@ -152,6 +157,7 @@ class HolidayOrderTests(unittest.TestCase):
         self.assertEqual(requirements['A']['total'],'40');self.assertEqual(requirements['A']['packed'],'30');self.assertEqual(requirements['A']['remaining'],'10')
         self.assertEqual(requirements['B']['total'],'20');self.assertEqual(requirements['B']['remaining'],'20')
         self.assertEqual(card['prepared_count'],30)
+        card=self.workflow(card,'confirm_supplies').json['card']
         for key in ['1','2']:
             response=self.workflow(card,'progress',kind='prepared',composition_key=key,quantity=10);self.assertEqual(response.status_code,200,response.json);card=response.json['card']
         card=self.workflow(card,'progress',kind='delivered',quantity=40).json['card']
@@ -196,11 +202,117 @@ class HolidayOrderTests(unittest.TestCase):
         card=self.proposal(card,quantity=5,groups=groups,budget='70,50').json['card']
         card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
         self.assertEqual(card['requirements'][0]['total'],'0.7')
+        card=self.workflow(card,'confirm_supplies').json['card']
         card=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=2).json['card']
         db.session.remove()
         saved=self.client.get('/holiday-orders/api/board').json['cards'][0]
         self.assertEqual(saved['prepared_count'],2);self.assertEqual(saved['requirements'][0]['remaining'],'0.5')
         self.assertEqual(saved['budget'],'70.50')
+
+    def test_torrone_shortage_lifecycle_and_automatic_badge(self):
+        card=self.create(sections={'1':'Note commerciali da conservare'}).json['card']
+        groups=[dict(label='Pacco dipendenti',quantity=1,products=[dict(code='G',description='Torrone gianduia',units='30')])]
+        card=self.proposal(card,quantity=1,groups=groups).json['card']
+        card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
+        self.assertTrue(card['waiting_products']);key=card['supplies'][0]['key']
+        self.assertEqual(self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=1).status_code,400)
+        def move(card,source,target,quantity,**extra):
+            response=self.workflow(card,'supply',product_key=key,**{'from':source,'to':target},quantity=str(quantity),**extra)
+            self.assertEqual(response.status_code,200,response.json)
+            return response.json['card']
+        card=move(card,'unverified','available',5)
+        card=move(card,'unverified','to_order',25)
+        card=move(card,'to_order','incoming',20)
+        card=move(card,'to_order','to_replace',5)
+        card=move(card,'incoming','arrived',10)
+        card=move(card,'incoming','replaced',10,replacement_code='C',replacement_description='Torrone al caffè')
+        self.assertTrue(card['waiting_products']);self.assertEqual(card['supplies'][0]['missing'],'5')
+        card=move(card,'to_replace','replaced',5,replacement_code='B',replacement_description='Torrone bianco classico')
+        self.assertFalse(card['waiting_products']);self.assertEqual(card['supplies'][0]['ready'],'30')
+        self.assertFalse(any(s['name']=='In attesa di prodotti' for s in card['badge_sections']))
+        self.assertEqual(card['sections'][0]['text'],'Note commerciali da conservare')
+        self.assertEqual(len(card['supply_history']),7)
+        substitutions=[b for b in card['supplies'][0]['buckets'] if b['status']=='replaced']
+        self.assertEqual({b['code']:b['quantity'] for b in substitutions},{'C':'10','B':'5'})
+        response=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=1)
+        self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        self.assertEqual(card['prepared_count'],1);self.assertEqual(card['supplies'][0]['remaining'],'0')
+        self.assertEqual(card['supplies'][0]['buckets'],[])
+        self.assertEqual({b['code']:b['quantity'] for b in card['supplies'][0]['used_replacements']},{'C':'10','B':'5'})
+        packed=HolidayOrderSupplyEvent.query.filter_by(action='packed').one()
+        self.assertEqual(len([b for b in packed.before if b['status']=='replaced']),2)
+        self.assertEqual(packed.after,[])
+
+    def test_supply_invalid_transfers_rollback_and_partial_preparation(self):
+        card=self.approved(confirm=False);key=card['supplies'][0]['key'];revision=card['revision']
+        attempts=[dict(product_key='other',**{'from':'unverified','to':'available'},quantity=5),
+                  dict(product_key=key,**{'from':'unverified','to':'available'},quantity=51),
+                  dict(product_key=key,**{'from':'unverified','to':'replaced'},quantity=1),
+                  dict(product_key=key,**{'from':'unverified','to':'available'},quantity='NaN'),
+                  dict(product_key=key,**{'from':'unverified','to':'available'},quantity=-1)]
+        for payload in attempts:self.assertEqual(self.workflow(card,'supply',**payload).status_code,400)
+        self.assertEqual(HolidayOrderSupplyEvent.query.count(),0)
+        card=self.workflow(card,'supply',product_key=key,**{'from':'unverified','to':'available'},quantity='5').json['card']
+        self.assertEqual(self.workflow(dict(card,revision=revision),'confirm_supplies').status_code,409)
+        card=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=5).json['card']
+        self.assertEqual(card['prepared_count'],5);self.assertEqual(card['supplies'][0]['missing'],'45')
+        self.assertTrue(card['waiting_products'])
+        self.assertEqual(self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=1).status_code,400)
+        card=self.workflow(card,'confirm_supplies').json['card']
+        self.assertFalse(card['waiting_products']);self.assertEqual(card['supplies'][0]['ready'],'45')
+
+    def test_supply_reconciles_quantity_changes_without_losing_ready_products(self):
+        card=self.create().json['card'];card=self.proposal(card).json['card']
+        card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card'];key=card['supplies'][0]['key']
+        for target,quantity in [('available','5'),('to_order','45')]:
+            card=self.workflow(card,'supply',product_key=key,**{'from':'unverified','to':target},quantity=quantity).json['card']
+        card=self.proposal(card,kind='variation',quantity=30).json['card']
+        card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
+        buckets={b['key']:b['quantity'] for b in card['supplies'][0]['buckets']}
+        self.assertEqual(buckets,{'available':'5','to_order':'25'})
+        self.assertTrue(any(e['action']=='rebase' for e in card['supply_history']))
+        card=self.proposal(card,kind='variation',quantity=60).json['card']
+        card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
+        self.assertEqual(card['supplies'][0]['unverified'],'30')
+        self.assertEqual(card['supplies'][0]['ready'],'5')
+
+    def test_split_destinations_and_progress_per_destination(self):
+        card=self.create().json['card']
+        card=self.proposal(card,quantity=60).json['card']
+        card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
+        plans=[dict(quantity=20,place=place,method=method,requested_date=day) for place,method,day in
+               [('Magazzino','pickup','2026-12-18'),('Sede centrale','delivery','2026-12-20'),('Succursale','delivery','2026-12-21')]]
+        response=self.client.put(f"/holiday-orders/api/board/cards/{card['id']}",json=dict(revision=card['revision'],deliveries=plans));self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        self.assertEqual(card['unassigned_count'],0);self.assertEqual(card['expected_date'],'2026-12-18')
+        card=self.workflow(card,'confirm_supplies').json['card']
+        card=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=60).json['card']
+        for plan in card['deliveries']:
+            response=self.workflow(card,'progress',kind='delivered',delivery_id=plan['id'],quantity=20)
+            self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        self.assertEqual(card['delivered_count'],60)
+        self.assertTrue(all(d['delivered_count']==20 for d in card['deliveries']))
+        self.assertEqual(self.workflow(card,'progress',kind='delivered',delivery_id=card['deliveries'][0]['id'],quantity=1).status_code,400)
+        self.assertTrue(all(e.delivery_id for e in HolidayOrderProgress.query.filter_by(kind='delivered')))
+
+    def test_destination_validation_preserves_historical_deliveries(self):
+        card=self.approved();endpoint=f"/holiday-orders/api/board/cards/{card['id']}"
+        for plans in [[],[dict(quantity=51,place='Sede',method='delivery',requested_date='')],
+                      [dict(quantity=20,place='',method='delivery',requested_date='')],
+                      [dict(quantity=True,place='Sede',method='delivery',requested_date='')],
+                      [dict(id=999,quantity=20,place='Sede',method='pickup',requested_date='')]]:
+            if not plans: continue
+            self.assertEqual(self.client.put(endpoint,json=dict(revision=card['revision'],deliveries=plans)).status_code,400)
+        self.assertEqual(self.workflow(card,'progress',kind='delivered',delivery_id=999,quantity=1).status_code,400)
+        card=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=10).json['card']
+        card=self.workflow(card,'progress',kind='delivered',quantity=10).json['card']
+        self.assertEqual(self.client.put(endpoint,json=dict(revision=card['revision'],deliveries=[])).status_code,400)
+        changed=[dict(card['deliveries'][0],place='Altro luogo')]
+        self.assertEqual(self.client.put(endpoint,json=dict(revision=card['revision'],deliveries=changed)).status_code,400)
+        changed=[dict(card['deliveries'][0],quantity=5)]
+        self.assertEqual(self.client.put(endpoint,json=dict(revision=card['revision'],deliveries=changed)).status_code,400)
+        # A smaller approved order must first reconcile its delivery allocations.
+        card=self.proposal(card,kind='variation',quantity=40).json['card']
+        self.assertEqual(self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).status_code,400)
 
     def test_template_compiles(self):
         root=Path(__file__).resolve().parents[1]/'templates'
@@ -284,3 +396,45 @@ class HolidayOrderTests(unittest.TestCase):
                 self.assertEqual(conn.execute(text('SELECT count(*) FROM holiday_order_columns')).scalar(),6)
                 modules[0].downgrade()
         engine.dispose()
+
+    def test_fulfillment_migration_preserves_legacy_date_and_delivery_progress(self):
+        folder=Path(__file__).resolve().parents[1]/'migrations/versions';modules=[]
+        for filename in ['z5a6b7c8d9e0_holiday_orders.py','z6b7c8d9e0f1_holiday_order_workflow.py','z7c8d9e0f1a2_holiday_board_sections.py','z8d9e0f1a2b3_holiday_fulfillment.py']:
+            spec=importlib.util.spec_from_file_location(filename,folder/filename)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);modules.append(module)
+        engine=create_engine('sqlite://')
+        with engine.begin() as conn:
+            conn.execute(text('CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT)'))
+            conn.execute(text('CREATE TABLE menus (name TEXT, weight INTEGER, minimum_role_id INTEGER, sort_order INTEGER, parent_id INTEGER, route TEXT, is_active BOOLEAN, is_visible BOOLEAN, item_type TEXT, id INTEGER PRIMARY KEY)'))
+            with Operations.context(MigrationContext.configure(conn)):
+                modules[0].upgrade();modules[1].upgrade();modules[2].upgrade()
+                conn.execute(text("INSERT INTO holiday_order_cards (column_id,title,expected_date,delivered_count) VALUES (1,'Preesistente','2026-12-20',7)"))
+                conn.execute(text("INSERT INTO holiday_order_progress (card_id,kind,quantity,note,created_at) VALUES (1,'delivered',7,'Storico',CURRENT_TIMESTAMP)"))
+                modules[3].upgrade()
+                row=conn.execute(text('SELECT quantity,requested_date,delivered_count FROM holiday_order_deliveries')).one()
+                self.assertEqual(tuple(row),(7,'2026-12-20',7))
+                self.assertIsNone(conn.execute(text('SELECT delivery_id FROM holiday_order_progress')).scalar())
+                self.assertEqual(conn.execute(text('SELECT delivered_count FROM holiday_order_cards')).scalar(),7)
+                from sqlalchemy import inspect
+                for model in [HolidayOrderSupply,HolidayOrderSupplyEvent,HolidayOrderDelivery]:
+                    self.assertEqual({c['name'] for c in inspect(conn).get_columns(model.__tablename__)},set(model.__table__.columns.keys()))
+                modules[3].downgrade()
+                self.assertEqual(conn.execute(text('SELECT quantity FROM holiday_order_progress')).scalar(),7)
+                self.assertEqual(conn.execute(text('SELECT expected_date FROM holiday_order_cards')).scalar(),'2026-12-20')
+        engine.dispose()
+
+    def test_legacy_requested_date_survives_metadata_save_before_allocation(self):
+        card=self.create(expected_date='2026-12-19').json['card']
+        response=self.client.put(f"/holiday-orders/api/board/cards/{card['id']}",json=dict(revision=card['revision'],notes='Nuova nota',deliveries=[]))
+        self.assertEqual(response.status_code,200,response.json);self.assertEqual(response.json['card']['expected_date'],'2026-12-19')
+
+    def test_legacy_unknown_delivery_destination_can_be_completed_once(self):
+        card=self.approved();row=db.session.get(HolidayOrderDelivery,card['deliveries'][0]['id'])
+        row.place='Da definire (consegne pregresse)';row.delivered_count=5
+        db.session.get(HolidayOrderCard,card['id']).delivered_count=5;db.session.commit()
+        plans=[dict(card['deliveries'][0],place='Sede centrale',method='delivery')]
+        endpoint=f"/holiday-orders/api/board/cards/{card['id']}"
+        response=self.client.put(endpoint,json=dict(revision=card['revision'],deliveries=plans))
+        self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        self.assertEqual(card['deliveries'][0]['delivered_count'],5)
+        self.assertEqual(self.client.put(endpoint,json=dict(revision=card['revision'],deliveries=[dict(card['deliveries'][0],place='Altro')])).status_code,400)

@@ -3,8 +3,8 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static',filename='css/kiosk_overview.css',v=app_version) }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/ld_modal.css',v=app_version) }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/supplier_board.css',v=app_version ~ '-holiday3') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/holiday_orders.css',v=app_version ~ '-holiday3') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/supplier_board.css',v=app_version ~ '-holiday4') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/holiday_orders.css',v=app_version ~ '-holiday4') }}">
 {% endblock %}
 {% block content %}
 <section class="ld-page ld-page-standard ld-page-viewport supplier-board-page holiday-orders-page">
@@ -18,9 +18,10 @@
   <div id="supplierCardDetails">
   <label for="holidayTitle" class="form-label">Titolo ordine *</label><input id="holidayTitle" class="form-control mb-3" maxlength="200" required>
   <div class="supplier-card-fields"><div><label for="holidayCustomer" class="form-label">Cliente</label><input id="holidayCustomer" class="form-control" maxlength="200"></div><div><label for="holidayPhone" class="form-label">Recapito</label><input id="holidayPhone" class="form-control" type="tel" maxlength="80"></div>
-  <div><label for="holidayOccasion" class="form-label">Festività / edizione</label><input id="holidayOccasion" class="form-control" maxlength="100" placeholder="Es. Natale 2026"></div><div><label for="holidayDate" class="form-label">Data prevista</label><input id="holidayDate" class="form-control" type="date"></div>
+  <div><label for="holidayOccasion" class="form-label">Festività / edizione</label><input id="holidayOccasion" class="form-control" maxlength="100" placeholder="Es. Natale 2026"></div>
   <div><label for="holidayColumn" class="form-label">Colonna</label><select id="holidayColumn" class="form-select"></select></div><div><label for="holidayReference" class="form-label">Riferimento</label><input id="holidayReference" class="form-control" maxlength="160"></div></div>
   <label for="holidayText" class="form-label mt-3">Testo ordine / prodotti</label><textarea id="holidayText" class="form-control" rows="7" maxlength="40000"></textarea><label for="holidayNotes" class="form-label mt-3">Note</label><textarea id="holidayNotes" class="form-control" rows="3" maxlength="40000"></textarea>
+  <section id="holidayDeliveries" class="holiday-deliveries"></section>
   <section id="holidayWorkflow" class="holiday-workflow" aria-label="Prototipi, proposte e avanzamento"></section>
   </div>
   {% include 'holiday_orders/_sections.html' %}
@@ -29,4 +30,4 @@
 </div></div></div>
 {% include 'holiday_orders/_columns.html' %}
 {% endblock %}
-{% block extra_js %}<script src="{{ url_for('static',filename='js/ld_modal.js',v=app_version) }}"></script><script src="{{ url_for('static',filename='js/holiday_workflow.js',v=app_version ~ '-holiday3') }}"></script><script src="{{ url_for('static',filename='js/supplier_board_sections.js',v=app_version ~ '-sections3') }}"></script><script src="{{ url_for('static',filename='js/holiday_columns.js',v=app_version ~ '-holiday3') }}"></script><script src="{{ url_for('static',filename='js/holiday_orders.js',v=app_version ~ '-holiday3') }}"></script>{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static',filename='js/ld_modal.js',v=app_version) }}"></script><script src="{{ url_for('static',filename='js/holiday_fulfillment.js',v=app_version ~ '-holiday4') }}"></script><script src="{{ url_for('static',filename='js/holiday_workflow.js',v=app_version ~ '-holiday4') }}"></script><script src="{{ url_for('static',filename='js/supplier_board_sections.js',v=app_version ~ '-sections4') }}"></script><script src="{{ url_for('static',filename='js/holiday_columns.js',v=app_version ~ '-holiday4') }}"></script><script src="{{ url_for('static',filename='js/holiday_orders.js',v=app_version ~ '-holiday4') }}"></script>{% endblock %}

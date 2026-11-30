@@ -6,6 +6,9 @@ from models import HolidayOrderCard, HolidayOrderColumn, HolidayOrderSection, Ho
 from sqlalchemy.exc import IntegrityError
 from tools.supplier_board_sections import rich_text
 from tools.holiday_board_config import column_revision, validate_columns, section_texts
+from tools.holiday_fulfillment import save_deliveries, delivery_data, supply_data, move_supply, confirm_all_supplies
+from html import escape
+from decimal import Decimal
 from tools.role_required import role_required
 from tools.holiday_orders import (prepared_count, active_proposal, proposal_data, create_proposal,
                                   approve_proposal, record_progress, requirements)
@@ -13,20 +16,37 @@ from tools.holiday_orders import (prepared_count, active_proposal, proposal_data
 holiday_orders_bp = Blueprint('holiday_orders', __name__)
 
 
-def card_data(card):
+def card_data(card,waiting_category=None):
     active = active_proposal(card)
     latest = active or (card.proposals[-1] if card.proposals else None)
+    supplies=supply_data(card)
+    waiting=bool(active and any(Decimal(row['missing'])>0 for row in supplies))
+    sections=[dict(section_id=s.section_id,name=s.section.name,code=s.section.code,content_html=rich_text(s.content_html)[0],text=rich_text(s.content_html)[1])
+              for s in sorted(card.sections,key=lambda s:(s.section.order_index,s.section_id))]
+    badges=[dict(s) for s in sections if s['code']!='waiting_products']
+    if waiting:
+        category=waiting_category if waiting_category is not None else HolidayOrderSection.query.filter_by(code='waiting_products').first()
+        if category:
+            summary='\n'.join(f"{row['description']}: {row['missing']} pezzi mancanti o da verificare" for row in supplies if Decimal(row['missing'])>0)
+            manual=next((s for s in sections if s['section_id']==category.id),None)
+            badges.insert(0,dict(section_id=category.id,name=category.name,text=summary,
+                content_html='<p>'+escape(summary).replace('\n','<br>')+'</p>'+(manual['content_html'] if manual else '')))
+    dates=[d.requested_date for d in card.deliveries if d.requested_date]
+    requested=min(dates) if dates else card.expected_date
     return dict(id=card.id, column_id=card.column_id, title=card.title, customer=card.customer,
                 phone=card.phone, holiday=card.holiday, reference=card.reference,
-                expected_date=card.expected_date.isoformat() if card.expected_date else '',
+                expected_date=requested.isoformat() if requested else '',
+                deliveries=[delivery_data(d) for d in card.deliveries],
+                unassigned_count=max(0,(latest.quantity if latest else 0)-sum(d.quantity for d in card.deliveries)),
+                waiting_products=waiting,supplies=supplies,badge_sections=badges,
+                supply_history=[dict(id=e.id,product_key=e.product_key,action=e.action,message=e.message,created_at=e.created_at.isoformat()) for e in reversed(card.supply_events)],
                 order_text=card.order_text, notes=card.notes, is_archived=card.is_archived,
                 revision=card.revision, quantity=latest.quantity if latest else 0,
                 budget=str(latest.budget) if latest else None,
                 prepared_count=prepared_count(card), delivered_count=card.delivered_count,
                 active_proposal_id=active.id if active else None,
                 proposals=[proposal_data(p) for p in card.proposals], requirements=requirements(card),
-                sections=[dict(section_id=s.section_id,name=s.section.name,content_html=rich_text(s.content_html)[0],text=rich_text(s.content_html)[1])
-                          for s in sorted(card.sections,key=lambda s:(s.section.order_index,s.section_id))])
+                sections=sections)
 
 
 @holiday_orders_bp.get('/board')
@@ -42,9 +62,13 @@ def board_data():
     query = HolidayOrderCard.query
     if request.args.get('archived') != '1': query = query.filter_by(is_archived=False)
     cards = query.order_by(HolidayOrderCard.expected_date.asc().nullslast(), HolidayOrderCard.id.desc()).all()
+    categories=HolidayOrderSection.query.order_by(HolidayOrderSection.order_index,HolidayOrderSection.id).all()
+    waiting_category=next((s for s in categories if s.code=='waiting_products'),False)
+    serialized=[card_data(card,waiting_category) for card in cards]
+    serialized.sort(key=lambda card:(card['expected_date'] or '9999-12-31',-card['id']))
     return jsonify(ok=True, columns=[dict(id=c.id, name=c.name, is_terminal=c.is_terminal) for c in columns],
-                   cards=[card_data(card) for card in cards],
-                   sections=[dict(id=s.id,name=s.name,order_index=s.order_index) for s in HolidayOrderSection.query.order_by(HolidayOrderSection.order_index,HolidayOrderSection.id)])
+                   cards=serialized,
+                   sections=[dict(id=s.id,name=s.name,order_index=s.order_index) for s in categories])
 
 
 @holiday_orders_bp.post('/api/board/cards')
@@ -76,6 +100,9 @@ def save_card(card_id=None):
         except ValueError: raise ValueError('Data non valida.')
         archived = payload.get('is_archived', card.is_archived or False)
         if type(archived) is not bool: raise ValueError('Archiviazione non valida.')
+        save_deliveries(card,payload)
+        if 'deliveries' in payload:
+            expected_date=card.expected_date
     except ValueError as exc:
         db.session.rollback()
         return jsonify(ok=False, error=str(exc)), 400
@@ -146,6 +173,8 @@ def workflow(card_id):
             if type(payload.get('proposal_id')) is not int: raise ValueError('Seleziona la proposta.')
             approve_proposal(card, payload['proposal_id'])
         elif action == 'progress': record_progress(card, payload)
+        elif action == 'supply': move_supply(card,payload)
+        elif action == 'confirm_supplies': confirm_all_supplies(card)
         else: raise ValueError('Operazione non valida.')
         card.revision += 1
         db.session.commit()
