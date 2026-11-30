@@ -1,3 +1,11 @@
+## Proposte e lavorazione ordini festività (2026-11-30)
+
+- models.py: HolidayOrderProposal (versioni, budget Numeric, composizioni e preparate per composizione), HolidayOrderProgress (incrementi persistenti), HolidayOrderCard.delivered_count. Migrazione z6b7c8d9e0f1; i prototipi non sono approvabili e l'approvazione sostituisce la versione attiva.
+- tools/holiday_orders.py: validazioni, creazione versioni immutabili, approvazione con verifica prepared_base, preparazione/consegna e fabbisogno che conserva i prodotti già confezionati e ricalcola solo il residuo.
+- routes/holiday_orders.py: POST /api/board/cards/<id>/workflow per proposta/approvazione/avanzamento, serializzato con lock scheda e revisione. Payload bacheca esteso a versioni, progressivi e lista prodotti.
+- static/js/holiday_workflow.js e holiday_orders.js, template e CSS festività: editor composizioni alternative, storico, approvazione, fabbisogno, incrementi e contatori sulle schede. Modale standard con mount body e lifecycle esistente.
+- tests/test_holiday_orders.py e tests/test_holiday_workflow.mjs: backend, migrazioni e controller. docs/holiday_orders.md documenta procedura, attivazione e limiti della prima fase.
+
 ## Bacheca ordini festivit? (2026-11-28)
 
 - models.py: HolidayOrderColumn/HolidayOrderCard con colonna, titolo, cliente/recapito, festivit?, data, riferimento, ordine/note, archivio e revisione. Schema indipendente; migrazione z5a6b7c8d9e0 aggiunge quattro colonne iniziali e menu con minimum_role_id office.

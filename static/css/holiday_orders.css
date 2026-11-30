@@ -3,4 +3,16 @@
 #holidayModal.modal { z-index:12110 !important; }
 body.holiday-modal-open .modal-backdrop.show { z-index:12100 !important; }
 #holidayArchive[hidden] { display:none !important; }
+.holiday-workflow { border-top:1px solid var(--ld-border); margin-top:1.5em; padding-top:1em; }
+.holiday-workflow-actions { display:flex; flex-wrap:wrap; gap:.5em; }
+.holiday-proposal-editor,.holiday-composition,.holiday-proposal-history { padding:.8em; margin:.8em 0; border:1px solid var(--ld-border); border-radius:var(--ld-radius); background:var(--ld-surface); }
+.holiday-proposal-history summary { cursor:pointer; font-weight:600; }
+.holiday-progress-row { display:flex; flex-wrap:wrap; align-items:center; gap:.5em; margin:.7em 0; }
+.holiday-progress-row > span { flex:1; min-width:160px; }
+.holiday-progress-row > input { width:6em; }
+.holiday-table-scroll { overflow-x:auto; max-width:100%; }
+.holiday-table-scroll table { min-width:520px; color:var(--ld-text); }
+.holiday-table-scroll input[data-description] { min-width:180px; }
+.holiday-table-scroll input[data-code] { min-width:100px; }
+.holiday-table-scroll input[data-units] { min-width:100px; }
 @media(max-width:600px) { .holiday-orders-page .supplier-board-head { align-items:flex-start; flex-direction:column; } .holiday-orders-page .supplier-board-filters select { width:100%; } #holidayModal .supplier-card-fields { grid-template-columns:1fr; } }

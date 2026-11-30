@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, text
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from extensions import db
-from models import HolidayOrderColumn, HolidayOrderCard, Role, FunctionAccessPolicy
+from models import HolidayOrderColumn, HolidayOrderCard, HolidayOrderProposal, HolidayOrderProgress, Role, FunctionAccessPolicy
 from routes.holiday_orders import holiday_orders_bp
 import test_supplier_board  # SQLite compiler for the project's JSONB types.
 
@@ -19,7 +19,7 @@ class HolidayOrderTests(unittest.TestCase):
         self.app.config.update(TESTING=True,SQLALCHEMY_DATABASE_URI='sqlite://')
         db.init_app(self.app);self.app.register_blueprint(holiday_orders_bp,url_prefix='/holiday-orders')
         self.ctx=self.app.app_context();self.ctx.push()
-        db.metadata.create_all(db.engine,tables=[m.__table__ for m in [Role,FunctionAccessPolicy,HolidayOrderColumn,HolidayOrderCard]])
+        db.metadata.create_all(db.engine,tables=[m.__table__ for m in [Role,FunctionAccessPolicy,HolidayOrderColumn,HolidayOrderCard,HolidayOrderProposal,HolidayOrderProgress]])
         db.session.add(Role(id=1,name='office',weight=40))
         db.session.add_all([HolidayOrderColumn(id=1,name='Da preparare',order_index=0),HolidayOrderColumn(id=2,name='Pronti',order_index=1)])
         db.session.commit()
@@ -55,6 +55,100 @@ class HolidayOrderTests(unittest.TestCase):
         self.user.max_role_weight=30
         self.assertEqual(self.create().status_code,403)
         self.assertEqual(self.client.get('/holiday-orders/api/board',content_type='application/json').status_code,403)
+        self.assertEqual(self.client.post('/holiday-orders/api/board/cards/1/workflow',json={'action':'proposal','revision':1}).status_code,403)
+
+    def workflow(self, card, action, **extra):
+        return self.client.post(f"/holiday-orders/api/board/cards/{card['id']}/workflow",json=dict(revision=card['revision'],action=action,**extra))
+
+    def proposal(self, card, kind='proposal', quantity=50, budget='70.00', groups=None):
+        if groups is None: groups=[dict(label='Originale',quantity=quantity-card['prepared_count'],products=[dict(code='A',description='Vino A',units='1')])]
+        return self.workflow(card,'proposal',kind=kind,quantity=quantity,budget=budget,compositions=groups)
+
+    def approved(self):
+        card=self.create().json['card']
+        response=self.proposal(card);self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        response=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']);self.assertEqual(response.status_code,200,response.json)
+        return response.json['card']
+
+    def test_prototype_replaced_by_proposal_and_multiple_orders_same_customer(self):
+        first=self.create().json['card'];second=self.create().json['card']
+        self.assertNotEqual(first['id'],second['id'])
+        card=self.proposal(first,kind='prototype',quantity=50).json['card']
+        prototype=card['proposals'][-1]['id']
+        self.assertEqual(self.workflow(card,'approve',proposal_id=prototype).status_code,400)
+        self.assertEqual(card['requirements'],[])
+        card=self.proposal(card,quantity=60,budget='80.00').json['card']
+        response=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']);self.assertEqual(response.status_code,200,response.json)
+        card=response.json['card']
+        self.assertEqual(card['quantity'],60);self.assertEqual(card['budget'],'80.00')
+        self.assertEqual(card['proposals'][0]['status'],'superseded')
+        self.assertEqual(card['requirements'][0]['total'],'60')
+        self.assertEqual(HolidayOrderCard.query.count(),2)
+
+    def test_partial_shortage_variation_preserves_packed_products_and_counters(self):
+        card=self.approved()
+        response=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=30);self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        card=self.workflow(card,'progress',kind='delivered',quantity=10).json['card']
+        self.assertEqual((card['prepared_count'],card['delivered_count'],card['quantity']),(30,10,50))
+        groups=[dict(label='Originale residua',quantity=10,products=[dict(code='A',description='Vino A',units='1')]),
+                dict(label='Sostituzione parziale',quantity=10,products=[dict(code='B',description='Vino B',units='2')])]
+        card=self.proposal(card,kind='variation',groups=groups).json['card']
+        # A draft does not change the approved shopping list.
+        self.assertEqual(card['requirements'][0]['total'],'50')
+        response=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']);self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        requirements={row['code']:row for row in card['requirements']}
+        self.assertEqual(requirements['A']['total'],'40');self.assertEqual(requirements['A']['packed'],'30');self.assertEqual(requirements['A']['remaining'],'10')
+        self.assertEqual(requirements['B']['total'],'20');self.assertEqual(requirements['B']['remaining'],'20')
+        self.assertEqual(card['prepared_count'],30)
+        for key in ['1','2']:
+            response=self.workflow(card,'progress',kind='prepared',composition_key=key,quantity=10);self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        card=self.workflow(card,'progress',kind='delivered',quantity=40).json['card']
+        self.assertEqual((card['prepared_count'],card['delivered_count']),(50,50))
+        self.assertTrue(all(row['remaining']=='0' for row in card['requirements']))
+        self.assertEqual(HolidayOrderProgress.query.count(),5)
+
+    def test_progress_bounds_retries_and_stale_proposal(self):
+        card=self.approved();old_revision=card['revision']
+        for payload in [dict(kind='prepared',composition_key='1',quantity=51),dict(kind='delivered',quantity=1),dict(kind='prepared',composition_key='missing',quantity=1),dict(kind='prepared',composition_key='1',quantity=True),dict(kind='prepared',composition_key='1',quantity=5,note='x'*1001)]:
+            self.assertEqual(self.workflow(card,'progress',**payload).status_code,400)
+        self.assertEqual(HolidayOrderProgress.query.count(),0)
+        card=self.proposal(card,kind='variation').json['card'];proposal_id=card['proposals'][-1]['id']
+        card=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=5).json['card']
+        self.assertEqual(self.workflow(card,'approve',proposal_id=proposal_id).status_code,400)
+        retry=dict(card,revision=old_revision)
+        self.assertEqual(self.workflow(retry,'progress',kind='prepared',composition_key='1',quantity=5).status_code,409)
+        self.assertEqual(HolidayOrderProgress.query.count(),1)
+        self.assertEqual(self.proposal(card,kind='variation',quantity=4).status_code,400)
+
+    def test_proposal_validation_and_approval_immutability(self):
+        card=self.create().json['card']
+        self.assertEqual(self.proposal(card,budget='NaN').status_code,400)
+        self.assertEqual(self.proposal(card,budget='70.001').status_code,400)
+        self.assertEqual(self.proposal(card,quantity=True).status_code,400)
+        self.assertEqual(self.proposal(card,groups=[]).status_code,400)
+        card=self.proposal(card,groups=[dict(label='Vuota',quantity=50,products=[])]).json['card']
+        self.assertEqual(self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).status_code,400)
+        card=self.proposal(card).json['card']
+        card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
+        self.assertEqual(self.workflow(card,'approve',proposal_id=card['active_proposal_id']).status_code,400)
+        self.assertEqual(self.proposal(card).status_code,400)
+        other=self.create().json['card']
+        self.assertEqual(self.workflow(other,'approve',proposal_id=card['active_proposal_id']).status_code,400)
+        archived=self.client.put(f"/holiday-orders/api/board/cards/{card['id']}",json=dict(revision=card['revision'],is_archived=True)).json['card']
+        self.assertEqual(self.workflow(archived,'progress',kind='prepared',composition_key='1',quantity=1).status_code,409)
+
+    def test_fractional_product_quantities_and_persisted_progress(self):
+        card=self.create().json['card']
+        groups=[dict(label='Prima',quantity=3,products=[dict(code='A',description='Prodotto A',units='0.1')]),
+                dict(label='Seconda',quantity=2,products=[dict(code='A',description='Prodotto A',units='0.2')])]
+        card=self.proposal(card,quantity=5,groups=groups,budget='70,50').json['card']
+        card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
+        self.assertEqual(card['requirements'][0]['total'],'0.7')
+        card=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=2).json['card']
+        db.session.remove()
+        saved=self.client.get('/holiday-orders/api/board').json['cards'][0]
+        self.assertEqual(saved['prepared_count'],2);self.assertEqual(saved['requirements'][0]['remaining'],'0.5')
+        self.assertEqual(saved['budget'],'70.50')
 
     def test_template_compiles(self):
         root=Path(__file__).resolve().parents[1]/'templates'
@@ -76,4 +170,26 @@ class HolidayOrderTests(unittest.TestCase):
                 self.assertEqual(conn.execute(text('SELECT minimum_role_id FROM menus')).scalar(),10)
                 module.downgrade()
                 self.assertEqual(conn.execute(text('SELECT count(*) FROM menus')).scalar(),0)
+        engine.dispose()
+
+    def test_workflow_migration_preserves_existing_card(self):
+        folder=Path(__file__).resolve().parents[1]/'migrations/versions'
+        modules=[]
+        for filename in ['z5a6b7c8d9e0_holiday_orders.py','z6b7c8d9e0f1_holiday_order_workflow.py']:
+            spec=importlib.util.spec_from_file_location(filename,folder/filename)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);modules.append(module)
+        engine=create_engine('sqlite://')
+        with engine.begin() as conn:
+            conn.execute(text('CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT)'))
+            conn.execute(text('CREATE TABLE menus (name TEXT, weight INTEGER, minimum_role_id INTEGER, sort_order INTEGER, parent_id INTEGER, route TEXT, is_active BOOLEAN, is_visible BOOLEAN, item_type TEXT, id INTEGER PRIMARY KEY)'))
+            with Operations.context(MigrationContext.configure(conn)):
+                modules[0].upgrade()
+                conn.execute(text("INSERT INTO holiday_order_cards (column_id,title) VALUES (1,'Preesistente')"))
+                modules[1].upgrade()
+                self.assertEqual(conn.execute(text('SELECT delivered_count FROM holiday_order_cards')).scalar(),0)
+                from sqlalchemy import inspect
+                self.assertEqual({c['name'] for c in inspect(conn).get_columns('holiday_order_proposals')},set(HolidayOrderProposal.__table__.columns.keys()))
+                modules[1].downgrade()
+                self.assertEqual(conn.execute(text('SELECT title FROM holiday_order_cards')).scalar(),'Preesistente')
+                modules[0].downgrade()
         engine.dispose()

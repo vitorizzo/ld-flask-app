@@ -1,3 +1,12 @@
+## 2026-11-30 - Prototipi, proposte e progressivi ordini festività
+
+- Estesa la bacheca esistente: più ordini per cliente, versioni persistenti di prototipo/proposta/variazione con numero confezioni, budget per confezione e composizioni prodotto. Approvazione cliente registrata dall'operatore; lo storico conserva le versioni sostituite.
+- La proposta approvata genera la lista prodotti con totale, quantità già nelle confezioni e residuo. Mancanze parziali gestibili con più composizioni sulle confezioni residue; una variazione non altera quelle già preparate. Bozze non cambiano il fabbisogno approvato; approvazione bloccata se la preparazione ha reso obsoleta la base della bozza.
+- Preparazione incrementale per composizione e consegna incrementale per ordine. Schede mostrano Preparate X di Y e Consegnate X di Y. Controlli su superamento quantità, consegne rispetto alle preparate, revisione e appartenenza; eventi persistenti degli incrementi.
+- Nuova migrazione z6b7c8d9e0f1 dopo z5a6b7c8d9e0: delivered_count e tabelle holiday_order_proposals/holiday_order_progress. Nessuna modifica ai dati operativi eseguita. Attivare con codice aggiornato, flask db upgrade e riavvio web.
+- Verifiche: 11 test Python dedicati passati, incluso caso 50/30/10 con sostituzione parziale, budget/quantità, proposta obsoleta, retry e rollback, approvazione e vincoli, migrazione/downgrade con scheda preesistente. Test Node del controller passato per contatori, escaping, residuo, dati non salvati, payload, retry/ripristino disabled e cleanup. Sintassi e diff check OK. QA visiva non conclusa: Edge headless termina senza restituire DOM anche dopo il tentativo fuori sandbox; fixture locale .codex_tmp/test_holiday_workflow_ui.py.
+- Confini della prima estensione: cliente e prodotti inseriti manualmente, nessun confronto/prenotazione/scarico giacenze, colonne manuali e incrementi positivi senza UI di rettifica. Dettagli in docs/holiday_orders.md. Prossima ripartenza: revisione del flusso con l'utente e verifica visiva su dispositivo dopo attivazione. Deploy non eseguito.
+
 ## 2026-11-28 - Prima bacheca ordini festivit?
 
 - Nuova /holiday-orders/board con shell/tema/modali e layout colonne condivisi con le bacheche esistenti. Creazione/modifica manuale schede, ricerca nei testi, filtro festivit?/edizione, data prevista, cliente/recapito/riferimento, ordine e note; spostamento via selettore o drag desktop, archiviazione/ripristino.

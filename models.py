@@ -1271,6 +1271,36 @@ class HolidayOrderCard(db.Model):
     revision = db.Column(db.Integer, nullable=False, default=1, server_default='1')
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    delivered_count = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    proposals = db.relationship('HolidayOrderProposal', cascade='all, delete-orphan', lazy='selectin', order_by='HolidayOrderProposal.id')
+
+
+class HolidayOrderProposal(db.Model):
+    __tablename__ = 'holiday_order_proposals'
+    id = db.Column(db.Integer, primary_key=True)
+    card_id = db.Column(db.Integer, db.ForeignKey('holiday_order_cards.id', ondelete='CASCADE'), nullable=False, index=True)
+    kind = db.Column(db.String(20), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='draft')
+    quantity = db.Column(db.Integer, nullable=False)
+    budget = db.Column(db.Numeric(12, 2), nullable=False)
+    note = db.Column(db.Text, nullable=False, default='')
+    prepared_base = db.Column(db.Integer, nullable=False, default=0)
+    compositions = db.Column(db.JSON, nullable=False)
+    prepared = db.Column(db.JSON, nullable=False, default=dict)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    approved_at = db.Column(db.DateTime)
+
+
+class HolidayOrderProgress(db.Model):
+    __tablename__ = 'holiday_order_progress'
+    id = db.Column(db.Integer, primary_key=True)
+    card_id = db.Column(db.Integer, db.ForeignKey('holiday_order_cards.id', ondelete='CASCADE'), nullable=False, index=True)
+    proposal_id = db.Column(db.Integer, db.ForeignKey('holiday_order_proposals.id', ondelete='RESTRICT'))
+    composition_key = db.Column(db.String(40))
+    kind = db.Column(db.String(20), nullable=False)
+    quantity = db.Column(db.Integer, nullable=False)
+    note = db.Column(db.String(1000), nullable=False, default='')
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
 class SupplierBoardColumn(db.Model):

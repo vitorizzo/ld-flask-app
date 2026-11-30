@@ -2,7 +2,7 @@
  'use strict';
  const $=id=>document.getElementById(id), esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fields={title:'holidayTitle',customer:'holidayCustomer',phone:'holidayPhone',holiday:'holidayOccasion',expected_date:'holidayDate',reference:'holidayReference',order_text:'holidayText',notes:'holidayNotes'};
- let data={cards:[],columns:[]}, editing=null, busy=false, generation=0, dragId=null;
+ let data={cards:[],columns:[]}, editing=null, busy=false, generation=0, dragId=null, workflow;
  async function api(url,options={}) {
   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},...options});
   const result=await response.json().catch(()=>({}));
@@ -14,7 +14,7 @@
   const query=$('holidaySearch').value.trim().toLocaleLowerCase(), holiday=$('holidayFilter').value;
   const cards=data.cards.filter(c=>(!holiday||c.holiday===holiday)&&[c.title,c.customer,c.phone,c.reference,c.order_text,c.notes,c.holiday].some(v=>String(v||'').toLocaleLowerCase().includes(query)));
   $('holidayTabs').innerHTML=data.columns.map(c=>`<button type="button" data-tab="${c.id}">${esc(c.name)} (${cards.filter(row=>row.column_id===c.id).length})</button>`).join('');
-  $('holidayColumns').innerHTML=data.columns.map(c=>`<div class="kiosk-col" data-column="${c.id}"><div class="kiosk-col__head"><div class="kiosk-col__title">${esc(c.name)}</div><span class="kiosk-col__count">${cards.filter(row=>row.column_id===c.id).length}</span></div><div class="kiosk-col__body">${cards.filter(row=>row.column_id===c.id).map(card=>`<article class="order-card supplier-card" data-card="${card.id}" tabindex="0" aria-label="Apri ${esc(card.title)}" draggable="${!matchMedia('(pointer: coarse)').matches}"><h2>${esc(card.title)}</h2>${card.customer?`<div class="supplier-card-meta">${esc(card.customer)}</div>`:''}${card.phone?`<div class="supplier-card-meta">${esc(card.phone)}</div>`:''}${card.holiday?`<span class="holiday-badge">${esc(card.holiday)}</span>`:''}${card.expected_date?`<div class="supplier-card-meta">Data: ${esc(card.expected_date.split('-').reverse().join('/'))}</div>`:''}${card.reference?`<div class="supplier-card-meta">Rif. ${esc(card.reference)}</div>`:''}${card.order_text?`<p>${esc(card.order_text.slice(0,240))}${card.order_text.length>240?'…':''}</p>`:''}${card.is_archived?'<span class="badge bg-secondary">Archiviata</span>':''}<div class="supplier-card-footer"><label class="visually-hidden" for="holidayMove${card.id}">Sposta ${esc(card.title)}</label><select id="holidayMove${card.id}" class="form-select" data-move="${card.id}">${columns(card.column_id)}</select></div></article>`).join('')||'<div class="kiosk-empty">Nessun ordine</div>'}</div></div>`).join('');
+  $('holidayColumns').innerHTML=data.columns.map(c=>`<div class="kiosk-col" data-column="${c.id}"><div class="kiosk-col__head"><div class="kiosk-col__title">${esc(c.name)}</div><span class="kiosk-col__count">${cards.filter(row=>row.column_id===c.id).length}</span></div><div class="kiosk-col__body">${cards.filter(row=>row.column_id===c.id).map(card=>`<article class="order-card supplier-card" data-card="${card.id}" tabindex="0" aria-label="Apri ${esc(card.title)}" draggable="${!matchMedia('(pointer: coarse)').matches}"><h2>${esc(card.title)}</h2>${card.customer?`<div class="supplier-card-meta">${esc(card.customer)}</div>`:''}${card.phone?`<div class="supplier-card-meta">${esc(card.phone)}</div>`:''}${card.holiday?`<span class="holiday-badge">${esc(card.holiday)}</span>`:''}${card.expected_date?`<div class="supplier-card-meta">Data: ${esc(card.expected_date.split('-').reverse().join('/'))}</div>`:''}${card.reference?`<div class="supplier-card-meta">Rif. ${esc(card.reference)}</div>`:''}${card.order_text?`<p>${esc(card.order_text.slice(0,240))}${card.order_text.length>240?'…':''}</p>`:''}<p class="holiday-card-progress"><strong>Preparate ${card.prepared_count} di ${card.quantity}<br>Consegnate ${card.delivered_count} di ${card.quantity}</strong></p>${card.is_archived?'<span class="badge bg-secondary">Archiviata</span>':''}<div class="supplier-card-footer"><label class="visually-hidden" for="holidayMove${card.id}">Sposta ${esc(card.title)}</label><select id="holidayMove${card.id}" class="form-select" data-move="${card.id}">${columns(card.column_id)}</select></div></article>`).join('')||'<div class="kiosk-empty">Nessun ordine</div>'}</div></div>`).join('');
  }
  async function reload(){
   const token=++generation;
@@ -35,10 +35,12 @@
   $('holidayColumn').innerHTML=columns(card?.column_id||data.columns[0]?.id);
   $('holidayModalTitle').textContent=card?'Modifica ordine festività':'Nuovo ordine festività';
   $('holidayArchive').hidden=!card;$('holidayArchive').textContent=card?.is_archived?'Ripristina ordine':'Archivia ordine';$('holidayError').textContent='';
+  workflow.reset();
   bootstrap.Modal.getOrCreateInstance($('holidayModal')).show();
  }
  async function save(archive=false){
   if(busy)return;
+  if(workflow.isEditing()){$('holidayError').textContent='Salva o annulla prima la nuova versione della proposta.';return;}
   const payload=Object.fromEntries(Object.entries(fields).map(([field,id])=>[field,$(id).value]));
   payload.column_id=Number($('holidayColumn').value);
   if(!payload.title.trim()){$('holidayError').textContent='Inserisci il titolo della scheda.';$('holidayTitle').focus();return;}
@@ -58,11 +60,15 @@
   finally{busy=false;}
  }
  document.addEventListener('DOMContentLoaded',()=>{
+  workflow=HolidayWorkflow.create({getCard:()=>editing,api,isBusy:()=>busy,
+   metadataDirty:()=>editing&&(Object.entries(fields).some(([field,id])=>$(id).value!==(editing[field]||''))||Number($('holidayColumn').value)!==editing.column_id),
+   setBusy:value=>{busy=value;$('holidaySave').disabled=value;$('holidayArchive').disabled=value;},
+   setCard:card=>{editing=card;data.cards=data.cards.map(row=>row.id===card.id?card:row);render();}});
   const modal=$('holidayModal');document.body.appendChild(modal);
   modal.addEventListener('show.bs.modal',()=>document.body.classList.add('holiday-modal-open'));
   modal.addEventListener('shown.bs.modal',()=>{$('holidaySave').disabled=false;$('holidaySave').textContent='Salva ordine';$('holidaySave').onclick=()=>save();$('holidayArchive').disabled=false;$('holidayArchive').onclick=()=>save(true);});
   modal.addEventListener('hide.bs.modal',event=>{if(busy)event.preventDefault();});
-  modal.addEventListener('hidden.bs.modal',()=>{document.body.classList.remove('holiday-modal-open');editing=null;$('holidaySave').onclick=null;$('holidayArchive').onclick=null;$('holidaySave').disabled=false;$('holidaySave').textContent='Salva ordine';$('holidayError').textContent='';});
+  modal.addEventListener('hidden.bs.modal',()=>{document.body.classList.remove('holiday-modal-open');editing=null;workflow.clear();$('holidaySave').onclick=null;$('holidayArchive').onclick=null;$('holidaySave').disabled=false;$('holidaySave').textContent='Salva ordine';$('holidayError').textContent='';});
   $('holidayNew').onclick=()=>open();$('holidayRefresh').onclick=reload;$('holidaySearch').oninput=render;$('holidayFilter').onchange=render;$('holidayArchived').onchange=reload;
   $('holidayTabs').onclick=event=>{const tab=event.target.closest('[data-tab]');if(tab)$('holidayColumns').querySelector(`[data-column="${tab.dataset.tab}"]`).scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});};
   $('holidayColumns').onclick=event=>{const card=event.target.closest('[data-card]');if(card&&!event.target.closest('select,label'))open(data.cards.find(row=>row.id===Number(card.dataset.card)));};
