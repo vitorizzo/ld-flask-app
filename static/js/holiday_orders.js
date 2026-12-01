@@ -5,7 +5,7 @@
  let data={cards:[],columns:[],sections:[]}, editing=null, busy=false, generation=0, dragId=null, workflow, sectionUi, deliveryUi, customerUi, dialogs, generalBaseline;
  let formLocks=[];
  function setFormBusy(value){
-  if(value&&!formLocks.length){formLocks=['holidayModal','holidayGeneralModal','holidayProposalModal','holidayHistoryModal','holidayQuantityModal','holidayAddOrderModal'].flatMap(id=>[...$(id).querySelectorAll('input,textarea,select,button')]).map(el=>[el,el.disabled]);formLocks.forEach(([el])=>el.disabled=true);}
+  if(value&&!formLocks.length){formLocks=['holidayModal','holidayGeneralModal','holidayProposalModal','holidayHistoryModal','holidayQuantityModal','holidayAddOrderModal','holidayProcurementModal'].flatMap(id=>[...$(id).querySelectorAll('input,textarea,select,button')]).map(el=>[el,el.disabled]);formLocks.forEach(([el])=>el.disabled=true);}
   if(!value){formLocks.forEach(([el,disabled])=>{if(el.isConnected)el.disabled=disabled;});formLocks=[];}
   busy=value;$('holidaySave').disabled=value||sectionUi.editing();$('holidayArchive').disabled=value||sectionUi.editing();
  }
@@ -105,7 +105,7 @@
   deliveryUi=HolidayFulfillment.deliveriesEditor({getCard:()=>editing});
   sectionUi=SupplierBoardSections.create({api,getData:()=>data,reload,configure:false,
    cardIds:{supplierCardModal:'holidayModal',supplierCardSave:'holidaySave',supplierCardArchive:'holidayArchive'}});
-  dialogs=HolidayDialogs.create({ids:{detail:'holidayModal',general:'holidayGeneralModal',history:'holidayHistoryModal',proposal:'holidayProposalModal',quantity:'holidayQuantityModal',addOrder:'holidayAddOrderModal'},
+  dialogs=HolidayDialogs.create({ids:{detail:'holidayModal',general:'holidayGeneralModal',history:'holidayHistoryModal',proposal:'holidayProposalModal',quantity:'holidayQuantityModal',addOrder:'holidayAddOrderModal',procurement:'holidayProcurementModal'},
    canHide(name){
     if(busy)return false;
     if(name==='proposal'&&workflow.isEditing()){if(!window.confirm('Scartare la versione non salvata?'))return false;workflow.cancelDraft();}
@@ -130,7 +130,7 @@
   workflow=HolidayWorkflow.create({getCard:()=>editing,api,isBusy:()=>busy,metadataDirty:()=>sectionUi.dirty(),setBusy:setFormBusy,quantityRoot:$('holidayQuantityEditor'),addOrderRoot:$('holidayAddOrderEditor'),
    setCard:card=>applyCard(card,false),openDialog:(name,title)=>{if(!canNavigate())return;$({history:'holidayHistoryTitle',proposal:'holidayProposalTitle',quantity:'holidayQuantityTitle',addOrder:'holidayAddOrderTitle'}[name]).textContent=title;dialogs.open(name);},backDialog:(name,title)=>{if(title)$('holidayHistoryTitle').textContent=title;dialogs.back();}});
   HolidayColumns.create({api,reload});
-  $('holidayNew').onclick=newCard;$('holidayRefresh').onclick=reload;$('holidaySearch').oninput=render;$('holidayFilter').onchange=render;$('holidayArchived').onchange=reload;
+  $('holidayNew').onclick=newCard;$('holidayRefresh').onclick=reload;$('holidayProcurementOpen').onclick=()=>{$('holidayProcurementSummary').innerHTML=HolidayProcurement.render(data.cards.filter(card=>!card.is_archived));dialogs.open('procurement');};$('holidaySearch').oninput=render;$('holidayFilter').onchange=render;$('holidayArchived').onchange=reload;
   $('holidayTabs').onclick=event=>{const tab=event.target.closest('[data-tab]');if(tab)$('holidayColumns').querySelector(`[data-column="${tab.dataset.tab}"]`).scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});};
   $('holidayColumns').onclick=event=>{const card=event.target.closest('[data-card]');if(card&&!event.target.closest('select,label'))open(data.cards.find(row=>row.id===Number(card.dataset.card)));};
   $('holidayDeliveryQueue').onclick=event=>{const row=event.target.closest('[data-queue-card]');if(row)open(data.cards.find(card=>card.id===Number(row.dataset.queueCard)));};

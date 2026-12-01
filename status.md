@@ -3999,3 +3999,9 @@ Performance apertura giornata Agenda 2026-06-13:
 - La vista desktop riserva una colonna laterale alla lista ordini, ordinata per data consegna richiesta e collegata ai filtri di ricerca/festivita. Clic su riga apre la scheda; sono visibili prossima destinazione e stati da preparare, in lavorazione, pronti alla consegna e completati. Su viewport stretti la lista va sotto la bacheca.
 - Il completamento si registra al raggiungimento del totale consegnato, con data locale Europe/Rome persistita e barrata nella lista. Se l'ordine approvato viene ampliato, riapre e azzera la data. Migrazione za1b2c3d4e5f aggiunge completed_on e valorizza gli ordini storici completi quando sono disponibili gli eventi.
 - Verifiche: 39 test Python holiday_orders e test Node dedicato alla lista/statusi/date; sintassi JS, head Alembic singolo e diff check OK. QA visiva non eseguita. Nessun deploy o aggiornamento DB operativo eseguito.
+
+## 2026-12-01 - Riepilogo approvvigionamenti e ricerca articoli
+
+- Aggiunto pulsante Approvvigionamenti nella testata, con riepilogo accorpato per codice catalogo e, per prodotti manuali senza codice, per descrizione. Totali distinti Da ordinare/In arrivo, dettaglio degli ordini contributori; schede archiviate escluse. Riepilogo calcolato dai dati di disponibilita gia inclusi nella bacheca, senza nuova route o migrazione.
+- Gli editor di composizioni e Aggiungi ordine ricercano attivamente in `/search/lista_articoli` includendo prodotti senza giacenza. La scelta compila codice e descrizione; la descrizione resta modificabile e puo essere compilata manualmente per prodotti personalizzati.
+- Documentazione in docs/holiday_orders.md e project_map.md. Aggiornata cache asset a holiday11. Verifica automatica non eseguita in questa modifica; deploy non eseguito.

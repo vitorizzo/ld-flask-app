@@ -27,6 +27,21 @@
 #holidayAddOrderModal.modal { z-index:12110 !important; }
 .holiday-package-source { padding:.8em; border:1px solid var(--ld-border); border-radius:var(--ld-radius); }
 #holidayAddOrderModal [data-package-description] { min-width:180px; }
+#holidayProcurementModal.modal { z-index:12110 !important; }
+.holiday-article-picker { position:relative; margin-bottom:.25em; }
+.holiday-article-results { position:absolute; z-index:5; inset:100% 0 auto; max-height:240px; overflow:auto; background:var(--ld-surface); border:1px solid var(--ld-border); border-radius:var(--ld-radius); box-shadow:0 .4em 1em #0003; }
+.holiday-article-results[hidden] { display:none !important; }
+.holiday-article-option { display:grid; grid-template-columns:auto 1fr; gap:.15em .55em; width:100%; padding:.5em; text-align:left; color:var(--ld-text); background:var(--ld-surface); border:0; border-bottom:1px solid var(--ld-border); }
+.holiday-article-option:hover,.holiday-article-option:focus-visible { background:var(--ld-brand-accent); }
+.holiday-article-option small { grid-column:2; color:var(--ld-text-muted); }
+.holiday-article-lookup-status { padding:.55em; color:var(--ld-text-muted); }
+.holiday-procurement-scroll { overflow:auto; }
+.holiday-procurement-scroll table { min-width:520px; color:var(--ld-text); }
+.holiday-procurement-scroll th:first-child { min-width:240px; }
+.holiday-procurement-code { display:block; font-size:.8em; color:var(--ld-text-muted); }
+.holiday-procurement-scroll details { margin-top:.3em; font-weight:400; }
+.holiday-procurement-scroll details ul { padding-left:1.2em; }
+.holiday-procurement-empty { margin:0; }
 @media(max-width:600px) { #holidayAddOrderModal .supplier-card-fields { grid-template-columns:1fr; } }
 .holiday-package-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5em; }
 .holiday-customer-subtitle { color:var(--ld-text-muted); font-size:.9em; overflow-wrap:anywhere; }

@@ -2261,3 +2261,9 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 - `tools/holiday_orders.py`: imposta il giorno in cui le consegne raggiungono il totale, lo mantiene durante riapprovazioni ancora complete e lo rimuove quando l'ordine approvato si riapre. `routes/holiday_orders.py` espone `completed_on` nella scheda.
 - `static/js/holiday_delivery_queue.js`: ordina ordini per data richiesta, mostra destinazione prossima e stato derivato dai contatori; completati con giorno barrato. `holiday_orders.js` collega le righe alla scheda; `board.html` crea colonna laterale; `holiday_orders.css` gestisce layout desktop e impilamento mobile.
 - `tests/test_holiday_delivery_queue.mjs` copre ordine, stati, date e escaping; `tests/test_holiday_orders.py` copre data di completamento, riapertura, backfill e template. Procedure in `docs/holiday_orders.md`.
+
+## Approvvigionamenti e ricerca articoli festivita (2026-12-01)
+
+- `static/js/holiday_procurement.js`: aggrega da tutti gli ordini attivi i bucket `to_order` e `incoming`, raggruppando per codice e ripiegando sulla descrizione manuale; include dettagli per ordine. Modal e pulsante sono integrati in `_dialogs.html`, `board.html` e `holiday_orders.js`.
+- `static/js/holiday_article_lookup.js`: lookup attivo su `/search/lista_articoli` con stock disabilitato come filtro; seleziona codice/descrizione senza imporre una selezione. `holiday_workflow.js` e `holiday_add_order.js` arricchiscono le righe prodotto mantenendo la descrizione editabile e la modalita manuale.
+- `static/css/holiday_orders.css` definisce dropdown ricerca e riepilogo; cache asset `holiday11`. Nessuna modifica di schema o dati. Dettagli in `docs/holiday_orders.md`.
