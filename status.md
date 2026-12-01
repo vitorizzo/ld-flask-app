@@ -3986,3 +3986,10 @@ Performance apertura giornata Agenda 2026-06-13:
 - Le sezioni hanno highlight con colori diversi. Corretto il submit: i selettori CSS venivano passati alla funzione che cerca ID, causando errori sia nella selezione automatica sia nella preparazione dell’invio; il recupero errori ora riattiva sempre pulsanti e campi.
 - L'API accetta soltanto file appartenenti alla scheda selezionata e ne copia il contenuto tra gli allegati delle attività; il controllo idempotenza include titolo, descrizione e file. Nessuna migrazione.
 - Verifica: `tests/test_activities.py` (24 test) superato, compresi personalizzata, copia indipendente, retry e rifiuto di allegati di altre schede; `node --check` sui due script UI e `git diff --check` superati. Verifica browser non eseguita.
+
+## 2026-12-01 - Aggiunta pacchi dentro l'ordine festivita
+
+- Il comando Aggiungi ordine e nella scheda dell'ordine: accoda pacchi alla stessa scheda, senza creare un nuovo ordine in bacheca. Nuovo pacco da zero oppure copia modificabile di una composizione prototipo/proposta/variazione, cercabile anche su altre schede e su schede archiviate.
+- Sorgente compatta separata dal dettaglio articoli; la composizione d'origine non viene mutata. Non si copiano cliente, consegne o progressivi. Ordine approvato: variazione approvata con riallineamento fabbisogno; prototipo/proposta: nuova versione coerente con lo stato in definizione. Conserva pacchi esistenti, preparati e consegne.
+- Aggiunta protetta dalla revisione corrente. Nessun modello o migrazione nuova; cache asset holiday8. Aggiornati docs/holiday_orders.md e project_map.md.
+- Verifiche: 37 test Python holiday_orders e 12 suite Node, inclusa test_holiday_add_order.mjs; controlli sintassi JS superati. QA visiva non eseguita per il limite browser gia documentato. Nessuna modifica DB operativo o deploy.

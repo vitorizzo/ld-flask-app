@@ -233,6 +233,67 @@ class HolidayOrderTests(unittest.TestCase):
         self.assertEqual(saved['prepared_count'],2);self.assertEqual(saved['requirements'][0]['remaining'],'0.5')
         self.assertEqual(saved['budget'],'70.50')
 
+    def test_add_package_appends_to_approved_order_and_preserves_prepared_history(self):
+        card=self.approved()
+        card=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=10).json['card']
+        old_id=card['active_proposal_id'];old_composition=db.session.get(HolidayOrderProposal,old_id).compositions[0]
+        response=self.workflow(card,'add_package',mode='scratch',package=dict(label='Nuovo pacco',quantity=5,budget='45.00',
+            products=[dict(code='B',description='Torrone',units='2')]),note='Aggiunta cliente')
+        self.assertEqual(response.status_code,200,response.json);updated=response.json['card']
+        self.assertEqual(updated['id'],card['id']);self.assertEqual(updated['customer'],card['customer'])
+        self.assertEqual(updated['quantity'],55);self.assertEqual(updated['prepared_count'],10)
+        self.assertEqual(updated['proposals'][-1]['kind'],'variation');self.assertEqual(updated['proposals'][-1]['status'],'approved')
+        self.assertEqual(db.session.get(HolidayOrderProposal,old_id).compositions[0],old_composition)
+        self.assertEqual(updated['proposals'][-1]['compositions'][-1]['budget'],'45.00')
+        self.assertEqual({row['code']:row['total'] for row in updated['requirements']},{'A':'50','B':'10'})
+        self.assertIn('Creato da zero',updated['proposals'][-1]['note'])
+
+    def test_add_package_copies_editable_group_from_another_card_without_mutating_source(self):
+        source=self.create().json['card']
+        source=self.client.put(f"/holiday-orders/api/board/cards/{source['id']}",json=dict(revision=source['revision'],title='Ordine sorgente',customer='Cliente sorgente')).json['card']
+        source=self.proposal(source,kind='prototype',quantity=8,groups=[dict(label='Classico',quantity=8,products=[dict(code='A',description='Originale',units='2')])]).json['card']
+        source_id=source['proposals'][-1]['id'];source_group=db.session.get(HolidayOrderProposal,source_id).compositions[0]
+        target=self.approved();target_id=target['id']
+        response=self.workflow(target,'add_package',mode='copy',source_proposal_id=source_id,source_composition_key='1',
+            package=dict(label='Modificato',quantity=3,budget='55.00',products=[dict(code='B',description='Sostitutivo',units='1.5')]))
+        self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        self.assertEqual(card['id'],target_id);self.assertEqual(card['customer'],target['customer']);self.assertEqual(card['quantity'],53)
+        self.assertEqual(card['proposals'][-1]['compositions'][-1]['label'],'Modificato')
+        self.assertEqual(card['proposals'][-1]['compositions'][-1]['products'][0]['code'],'B')
+        self.assertIn(f'#{source_id}',card['proposals'][-1]['note'])
+        self.assertEqual(db.session.get(HolidayOrderProposal,source_id).compositions[0],source_group)
+
+    def test_add_package_to_draft_preserves_stage_and_source_api_is_searchable(self):
+        source=self.create().json['card']
+        source=self.client.put(f"/holiday-orders/api/board/cards/{source['id']}",json=dict(revision=source['revision'],title='Ordine Torrone',customer='Cliente '+chr(201)+'lite')).json['card']
+        coffee='caff'+chr(232)
+        source=self.proposal(source,kind='proposal',quantity=4,groups=[dict(label='Torrone '+coffee,quantity=4,products=[dict(code='CAF',description='Torrone al '+coffee,units='1')])]).json['card']
+        draft=self.create().json['card']
+        draft=self.client.put(f"/holiday-orders/api/board/cards/{draft['id']}",json=dict(revision=draft['revision'],title='Ordine embrionale')).json['card']
+        draft=self.proposal(draft,kind='prototype',quantity=2).json['card']
+        result=self.client.get('/holiday-orders/api/board/package-sources?q='+coffee+'&kind=proposal')
+        self.assertEqual(result.status_code,200,result.json);self.assertEqual(len(result.json['sources']),1)
+        self.assertNotIn('products',result.json['sources'][0])
+        summary=result.json['sources'][0]
+        detail=self.client.get(f"/holiday-orders/api/board/package-sources/{summary['proposal_id']}/{summary['composition_key']}")
+        self.assertEqual(detail.status_code,200,detail.json);self.assertEqual(detail.json['source']['products'][0]['code'],'CAF')
+        response=self.workflow(draft,'add_package',mode='copy',source_proposal_id=summary['proposal_id'],source_composition_key=summary['composition_key'],
+            package=dict(label='Caffè personalizzato',quantity=3,budget='70.00',products=[dict(code='CAF2',description='Torrone modificato',units='2')]))
+        self.assertEqual(response.status_code,200,response.json);updated=response.json['card']
+        self.assertEqual(updated['proposals'][-1]['kind'],'prototype');self.assertEqual(updated['proposals'][0]['status'],'superseded')
+        self.assertEqual(updated['quantity'],5);self.assertEqual(updated['active_proposal_id'],None)
+
+    def test_add_package_validation_revision_and_archived_guards(self):
+        card=self.approved();payload=dict(mode='scratch',package=dict(label='Nuovo',quantity=1,budget='5',products=[dict(code='',description='X',units='1')]))
+        for invalid in [dict(payload,mode='bad'),dict(payload,package=dict(payload['package'],label=' ')),
+                        dict(payload,package=dict(payload['package'],quantity=True)),dict(payload,package=dict(payload['package'],products=[])),
+                        dict(payload,package=dict(payload['package'],products=[dict(code='',description='X',units='0')]))]:
+            self.assertEqual(self.workflow(card,'add_package',**invalid).status_code,400)
+        self.assertEqual(HolidayOrderProposal.query.filter_by(card_id=card['id']).count(),1)
+        self.assertEqual(self.workflow(dict(card,revision=card['revision']-1),'add_package',**payload).status_code,409)
+        archived=self.client.put(f"/holiday-orders/api/board/cards/{card['id']}",json=dict(revision=card['revision'],is_archived=True)).json['card']
+        self.assertEqual(self.workflow(archived,'add_package',**payload).status_code,409)
+
     def change_quantity(self,card,count,direction='add',proposal_id=None,key='1'):
         return self.workflow(card,'quantity',proposal_id=proposal_id or card['active_proposal_id'] or card['proposals'][-1]['id'],composition_key=key,direction=direction,quantity=count)
 

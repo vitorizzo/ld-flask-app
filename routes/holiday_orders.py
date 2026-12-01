@@ -11,7 +11,8 @@ from html import escape
 from decimal import Decimal
 from tools.role_required import role_required
 from tools.holiday_orders import (prepared_count, active_proposal, proposal_data, create_proposal,
-                                  approve_proposal, record_progress, requirements, adjust_quantity)
+                                  approve_proposal, record_progress, requirements, adjust_quantity, add_package)
+from tools.holiday_order_sources import find_sources, get_source
 
 holiday_orders_bp = Blueprint('holiday_orders', __name__)
 
@@ -137,6 +138,22 @@ def save_card(card_id=None):
     return jsonify(ok=True, card=card_data(card)), 200 if card_id else 201
 
 
+@holiday_orders_bp.get('/api/board/package-sources')
+@role_required('office')
+def package_sources():
+    try: sources=find_sources(request.args.get('q',''),request.args.get('kind',''))
+    except ValueError as exc: return jsonify(ok=False,error=str(exc)),400
+    return jsonify(ok=True,sources=sources)
+
+
+@holiday_orders_bp.get('/api/board/package-sources/<int:proposal_id>/<composition_key>')
+@role_required('office')
+def package_source(proposal_id,composition_key):
+    source=get_source(proposal_id,composition_key)
+    if source is None:return jsonify(ok=False,error='Prototipo/proposta non disponibile.'),404
+    return jsonify(ok=True,source=source)
+
+
 def columns_data(columns):
     counts=dict(db.session.query(HolidayOrderCard.column_id,db.func.count(HolidayOrderCard.id)).group_by(HolidayOrderCard.column_id).all())
     return dict(ok=True,revision=column_revision(columns),columns=[dict(id=c.id,name=c.name,is_terminal=c.is_terminal,card_count=counts.get(c.id,0))
@@ -192,6 +209,7 @@ def workflow(card_id):
         elif action == 'supply': move_supply(card,payload)
         elif action == 'confirm_supplies': confirm_all_supplies(card)
         elif action == 'quantity': adjust_quantity(card,payload)
+        elif action == 'add_package': add_package(card,payload)
         else: raise ValueError('Operazione non valida.')
         card.revision += 1
         db.session.commit()

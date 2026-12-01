@@ -3,6 +3,10 @@
 #holidayModal.modal { z-index:12110 !important; }
 #holidayGeneralModal.modal,#holidayHistoryModal.modal,#holidayProposalModal.modal { z-index:12110 !important; }
 #holidayQuantityModal.modal { z-index:12110 !important; }
+#holidayAddOrderModal.modal { z-index:12110 !important; }
+.holiday-package-source { padding:.8em; border:1px solid var(--ld-border); border-radius:var(--ld-radius); }
+#holidayAddOrderModal [data-package-description] { min-width:180px; }
+@media(max-width:600px) { #holidayAddOrderModal .supplier-card-fields { grid-template-columns:1fr; } }
 .holiday-package-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5em; }
 .holiday-customer-subtitle { color:var(--ld-text-muted); font-size:.9em; overflow-wrap:anywhere; }
 #holidayModal .modal-header > div:first-child { min-width:0; }

@@ -137,6 +137,42 @@ def adjust_quantity(card,payload):
     return row
 
 
+def add_package(card,payload):
+    """Append one edited package while preserving all existing ordered packages."""
+    mode=payload.get('mode');package=payload.get('package')
+    if mode not in ('scratch','copy') or not isinstance(package,dict): raise ValueError('Scegli come creare il nuovo pacco.')
+    source=None
+    if mode=='copy':
+        from tools.holiday_order_sources import get_source
+        source=get_source(payload.get('source_proposal_id'),payload.get('source_composition_key'))
+        if source is None: raise ValueError('Seleziona un prototipo o una proposta di partenza validi.')
+    quantity=integer(package.get('quantity'),1)
+    label=short_text(package.get('label'),100,True)
+    budget=decimal_text(package.get('budget'),maximum='9999999999.99',places=2)
+    products=package.get('products')
+    if not isinstance(products,list) or not products: raise ValueError('Aggiungi almeno un articolo al nuovo pacco.')
+    note=short_text(payload.get('note',''),1000)
+    current=active_proposal(card) or (card.proposals[-1] if card.proposals else None)
+    approved=active_proposal(card) is not None
+    remaining=[]
+    if current:
+        for group in current.compositions:
+            count=group['quantity']-(current.prepared or {}).get(group['key'],0)
+            if count>0:
+                copy=deepcopy(group);copy['quantity']=count;remaining.append(copy)
+    remaining.append(dict(label=label,quantity=quantity,budget=str(budget),products=products))
+    total=(current.quantity if current else 0)+quantity
+    integer(total,1)
+    origin=f" Da {source['kind']} #{source['proposal_id']}, composizione {source['composition_key']}." if source else ' Creato da zero.'
+    message=f'Aggiunta ordine «{label}»: {quantity} pacchi.'+origin+(' '+note if note else '')
+    row=create_proposal(card,dict(kind='variation' if approved else current.kind if current and current.kind=='prototype' else 'proposal',
+        quantity=total,budget=str(current.budget if current else budget),compositions=remaining,note=message))
+    db.session.flush()
+    if approved: approve_proposal(card,row.id)
+    elif current: current.status='superseded'
+    return row
+
+
 def approve_proposal(card, proposal_id):
     proposal = next((p for p in card.proposals if p.id == proposal_id), None)
     if proposal is None: raise ValueError('Proposta non appartenente a questo ordine.')

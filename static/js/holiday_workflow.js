@@ -14,13 +14,14 @@ window.HolidayWorkflow={packageRows(card){
 },packageSummary(card){
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const active=card.active_proposal_id,latest=(card.proposals||[]).at(-1),rows=window.HolidayWorkflow.packageRows(card);
- return `<h5>Pacchi ordinati</h5>${latest&&!active?'<p class="small">In definizione: riepilogo dell’ultima versione, ancora da approvare.</p>':''}${rows.length?'<ul class="holiday-package-list">'+rows.map((r,i)=>`<li><div class="holiday-package-heading"><strong>${r.quantity} × ${esc(r.label)}</strong><button type="button" class="btn btn-outline-secondary btn-sm" data-change-quantity="${i}" ${card.is_archived?'disabled':''}>Modifica quantità</button></div><span>${Number(r.budget).toLocaleString('it-IT',{style:'currency',currency:'EUR'})} per pacco · Preparate ${r.done} di ${r.quantity}${r.historical?' · già preparati con una versione precedente':''}</span></li>`).join('')+'</ul>':'<p>Nessun pacco definito. Apri Prototipi per iniziare.</p>'}`;
-},create({getCard,setCard,api,setBusy,isBusy,metadataDirty,editorRoot=document.getElementById('holidayProposalEditor'),historyRoot=document.getElementById('holidayProposalHistory'),quantityRoot=null,openDialog=()=>{},backDialog=()=>{}}){
+ return `<div class="holiday-package-heading"><h5>Pacchi ordinati</h5><button type="button" class="btn btn-info" data-open-add-order ${card.is_archived?'disabled':''}>Aggiungi ordine</button></div>${latest&&!active?'<p class="small">In definizione: riepilogo dell’ultima versione, ancora da approvare.</p>':''}${rows.length?'<ul class="holiday-package-list">'+rows.map((r,i)=>`<li><div class="holiday-package-heading"><strong>${r.quantity} × ${esc(r.label)}</strong><button type="button" class="btn btn-outline-secondary btn-sm" data-change-quantity="${i}" ${card.is_archived?'disabled':''}>Modifica quantità</button></div><span>${Number(r.budget).toLocaleString('it-IT',{style:'currency',currency:'EUR'})} per pacco · Preparate ${r.done} di ${r.quantity}${r.historical?' · già preparati con una versione precedente':''}</span></li>`).join('')+'</ul>':'<p>Nessun pacco definito. Usa Aggiungi ordine per inserirlo da zero o da un pacco già presente.</p>'}`;
+},create({getCard,setCard,api,setBusy,isBusy,metadataDirty,editorRoot=document.getElementById('holidayProposalEditor'),historyRoot=document.getElementById('holidayProposalHistory'),quantityRoot=null,addOrderRoot=null,openDialog=()=>{},backDialog=()=>{}}){
  const root=document.getElementById('holidayWorkflow');
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=value=>Number(value||0).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
  const labels={prototype:'Prototipo',proposal:'Proposta',variation:'Variazione',draft:'Da valutare',approved:'Approvata',superseded:'Superata'};
  let draft=null,libraryKind='proposals',quantitySelection=null;
+ const addOrderUi=addOrderRoot?window.HolidayAddOrder.create({root:addOrderRoot,getCard,api,isBusy,onSave:(payload,context)=>mutate(payload,context),onCancel:()=>backDialog()}):null;
  const active=card=>(card.proposals||[]).find(p=>p.id===card.active_proposal_id);
  function groupsTable(groups){return groups.map(g=>`<h6>${esc(g.label)} · ${g.quantity} confezioni</h6>${g.budget!==undefined?`<p>Budget di questo pacco: ${esc(money(g.budget))}</p>`:''}<ul>${g.products.map(p=>`<li>${esc(p.description)}${p.code?' · '+esc(p.code):''}: ${esc(p.units)} per confezione</li>`).join('')||'<li>Prodotti da definire</li>'}</ul>`).join('');}
  function render(){
@@ -33,6 +34,7 @@ window.HolidayWorkflow={packageRows(card){
   <div class="supplier-card-error" role="alert" data-workflow-error></div>`;
   if(editorRoot)editorRoot.innerHTML='';
   if(quantityRoot)quantityRoot.innerHTML='';quantitySelection=null;
+  addOrderUi?.clear();
   renderHistory();
  }
  function renderHistory(){
@@ -48,6 +50,7 @@ window.HolidayWorkflow={packageRows(card){
   if(target){target.textContent=message;target.setAttribute?.('role',failed?'alert':'status');target.classList?.toggle('supplier-card-error',failed);target.classList?.toggle('text-success',!failed);target.scrollIntoView?.({block:'nearest',behavior:'smooth'});}
  }
  function error(message,context){notice(message,context,true);}
+ function openAddOrder(){if(isBusy())return;if(metadataDirty()){error('Salva prima le modifiche alle sezioni della scheda.');return;}if(!addOrderUi)return;addOrderUi.reset();openDialog('addOrder','Aggiungi ordine');}
  function openQuantity(index){
   if(isBusy())return;if(metadataDirty()){error('Salva prima le modifiche alle sezioni della scheda.');return;}
   const card=getCard(),row=window.HolidayWorkflow.packageRows(card)[index];if(!row||!quantityRoot)return;
@@ -92,18 +95,19 @@ window.HolidayWorkflow={packageRows(card){
   const button=context.button,buttonText=button?.textContent;
   if(button)button.textContent='Registrazione…';
   if(context.productKey)notice('Registrazione in corso…',context,false);
-  const card=getCard(),controls=[...new Set([root,editorRoot,historyRoot,quantityRoot].filter(Boolean).flatMap(el=>[...el.querySelectorAll('button,input,select,textarea')]))].map(el=>[el,el.disabled]);setBusy(true);controls.forEach(([el])=>el.disabled=true);
-  let savedProposal=false,savedQuantity=false;
+  const card=getCard(),controls=[...new Set([root,editorRoot,historyRoot,quantityRoot,addOrderRoot].filter(Boolean).flatMap(el=>[...el.querySelectorAll('button,input,select,textarea')]))].map(el=>[el,el.disabled]);setBusy(true);controls.forEach(([el])=>el.disabled=true);
+  let savedProposal=false,savedQuantity=false,savedOrder=false;
   try{
    const result=await api(`/holiday-orders/api/board/cards/${card.id}/workflow`,{method:'POST',body:JSON.stringify({...payload,revision:card.revision})});
    if(payload.action==='proposal')libraryKind=payload.kind==='prototype'?'prototypes':'proposals';
    setCard(result.card);render();
    savedProposal=payload.action==='proposal';
    savedQuantity=payload.action==='quantity';
+   savedOrder=payload.action==='add_package';
    if(context.productKey)notice('Passaggio registrato. Quantità e stato aggiornati.',context,false);
    else if(payload.action==='confirm_supplies')notice('Presenza dei prodotti confermata.',{},false);
   }catch(ex){error(ex.message,context);}
-  finally{controls.forEach(([el,disabled])=>{if(el.isConnected)el.disabled=disabled;});if(button?.isConnected)button.textContent=buttonText;setBusy(false);if(savedProposal)backDialog('history',libraryKind==='prototypes'?'Prototipi':'Storico proposte');else if(savedQuantity)backDialog();}
+  finally{controls.forEach(([el,disabled])=>{if(el.isConnected)el.disabled=disabled;});if(button?.isConnected)button.textContent=buttonText;setBusy(false);if(savedProposal)backDialog('history',libraryKind==='prototypes'?'Prototipi':'Storico proposte');else if(savedQuantity||savedOrder)backDialog();}
  }
  function supplyAction(button){
   try{return HolidayFulfillment.supplyAction(button,payload=>mutate(payload,{button,productKey:button.dataset.moveSupply}));}
@@ -112,7 +116,8 @@ window.HolidayWorkflow={packageRows(card){
  function handleAction(event){
   const button=event.target.closest('button');if(!button||isBusy())return;
   if(draft&&!button.closest('[data-proposal-editor]')){error('Salva o annulla prima la nuova versione in modifica.',{button,productKey:button.dataset.moveSupply});return;}
-  if(button.dataset.changeQuantity!==undefined)openQuantity(Number(button.dataset.changeQuantity));
+  if(button.hasAttribute('data-open-add-order'))openAddOrder();
+  else if(button.dataset.changeQuantity!==undefined)openQuantity(Number(button.dataset.changeQuantity));
   else if(button.hasAttribute('data-save-quantity'))saveQuantity(button);
   else if(button.hasAttribute('data-cancel-quantity')){quantitySelection=null;quantityRoot.innerHTML='';backDialog();}
   else if(button.hasAttribute('data-open-prototypes'))showHistory('prototypes');
@@ -131,7 +136,8 @@ window.HolidayWorkflow={packageRows(card){
  root.addEventListener('click',handleAction);
  return {reset:render,isEditing:()=>Boolean(draft),cancelDraft(){draft=null;if(editorRoot)editorRoot.innerHTML='';},
   quantityDirty:()=>Boolean(quantitySelection&&quantityRoot&&(quantityRoot.querySelector('[data-quantity-direction]').value!=='add'||quantityRoot.querySelector('[data-quantity-count]').value!=='1'||quantityRoot.querySelector('[data-quantity-note]').value)),
-  shown(name){const panel=name==='proposal'?editorRoot:name==='quantity'?quantityRoot:historyRoot;if(panel){panel.onclick=handleAction;if(name==='quantity')panel.oninput=quantityPreview;panel.querySelectorAll('[data-save-proposal],[data-save-quantity]').forEach(button=>{button.disabled=isBusy();button.textContent=name==='quantity'?'Salva quantità':'Salva nuova versione';});}},
-  hidden(name){const panel=name==='proposal'?editorRoot:name==='quantity'?quantityRoot:historyRoot;if(panel)panel.onclick=null;if(name==='quantity'){panel.oninput=null;quantitySelection=null;panel.innerHTML='';}},
-  clear(){draft=null;quantitySelection=null;[root,editorRoot,historyRoot,quantityRoot].filter(Boolean).forEach(el=>el.innerHTML='');}};
+  addOrderDirty:()=>addOrderUi?.dirty()||false,
+  shown(name){if(name==='addOrder'){addOrderUi?.shown();return;}const panel=name==='proposal'?editorRoot:name==='quantity'?quantityRoot:historyRoot;if(panel){panel.onclick=handleAction;if(name==='quantity')panel.oninput=quantityPreview;panel.querySelectorAll('[data-save-proposal],[data-save-quantity]').forEach(button=>{button.disabled=isBusy();button.textContent=name==='quantity'?'Salva quantità':'Salva nuova versione';});}},
+  hidden(name){if(name==='addOrder'){addOrderUi?.hidden();return;}const panel=name==='proposal'?editorRoot:name==='quantity'?quantityRoot:historyRoot;if(panel)panel.onclick=null;if(name==='quantity'){panel.oninput=null;quantitySelection=null;panel.innerHTML='';}},
+  clear(){draft=null;quantitySelection=null;addOrderUi?.clear();[root,editorRoot,historyRoot,quantityRoot].filter(Boolean).forEach(el=>el.innerHTML='');}};
 }};

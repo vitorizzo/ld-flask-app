@@ -92,3 +92,13 @@ Le note delle sezioni non aggiornano contatori, fatture o stati delle colonne. I
 - Test aggiuntivo UI: `node tests/test_holiday_fulfillment.mjs`. Il downgrade rimuove le nuove allocazioni e il loro storico, mantenendo i dati dei precedenti contatori e della data legacy.
 - Migrazione corrente `z9e0f1a2b3c4`: aggiunge `customer_id` con FK alla Rubrica e amplia il nome cliente a 255 caratteri. Non modifica titoli o collegamenti delle schede esistenti. Attivare con codice aggiornato, `flask db upgrade` e riavvio web. Il downgrade conserva la lunghezza ampliata per non troncare i nomi già salvati.
 - `holiday_customer.js` riusa `/registry/api/registries?kind=customer&compact=1`; `holiday_dialogs.js` serializza modali e ritorni. Test UI aggiuntivi: `test_holiday_customer.mjs`, `test_holiday_dialogs.mjs`, `test_holiday_card_view.mjs`, `test_holiday_card_controller.mjs`, `test_holiday_proposal_dialogs.mjs` sotto `tests/`.
+
+## Aggiungere pacchi a un ordine esistente
+
+Il pulsante **Aggiungi ordine** si trova dentro la scheda, accanto all'elenco dei pacchi: crea nuovi pacchi nello stesso ordine e non una nuova scheda in bacheca. L'anteprima mostra il numero aggiunto e il nuovo totale.
+
+Si puo creare il pacco da zero oppure partire da una composizione salvata come prototipo, proposta o variazione. La ricerca trova versioni anche su altre schede, incluse quelle archiviate; mostra prima nome, versione, cliente e titolo, mentre gli articoli vengono caricati dopo la selezione. La composizione copiata e una base modificabile: nome, quantita, budget e articoli possono essere cambiati prima del salvataggio. La sorgente non viene modificata e non vengono copiati cliente, consegne o avanzamenti.
+
+Il pacco viene accodato all'ordine aperto mantenendo i gruppi esistenti, i pacchi gia preparati, le consegne e la scheda cliente. Per un ordine approvato l'aggiunta crea e approva una nuova variazione, riallineando il fabbisogno secondo le regole delle variazioni. Per una scheda in definizione la nuova versione rimane proposta o prototipo, coerentemente con lo stato corrente. L'operazione e protetta dalla revisione della scheda e non richiede una nuova migrazione.
+
+Endpoint interni Office: `GET /holiday-orders/api/board/package-sources?q=...&kind=...` per le sorgenti compatte, `GET /holiday-orders/api/board/package-sources/<proposal_id>/<composition_key>` per la composizione selezionata e l'azione workflow `add_package` per aggiungere il pacco alla scheda corrente.
