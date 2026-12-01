@@ -23,7 +23,8 @@ vm.runInContext(fs.readFileSync(process.env.HOLIDAY_WORKFLOW_SOURCE||'static/js/
 card={id:1,revision:4,quantity:20,budget:'10.00',prepared_count:0,delivered_count:0,is_archived:false,active_proposal_id:1,
  proposals:[{id:1,kind:'proposal',status:'approved',quantity:20,budget:'10.00',note:'',prepared_base:0,prepared:{},compositions:[{key:'1',label:'Pacco',quantity:20,products:[{code:'A',description:'Torrone',units:'1'}]}]}],
  supplies:[{key,description:'Torrone',code:'A',total:'20',packed:'0',remaining:'20',unverified:'20',missing:'20',ready:'0',buckets:[]}],supply_history:[],deliveries:[]};
-const ui=context.window.HolidayWorkflow.create({getCard:()=>card,setCard:value=>card=value,metadataDirty:()=>dirty,isBusy:()=>busy,setBusy:value=>busy=value,
+const panel=()=>({innerHTML:'',querySelectorAll(){return [];}});
+const ui=context.window.HolidayWorkflow.create({editorRoot:panel(),historyRoot:panel(),getCard:()=>card,setCard:value=>card=value,metadataDirty:()=>dirty,isBusy:()=>busy,setBusy:value=>busy=value,
  api:async(url,options)=>{calls.push(JSON.parse(options.body));return new Promise((resolve,reject)=>{resolveRequest=resolve;rejectRequest=reject;});}});
 const click=()=>root.handlers.click({target:{closest:()=>row.button}}),tick=()=>new Promise(resolve=>setImmediate(resolve));
 ui.reset();dirty=true;click();assert.equal(calls.length,0);assert.match(row.feedback.textContent,/Salva prima/);assert.ok(row.open);assert.ok(row.feedback.scrolls>0);

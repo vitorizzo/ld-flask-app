@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const editor={innerHTML:''}, error={textContent:''};
+const editor={innerHTML:'',querySelectorAll(){return [];}}, history={innerHTML:'',querySelectorAll(){return [];}}, error={textContent:''};
 const controls=[{disabled:false,isConnected:true},{disabled:true,isConnected:true}];
 const root={innerHTML:'',handlers:{},addEventListener(name,fn){this.handlers[name]=fn;},
  querySelector(selector){return selector==='[data-proposal-editor]'?editor:error;},querySelectorAll(){return controls;}};
@@ -14,12 +14,12 @@ let card={id:1,revision:4,quantity:50,budget:'70.00',prepared_count:30,delivered
  requirements:[{code:'A',description:'Vino A',total:'50',packed:'30',remaining:'20'}]};
 let busy=false,dirty=false,fail=true;
 const calls=[];
-const ui=context.window.HolidayWorkflow.create({getCard:()=>card,setCard:value=>card=value,isBusy:()=>busy,setBusy:value=>busy=value,metadataDirty:()=>dirty,
+const ui=context.window.HolidayWorkflow.create({editorRoot:editor,historyRoot:history,getCard:()=>card,setCard:value=>card=value,isBusy:()=>busy,setBusy:value=>busy=value,metadataDirty:()=>dirty,
  api:async(url,options)=>{calls.push({url,payload:JSON.parse(options.body)});if(fail)throw Error('Riprova');return {card:{...card,revision:5,prepared_count:35}};}});
 const click=(attribute,value='')=>{const button={dataset:{[attribute.replace(/^data-/,'').replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]:value},hasAttribute:name=>name===attribute,closest:()=>null};root.handlers.click({target:{closest:()=>button}});};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 ui.reset();assert.match(root.innerHTML,/Preparate 30 di 50/);assert.match(root.innerHTML,/Consegnate 10 di 50/);
-assert.ok(!root.innerHTML.includes('<img src=x'));assert.ok(root.innerHTML.includes('&lt;img'));
+assert.ok(!root.innerHTML.includes('<img src=x'));assert.ok(history.innerHTML.includes('&lt;img'));
 dirty=true;click('data-new-proposal');assert.match(error.textContent,/Salva prima/);assert.equal(ui.isEditing(),false);
 dirty=false;click('data-new-proposal');assert.equal(ui.isEditing(),true);assert.match(editor.innerHTML,/value="20"/);assert.match(editor.innerHTML,/value="variation" selected/);
 ui.reset();assert.equal(ui.isEditing(),false);

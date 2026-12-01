@@ -10,7 +10,7 @@ from alembic.operations import Operations
 from extensions import db
 from models import (HolidayOrderColumn, HolidayOrderCard, HolidayOrderProposal, HolidayOrderProgress,
                     HolidayOrderSection, HolidayOrderCardSection, HolidayOrderDelivery,
-                    HolidayOrderSupply, HolidayOrderSupplyEvent, Role, FunctionAccessPolicy)
+                    HolidayOrderSupply, HolidayOrderSupplyEvent, BusinessRegistry, Role, FunctionAccessPolicy)
 from routes.holiday_orders import holiday_orders_bp
 import test_supplier_board  # SQLite compiler for the project's JSONB types.
 
@@ -21,7 +21,7 @@ class HolidayOrderTests(unittest.TestCase):
         self.app.config.update(TESTING=True,SQLALCHEMY_DATABASE_URI='sqlite://')
         db.init_app(self.app);self.app.register_blueprint(holiday_orders_bp,url_prefix='/holiday-orders')
         self.ctx=self.app.app_context();self.ctx.push()
-        db.metadata.create_all(db.engine,tables=[m.__table__ for m in [Role,FunctionAccessPolicy,HolidayOrderColumn,HolidayOrderCard,HolidayOrderProposal,HolidayOrderProgress,HolidayOrderSection,HolidayOrderCardSection,HolidayOrderDelivery,HolidayOrderSupply,HolidayOrderSupplyEvent]])
+        db.metadata.create_all(db.engine,tables=[m.__table__ for m in [Role,FunctionAccessPolicy,BusinessRegistry,HolidayOrderColumn,HolidayOrderCard,HolidayOrderProposal,HolidayOrderProgress,HolidayOrderSection,HolidayOrderCardSection,HolidayOrderDelivery,HolidayOrderSupply,HolidayOrderSupplyEvent]])
         codes=['waiting_products','completed','processing','billing','delivery']
         db.session.add_all([HolidayOrderSection(id=i+1,name=name,code=codes[i],order_index=i) for i,name in enumerate(
             ['In attesa di prodotti','Completati','In lavorazione','Fatturazione','Consegna'])])
@@ -63,6 +63,30 @@ class HolidayOrderTests(unittest.TestCase):
         self.assertEqual(self.client.post('/holiday-orders/api/board/cards/1/workflow',json={'action':'proposal','revision':1}).status_code,403)
         self.assertEqual(self.client.get('/holiday-orders/api/board/columns',content_type='application/json').status_code,403)
         self.assertEqual(self.client.put('/holiday-orders/api/board/columns',json={}).status_code,403)
+
+    def test_customer_link_uses_registry_name_without_changing_title(self):
+        db.session.add(BusinessRegistry(id=101,kind='customer',source='manual',source_code='C101',display_name='Cliente aziendale Rossi'))
+        db.session.commit()
+        response=self.create(customer_id=101);self.assertEqual(response.status_code,201,response.json);card=response.json['card']
+        self.assertEqual(card['title'],'Cesto Rossi');self.assertEqual(card['customer'],'Cliente aziendale Rossi')
+        self.assertEqual(card['customer_id'],101);self.assertEqual(card['customer_code'],'C101')
+        db.session.execute(BusinessRegistry.__table__.update().where(BusinessRegistry.id==101).values(display_name='Nuova ragione sociale Rossi'))
+        db.session.commit()
+        saved=self.client.get('/holiday-orders/api/board').json['cards'][0]
+        self.assertEqual(saved['customer'],'Nuova ragione sociale Rossi');self.assertEqual(saved['title'],'Cesto Rossi')
+        response=self.client.put(f"/holiday-orders/api/board/cards/{card['id']}",json=dict(revision=card['revision'],title='Pacchi dipendenti',customer_id=101,customer='Nome contraffatto'))
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(response.json['card']['title'],'Pacchi dipendenti');self.assertEqual(response.json['card']['customer'],'Nuova ragione sociale Rossi')
+
+    def test_customer_link_validation_and_legacy_name_preservation(self):
+        db.session.add_all([BusinessRegistry(id=102,kind='supplier',source='manual',source_code='S102',display_name='Fornitore'),
+                            BusinessRegistry(id=103,kind='customer',source='manual',source_code='C103',display_name='Cliente inattivo',is_active=False)])
+        db.session.commit()
+        for value in [True,102,103,999]:self.assertEqual(self.create(customer_id=value).status_code,400)
+        self.assertEqual(self.create(customer_id=None).status_code,400)
+        card=self.create().json['card']
+        response=self.client.put(f"/holiday-orders/api/board/cards/{card['id']}",json=dict(revision=card['revision'],customer_id=None,customer=card['customer'],notes='Nome storico conservato'))
+        self.assertEqual(response.status_code,200,response.json);self.assertEqual(response.json['card']['customer'],'Rossi')
 
     def test_category_sections_persist_sanitize_clear_and_preserve_in_workflow(self):
         card=self.create(sections={'1':'<p>Mancano <strong>10 bottiglie</strong><script>alert(1)</script><img src=x onerror=alert(1)></p>','4':'<p>Fattura a fine consegna</p>'}).json['card']
@@ -331,6 +355,10 @@ class HolidayOrderTests(unittest.TestCase):
         self.assertEqual(len(parser.ids),len(set(parser.ids)))
         self.assertTrue({'holidayConfigureColumns','holidayColumnsModal','supplierSectionEditor','supplierCardDetails'}.issubset(parser.ids))
         self.assertIn('js/supplier_board_sections.js',rendered)
+        self.assertTrue({'holidayGeneralModal','holidayHistoryModal','holidayProposalModal','holidayCustomerResults'}.issubset(parser.ids))
+        # General fields live in their own dialog, not the operational card.
+        detail=rendered.split('id="holidayModal"',1)[1].split('id="holidayGeneralModal"',1)[0]
+        self.assertNotIn('id="holidayTitle"',detail);self.assertNotIn('id="holidayCustomer"',detail)
 
     def test_migration_seed_menu_and_downgrade(self):
         path=Path(__file__).resolve().parents[1]/'migrations/versions/z5a6b7c8d9e0_holiday_orders.py'
@@ -438,3 +466,25 @@ class HolidayOrderTests(unittest.TestCase):
         self.assertEqual(response.status_code,200,response.json);card=response.json['card']
         self.assertEqual(card['deliveries'][0]['delivered_count'],5)
         self.assertEqual(self.client.put(endpoint,json=dict(revision=card['revision'],deliveries=[dict(card['deliveries'][0],place='Altro')])).status_code,400)
+
+    def test_customer_migration_preserves_unlinked_names_and_titles(self):
+        folder=Path(__file__).resolve().parents[1]/'migrations/versions';modules=[]
+        for filename in ['z5a6b7c8d9e0_holiday_orders.py','z9e0f1a2b3c4_holiday_customer.py']:
+            spec=importlib.util.spec_from_file_location(filename,folder/filename);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);modules.append(module)
+        engine=create_engine('sqlite://')
+        with engine.begin() as conn:
+            conn.execute(text('CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT)'))
+            conn.execute(text('CREATE TABLE business_registries (id INTEGER PRIMARY KEY)'))
+            conn.execute(text('CREATE TABLE menus (name TEXT, weight INTEGER, minimum_role_id INTEGER, sort_order INTEGER, parent_id INTEGER, route TEXT, is_active BOOLEAN, is_visible BOOLEAN, item_type TEXT, id INTEGER PRIMARY KEY)'))
+            with Operations.context(MigrationContext.configure(conn)):
+                modules[0].upgrade()
+                conn.execute(text("INSERT INTO holiday_order_cards (column_id,title,customer) VALUES (1,'Pacchi dipendenti','Nome storico')"))
+                modules[1].upgrade()
+                row=conn.execute(text('SELECT title,customer,customer_id FROM holiday_order_cards')).one()
+                self.assertEqual(tuple(row),('Pacchi dipendenti','Nome storico',None))
+                from sqlalchemy import inspect
+                self.assertEqual(next(c for c in inspect(conn).get_columns('holiday_order_cards') if c['name']=='customer')['type'].length,255)
+                conn.execute(text('UPDATE holiday_order_cards SET customer=:name'),{'name':'X'*255})
+                modules[1].downgrade()
+                self.assertEqual(len(conn.execute(text('SELECT customer FROM holiday_order_cards')).scalar()),255)
+        engine.dispose()

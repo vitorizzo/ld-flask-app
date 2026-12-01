@@ -1,11 +1,11 @@
 (() => {
  'use strict';
  const $=id=>document.getElementById(id), esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const fields={title:'holidayTitle',customer:'holidayCustomer',phone:'holidayPhone',holiday:'holidayOccasion',reference:'holidayReference',order_text:'holidayText',notes:'holidayNotes'};
- let data={cards:[],columns:[],sections:[]}, editing=null, busy=false, generation=0, dragId=null, workflow, sectionUi, deliveryUi;
+ const fields={title:'holidayTitle',phone:'holidayPhone',holiday:'holidayOccasion',reference:'holidayReference',order_text:'holidayText',notes:'holidayNotes'};
+ let data={cards:[],columns:[],sections:[]}, editing=null, busy=false, generation=0, dragId=null, workflow, sectionUi, deliveryUi, customerUi, dialogs, generalBaseline;
  let formLocks=[];
  function setFormBusy(value){
-  if(value&&!formLocks.length){formLocks=[...$('holidayModal').querySelectorAll('input,textarea,select,button')].filter(el=>!el.closest('#holidayWorkflow')).map(el=>[el,el.disabled]);formLocks.forEach(([el])=>el.disabled=true);}
+  if(value&&!formLocks.length){formLocks=['holidayModal','holidayGeneralModal','holidayProposalModal','holidayHistoryModal'].flatMap(id=>[...$(id).querySelectorAll('input,textarea,select,button')]).map(el=>[el,el.disabled]);formLocks.forEach(([el])=>el.disabled=true);}
   if(!value){formLocks.forEach(([el,disabled])=>{if(el.isConnected)el.disabled=disabled;});formLocks=[];}
   busy=value;$('holidaySave').disabled=value||sectionUi.editing();$('holidayArchive').disabled=value||sectionUi.editing();
  }
@@ -37,34 +37,60 @@
    $('holidayFeedback').textContent=data.columns.length?'':'Nessuna colonna disponibile.';render();
   }catch(error){if(token===generation)$('holidayFeedback').textContent=error.message;}
  }
- function open(card=null){
-  if(busy)return;editing=card;
-  SupplierBoardSections.hideHints();
-  for(const [field,id] of Object.entries(fields))$(id).value=card?.[field]||'';
-  $('holidayColumn').innerHTML=columns(card?.column_id||data.columns[0]?.id);
-  $('holidayModalTitle').textContent=card?'Modifica ordine festività':'Nuovo ordine festività';
-  $('holidayArchive').hidden=!card;$('holidayArchive').textContent=card?.is_archived?'Ripristina ordine':'Archivia ordine';$('holidayError').textContent='';
-  deliveryUi.reset(card);
-  workflow.reset();
-  sectionUi.reset(card);
-  bootstrap.Modal.getOrCreateInstance($('holidayModal')).show();
+ function generalPayload(){
+  return {...Object.fromEntries(Object.entries(fields).map(([field,id])=>[field,$(id).value])),...customerUi.payload(),deliveries:deliveryUi.payload(),column_id:Number($('holidayColumn').value)};
  }
- async function save(archive=false){
-  if(busy)return;
-  if(sectionUi.editing()){$('holidayError').textContent='Applica o annulla prima il testo della sezione.';return;}
-  if(workflow.isEditing()){$('holidayError').textContent='Salva o annulla prima la nuova versione della proposta.';return;}
-  const payload=Object.fromEntries(Object.entries(fields).map(([field,id])=>[field,$(id).value]));
-  payload.sections=sectionUi.payload();
-  payload.deliveries=deliveryUi.payload();
-  payload.column_id=Number($('holidayColumn').value);
-  if(!payload.title.trim()){$('holidayError').textContent='Inserisci il titolo della scheda.';$('holidayTitle').focus();return;}
-  if(editing){payload.revision=editing.revision;payload.is_archived=archive?!editing.is_archived:editing.is_archived;}
-  setFormBusy(true);$('holidaySave').textContent='Salvataggio…';
-  try {
-   await api('/holiday-orders/api/board/cards'+(editing?'/'+editing.id:''),{method:editing?'PUT':'POST',body:JSON.stringify(payload)});
-   setFormBusy(false);bootstrap.Modal.getInstance($('holidayModal')).hide();await reload();
-  }catch(error){$('holidayError').textContent=error.message;}
-  finally{setFormBusy(false);$('holidaySave').textContent='Salva ordine';}
+ function resetGeneral(card){
+  for(const [field,id] of Object.entries(fields))$(id).value=card?.[field]||'';
+  customerUi.reset(card);deliveryUi.reset(card);$('holidayColumn').innerHTML=columns(card?.column_id||data.columns[0]?.id);
+  $('holidayGeneralTitle').textContent=card?'Modifica scheda':'Nuova scheda ordine';
+  $('holidayGeneralError').textContent='';generalBaseline=JSON.stringify(generalPayload());
+ }
+ const generalDirty=()=>JSON.stringify(generalPayload())!==generalBaseline;
+ function updateHeader(){
+  if(!editing)return;
+  $('holidayModalTitle').textContent=editing.title;
+  $('holidayModalCustomer').textContent=editing.customer?editing.customer+(editing.customer_code?' \u00b7 '+editing.customer_code:''):'Cliente da definire';
+  $('holidayArchive').textContent=editing.is_archived?'Ripristina ordine':'Archivia ordine';
+  $('holidayGeneralSummary').innerHTML='<details class="holiday-order-info"><summary>Dati ordine e destinazioni</summary>'+[editing.holiday,editing.reference,editing.phone].filter(Boolean).map(v=>'<p>'+esc(v)+'</p>').join('')+(editing.order_text?'<p class="activity-description">'+esc(editing.order_text)+'</p>':'')+(editing.notes?'<p class="activity-description">'+esc(editing.notes)+'</p>':'')+HolidayFulfillment.deliverySummary(editing)+'</details>';
+ }
+ function applyCard(card,resetWorkflow=true){
+  editing=card;const found=data.cards.some(row=>row.id===card.id);
+  data.cards=found?data.cards.map(row=>row.id===card.id?card:row):[card,...data.cards];
+  resetGeneral(card);updateHeader();sectionUi.reset(card);if(resetWorkflow)workflow.reset();render();
+ }
+ function issue(message){
+  const target=sectionUi.editing()?$('supplierSectionEditorError'):$('holidayError');
+  target.classList.remove('text-success');target.textContent=message;target.scrollIntoView({block:'nearest'});
+ }
+ function canNavigate(){if(busy)return false;if(sectionUi.dirty()){issue('Salva prima le modifiche alle sezioni della scheda.');return false;}return true;}
+ function open(card){
+  if(busy)return;editing=card;SupplierBoardSections.hideHints();resetGeneral(card);updateHeader();sectionUi.reset(card);workflow.reset();$('holidayError').textContent='';dialogs.open('detail');
+ }
+ function newCard(){if(busy)return;editing=null;resetGeneral(null);dialogs.open('general');}
+ async function saveGeneral(){
+  if(busy)return;let payload;
+  try{customerUi.validate();payload=generalPayload();if(!payload.title.trim())throw Error('Inserisci il titolo della scheda.');}
+  catch(error){$('holidayGeneralError').textContent=error.message;return;}
+  const creating=!editing;if(editing)payload.revision=editing.revision;
+  customerUi.cancel();
+  setFormBusy(true);$('holidayGeneralSave').textContent='Salvataggio…';
+  try{
+   const result=await api('/holiday-orders/api/board/cards'+(editing?'/'+editing.id:''),{method:editing?'PUT':'POST',body:JSON.stringify(payload)});
+   applyCard(result.card);setFormBusy(false);if(creating)dialogs.replace('detail');else dialogs.back();
+  }catch(error){$('holidayGeneralError').textContent=error.message;}
+  finally{setFormBusy(false);$('holidayGeneralSave').textContent=editing?'Salva scheda':'Crea scheda';}
+ }
+ async function saveSections(){
+  if(busy||!editing)return;if(sectionUi.editing()){issue('Applica o annulla prima il testo della sezione.');return;}
+  setFormBusy(true);
+  try{const result=await api('/holiday-orders/api/board/cards/'+editing.id,{method:'PUT',body:JSON.stringify({revision:editing.revision,sections:sectionUi.payload()})});applyCard(result.card);$('holidayError').textContent='Sezioni salvate.';$('holidayError').classList.add('text-success');}
+  catch(error){issue(error.message);}finally{setFormBusy(false);}
+ }
+ async function archive(){
+  if(!editing||!canNavigate())return;setFormBusy(true);
+  try{const result=await api('/holiday-orders/api/board/cards/'+editing.id,{method:'PUT',body:JSON.stringify({revision:editing.revision,is_archived:!editing.is_archived})});applyCard(result.card);setFormBusy(false);dialogs.back();reload();}
+  catch(error){issue(error.message);}finally{setFormBusy(false);}
  }
  async function move(id,columnId){
   if(busy)return;const card=data.cards.find(row=>row.id===id);if(!card)return;
@@ -74,20 +100,34 @@
   finally{busy=false;}
  }
  document.addEventListener('DOMContentLoaded',()=>{
+  customerUi=HolidayCustomer.create({api});
   deliveryUi=HolidayFulfillment.deliveriesEditor({getCard:()=>editing});
   sectionUi=SupplierBoardSections.create({api,getData:()=>data,reload,configure:false,
    cardIds:{supplierCardModal:'holidayModal',supplierCardSave:'holidaySave',supplierCardArchive:'holidayArchive'}});
+  dialogs=HolidayDialogs.create({ids:{detail:'holidayModal',general:'holidayGeneralModal',history:'holidayHistoryModal',proposal:'holidayProposalModal'},
+   canHide(name){
+    if(busy)return false;
+    if(name==='proposal'&&workflow.isEditing()){if(!window.confirm('Scartare la versione non salvata?'))return false;workflow.cancelDraft();}
+    if(name==='general'&&generalDirty()&&!window.confirm('Scartare le modifiche alla scheda?'))return false;
+    if(name==='detail'&&sectionUi.dirty()){if(!window.confirm('Scartare le modifiche alle sezioni?'))return false;sectionUi.reset(editing);}
+    return true;
+   },
+   onShown(name){
+    if(name==='detail'){$('holidaySave').disabled=sectionUi.editing();$('holidaySave').textContent='Salva sezioni';$('holidaySave').onclick=saveSections;$('holidayArchive').disabled=false;$('holidayArchive').onclick=archive;$('holidayEditCard').onclick=()=>{if(canNavigate()){resetGeneral(editing);dialogs.open('general');}};}
+    if(name==='general'){$('holidayGeneralSave').disabled=false;$('holidayGeneralSave').textContent=editing?'Salva scheda':'Crea scheda';$('holidayGeneralSave').onclick=saveGeneral;}
+    if(name==='history'||name==='proposal')workflow.shown(name);
+   },
+   onHidden(name){
+    if(name==='detail'){$('holidaySave').onclick=null;$('holidayArchive').onclick=null;$('holidayEditCard').onclick=null;}
+    if(name==='general'){customerUi.cancel();$('holidayGeneralSave').onclick=null;resetGeneral(editing);}
+    if(name==='history'||name==='proposal')workflow.hidden(name);
+   },
+   onEnd(){editing=null;workflow.clear();sectionUi.closeEditor();customerUi.cancel();}
+  });
+  workflow=HolidayWorkflow.create({getCard:()=>editing,api,isBusy:()=>busy,metadataDirty:()=>sectionUi.dirty(),setBusy:setFormBusy,
+   setCard:card=>applyCard(card,false),openDialog:(name,title)=>{if(!canNavigate())return;$(name==='history'?'holidayHistoryTitle':'holidayProposalTitle').textContent=title;dialogs.open(name);},backDialog:(name,title)=>{if(title)$('holidayHistoryTitle').textContent=title;dialogs.back();}});
   HolidayColumns.create({api,reload});
-  workflow=HolidayWorkflow.create({getCard:()=>editing,api,isBusy:()=>busy,
-   metadataDirty:()=>editing&&(deliveryUi.dirty()||sectionUi.dirty()||Object.entries(fields).some(([field,id])=>$(id).value!==(editing[field]||''))||Number($('holidayColumn').value)!==editing.column_id),
-   setBusy:setFormBusy,
-   setCard:card=>{editing=card;deliveryUi.reset(card);data.cards=data.cards.map(row=>row.id===card.id?card:row);render();}});
-  const modal=$('holidayModal');document.body.appendChild(modal);
-  modal.addEventListener('show.bs.modal',()=>document.body.classList.add('holiday-modal-open'));
-  modal.addEventListener('shown.bs.modal',()=>{$('holidaySave').disabled=sectionUi.editing();$('holidaySave').textContent='Salva ordine';$('holidaySave').onclick=()=>save();$('holidayArchive').disabled=sectionUi.editing();$('holidayArchive').onclick=()=>save(true);});
-  modal.addEventListener('hide.bs.modal',event=>{if(busy)event.preventDefault();});
-  modal.addEventListener('hidden.bs.modal',()=>{document.body.classList.remove('holiday-modal-open');editing=null;workflow.clear();sectionUi.closeEditor();$('holidaySave').onclick=null;$('holidayArchive').onclick=null;$('holidaySave').disabled=false;$('holidaySave').textContent='Salva ordine';$('holidayError').textContent='';});
-  $('holidayNew').onclick=()=>open();$('holidayRefresh').onclick=reload;$('holidaySearch').oninput=render;$('holidayFilter').onchange=render;$('holidayArchived').onchange=reload;
+  $('holidayNew').onclick=newCard;$('holidayRefresh').onclick=reload;$('holidaySearch').oninput=render;$('holidayFilter').onchange=render;$('holidayArchived').onchange=reload;
   $('holidayTabs').onclick=event=>{const tab=event.target.closest('[data-tab]');if(tab)$('holidayColumns').querySelector(`[data-column="${tab.dataset.tab}"]`).scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});};
   $('holidayColumns').onclick=event=>{const card=event.target.closest('[data-card]');if(card&&!event.target.closest('select,label'))open(data.cards.find(row=>row.id===Number(card.dataset.card)));};
   $('holidayColumns').onkeydown=event=>{if(event.target.matches('[data-card]')&&['Enter',' '].includes(event.key)){event.preventDefault();open(data.cards.find(row=>row.id===Number(event.target.dataset.card)));}};

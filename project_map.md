@@ -1,3 +1,10 @@
+## Scheda festività semplificata e cliente collegato (2026-12-01)
+
+- models.py/HolidayOrderCard: customer_id nullable FK business_registries e snapshot customer String255. Migrazione z9e0f1a2b3c4; nessun abbinamento automatico sui nomi esistenti. routes/holiday_orders.py valida kind/attività e legge nome/codice cliente live con query scalari, in batch sulla bacheca.
+- static/js/holiday_customer.js: selezione con ricerca compatta della Rubrica, debounce/generazioni, controllo scelta esplicita e compatibilità nomi legacy. static/js/holiday_dialogs.js: navigazione seriale detail/general/history/proposal senza modali sovrapposte.
+- templates/holiday_orders/board.html e _dialogs.html, static/js/holiday_orders.js: titolo/subtitolo cliente, scheda operativa senza form generale, Modifica scheda in modale e salvataggio sezioni separato. holiday_workflow.js: riepilogo pacchi con storico preparate, librerie prototipi/proposte e editor in modali dedicate, lifecycle handler e ritorno dopo salvataggio.
+- tests/test_holiday_customer.mjs, test_holiday_dialogs.mjs, test_holiday_card_view.mjs, test_holiday_card_controller.mjs e test_holiday_proposal_dialogs.mjs coprono interfaccia e transizioni; test_holiday_orders.py copre FK/validazioni/migrazione/template e regressioni workflow. Documentazione operativa in docs/holiday_orders.md.
+
 ## Feedback passaggio pezzi (2026-12-01)
 
 - static/js/holiday_workflow.js: contesto del prodotto nel comando supply, feedback inline con scroll, pending/errore/conferma, riapertura del prodotto dopo refresh e gestione delle eccezioni del form.

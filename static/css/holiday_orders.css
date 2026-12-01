@@ -1,6 +1,22 @@
 .holiday-orders-page .supplier-board-filters select { width:auto; max-width:100%; }
 .holiday-orders-page .holiday-badge { background:var(--ld-surface); color:var(--ld-text); padding:.2em .5em; border:1px solid var(--ld-border); border-radius:var(--ld-radius); display:inline-block; margin:.3em 0; }
 #holidayModal.modal { z-index:12110 !important; }
+#holidayGeneralModal.modal,#holidayHistoryModal.modal,#holidayProposalModal.modal { z-index:12110 !important; }
+.holiday-customer-subtitle { color:var(--ld-text-muted); font-size:.9em; overflow-wrap:anywhere; }
+#holidayModal .modal-header > div:first-child { min-width:0; }
+#holidayModalTitle { overflow-wrap:anywhere; }
+#holidayModal .holiday-workflow { margin-top:0; border-top:0; padding-top:0; }
+.holiday-package-list { padding:0; list-style:none; display:grid; gap:.6em; }
+.holiday-package-list li { display:flex; flex-direction:column; gap:.25em; padding:.75em; border:1px solid var(--ld-border); border-radius:var(--ld-radius); background:var(--ld-surface); }
+.holiday-package-list li span { color:var(--ld-text-muted); font-size:.9em; }
+.holiday-order-info { margin:1em 0; }
+.holiday-order-info p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.holiday-customer-picker { min-width:0; }
+#holidayCustomerResults { max-height:220px; overflow:auto; border:1px solid var(--ld-border); border-radius:var(--ld-radius); margin-top:.4em; }
+#holidayCustomerResults[hidden] { display:none !important; }
+.holiday-customer-result { display:flex; flex-direction:column; width:100%; text-align:left; border:0; border-bottom:1px solid var(--ld-border); padding:.65em; color:var(--ld-text); background:var(--ld-surface); overflow-wrap:anywhere; }
+.holiday-customer-result:hover,.holiday-customer-result:focus { background:var(--ld-brand-accent); color:var(--ld-brand-primary); }
+@media(max-width:600px) { #holidayGeneralModal .supplier-card-fields,#holidayProposalModal .supplier-card-fields { grid-template-columns:1fr; } }
 body.holiday-modal-open .modal-backdrop.show { z-index:12100 !important; }
 #holidayArchive[hidden] { display:none !important; }
 #holidayColumnsModal.modal { z-index:12110 !important; }

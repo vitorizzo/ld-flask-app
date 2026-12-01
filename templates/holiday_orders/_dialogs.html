@@ -1,0 +1,20 @@
+<div id="holidayGeneralModal" class="modal fade ld-modal ld-modal-standard" tabindex="-1" aria-labelledby="holidayGeneralTitle" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
+ <div class="modal-header"><h5 id="holidayGeneralTitle" class="modal-title">Modifica scheda</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+ <div class="modal-body">
+  <label for="holidayTitle" class="form-label">Titolo ordine *</label><input id="holidayTitle" class="form-control mb-3" maxlength="200" required>
+  <div class="supplier-card-fields"><div class="holiday-customer-picker"><label for="holidayCustomer" class="form-label">Cliente in archivio</label><input id="holidayCustomer" type="search" class="form-control" maxlength="255" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="holidayCustomerResults" aria-expanded="false" placeholder="Cerca nome, codice, partita IVA"><div id="holidayCustomerResults" role="listbox" aria-label="Clienti trovati" hidden></div><small id="holidayCustomerHint" role="status" aria-live="polite"></small></div><div><label for="holidayPhone" class="form-label">Recapito</label><input id="holidayPhone" class="form-control" type="tel" maxlength="80"></div>
+  <div><label for="holidayOccasion" class="form-label">Festività / edizione</label><input id="holidayOccasion" class="form-control" maxlength="100" placeholder="Es. Natale 2026"></div><div><label for="holidayColumn" class="form-label">Colonna</label><select id="holidayColumn" class="form-select"></select></div><div><label for="holidayReference" class="form-label">Riferimento</label><input id="holidayReference" class="form-control" maxlength="160"></div></div>
+  <label for="holidayText" class="form-label mt-3">Testo ordine</label><textarea id="holidayText" class="form-control" rows="3" maxlength="40000"></textarea><label for="holidayNotes" class="form-label mt-3">Note generali</label><textarea id="holidayNotes" class="form-control" rows="3" maxlength="40000"></textarea>
+  <section id="holidayDeliveries" class="holiday-deliveries"></section>
+ </div>
+ <div class="modal-footer"><div id="holidayGeneralError" class="supplier-card-error" role="alert"></div><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button><button id="holidayGeneralSave" type="button" class="btn btn-info">Salva scheda</button></div>
+</div></div></div>
+<div id="holidayHistoryModal" class="modal fade ld-modal ld-modal-standard" tabindex="-1" aria-labelledby="holidayHistoryTitle" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
+ <div class="modal-header"><h5 id="holidayHistoryTitle" class="modal-title">Storico proposte</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+ <div id="holidayProposalHistory" class="modal-body" data-workflow-surface></div>
+ <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Torna alla scheda</button></div>
+</div></div></div>
+<div id="holidayProposalModal" class="modal fade ld-modal ld-modal-standard" tabindex="-1" aria-labelledby="holidayProposalTitle" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
+ <div class="modal-header"><h5 id="holidayProposalTitle" class="modal-title">Nuova versione</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+ <div id="holidayProposalEditor" class="modal-body" data-proposal-editor data-workflow-surface></div>
+</div></div></div>

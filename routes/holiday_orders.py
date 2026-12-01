@@ -2,7 +2,7 @@
 from datetime import date
 from flask import Blueprint, jsonify, render_template, request
 from extensions import db
-from models import HolidayOrderCard, HolidayOrderColumn, HolidayOrderSection, HolidayOrderCardSection
+from models import HolidayOrderCard, HolidayOrderColumn, HolidayOrderSection, HolidayOrderCardSection, BusinessRegistry
 from sqlalchemy.exc import IntegrityError
 from tools.supplier_board_sections import rich_text
 from tools.holiday_board_config import column_revision, validate_columns, section_texts
@@ -16,7 +16,7 @@ from tools.holiday_orders import (prepared_count, active_proposal, proposal_data
 holiday_orders_bp = Blueprint('holiday_orders', __name__)
 
 
-def card_data(card,waiting_category=None):
+def card_data(card,waiting_category=None,customer_names=None):
     active = active_proposal(card)
     latest = active or (card.proposals[-1] if card.proposals else None)
     supplies=supply_data(card)
@@ -33,7 +33,11 @@ def card_data(card,waiting_category=None):
                 content_html='<p>'+escape(summary).replace('\n','<br>')+'</p>'+(manual['content_html'] if manual else '')))
     dates=[d.requested_date for d in card.deliveries if d.requested_date]
     requested=min(dates) if dates else card.expected_date
-    return dict(id=card.id, column_id=card.column_id, title=card.title, customer=card.customer,
+    if customer_names is None:
+        linked=db.session.query(BusinessRegistry.display_name,BusinessRegistry.source_code).filter_by(id=card.customer_id).first() if card.customer_id else None
+    else: linked=customer_names.get(card.customer_id)
+    return dict(id=card.id, column_id=card.column_id, title=card.title, customer=linked[0] if linked else card.customer,
+                customer_id=card.customer_id,customer_code=linked[1] if linked else '',
                 phone=card.phone, holiday=card.holiday, reference=card.reference,
                 expected_date=requested.isoformat() if requested else '',
                 deliveries=[delivery_data(d) for d in card.deliveries],
@@ -64,7 +68,9 @@ def board_data():
     cards = query.order_by(HolidayOrderCard.expected_date.asc().nullslast(), HolidayOrderCard.id.desc()).all()
     categories=HolidayOrderSection.query.order_by(HolidayOrderSection.order_index,HolidayOrderSection.id).all()
     waiting_category=next((s for s in categories if s.code=='waiting_products'),False)
-    serialized=[card_data(card,waiting_category) for card in cards]
+    customer_ids={c.customer_id for c in cards if c.customer_id}
+    customer_names={i:(name,code) for i,name,code in db.session.query(BusinessRegistry.id,BusinessRegistry.display_name,BusinessRegistry.source_code).filter(BusinessRegistry.id.in_(customer_ids)).all()} if customer_ids else {}
+    serialized=[card_data(card,waiting_category,customer_names) for card in cards]
     serialized.sort(key=lambda card:(card['expected_date'] or '9999-12-31',-card['id']))
     return jsonify(ok=True, columns=[dict(id=c.id, name=c.name, is_terminal=c.is_terminal) for c in columns],
                    cards=serialized,
@@ -84,13 +90,22 @@ def save_card(card_id=None):
     try:
         texts = section_texts(payload)
         values = {}
-        for field, maximum in [('title',200), ('customer',200), ('phone',80), ('holiday',100),
+        for field, maximum in [('title',200), ('customer',255), ('phone',80), ('holiday',100),
                                ('reference',160), ('order_text',40000), ('notes',40000)]:
             value = payload.get(field, getattr(card, field) or '')
             if not isinstance(value, str) or len(value) > maximum:
                 raise ValueError('Testo non valido o troppo lungo.')
             values[field] = value.strip()
         if not values['title']: raise ValueError('Inserisci il titolo della scheda.')
+        customer_id=payload.get('customer_id',card.customer_id)
+        if customer_id is not None:
+            if type(customer_id) is not int: raise ValueError('Seleziona un cliente valido della Rubrica.')
+            customer=db.session.query(BusinessRegistry.display_name,BusinessRegistry.is_active).filter_by(id=customer_id,kind='customer').first()
+            if customer is None or (not customer[1] and customer_id!=card.customer_id):
+                raise ValueError('Seleziona un cliente attivo della Rubrica.')
+            values['customer']=customer[0]
+        elif 'customer_id' in payload and values['customer'] and not (card_id and card.customer_id is None and values['customer']==card.customer):
+            raise ValueError('Seleziona il cliente dai risultati della ricerca.')
         column_id = payload.get('column_id', card.column_id)
         if type(column_id) is not int or HolidayOrderColumn.query.filter_by(id=column_id).with_for_update(read=True).first() is None:
             raise ValueError('Seleziona una colonna valida.')
@@ -107,6 +122,7 @@ def save_card(card_id=None):
         db.session.rollback()
         return jsonify(ok=False, error=str(exc)), 400
     for field, value in values.items(): setattr(card, field, value)
+    card.customer_id=customer_id
     if texts is not None:
         existing={s.section_id:s for s in card.sections}
         for section_id,content in texts.items():

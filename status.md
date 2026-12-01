@@ -1,3 +1,12 @@
+## 2026-12-01 - Cliente da Rubrica e scheda festività semplificata
+
+- Campo cliente con ricerca attiva sulla API compatta della Rubrica (nome/codice/P.IVA/codice fiscale), selezione esplicita, debounce e scarto risposte obsolete. Collegamento customer_id validato come cliente attivo, con nome canonico letto dall'anagrafica; titolo ordine indipendente. Nomi legacy conservati senza abbinamenti automatici per omonimia.
+- La scheda operativa usa il titolo come intestazione e il cliente come sottotitolo. In testa mostra l'elenco dei pacchi con quantità, budget e preparate, comprese le quantità già confezionate con versioni precedenti. Dati generali e destinazioni modificabili dalla nuova modale Modifica scheda.
+- Prototipi e Storico proposte si consultano tramite pulsanti che aprono una modale dedicata e filtrata; creazione/copia versione in un ulteriore editor. Navigazione seriale con una sola modale/backdrop, ritorno alla vista precedente, controlli su busy e conferma scarto modifiche. I pulsanti e gli handler vengono ripristinati all'apertura e ripuliti alla chiusura. Salva sezioni invia soltanto testi/revisione, senza riscrivere dati generali.
+- Migrazione z9e0f1a2b3c4 dopo z8d9e0f1a2b3: FK nullable customer_id e nome cliente esteso a 255 caratteri; nessun backfill ambiguo. Downgrade conserva la lunghezza per evitare troncamenti. Nessuna migrazione o deploy sui dati operativi eseguiti.
+- Verifiche: 27 test Python passati (inclusi cliente canonico, nome live, fornitori/inattivi/ID invalidi, conservazione legacy, migrazione/downgrade e separazione template con ID univoci). Dieci suite Node su lookup clienti, navigazione modali, riepilogo pacchi, controller scheda, editor/storico proposte e regressioni lavorazione/disponibilità/sezioni/colonne. Sintassi, head Alembic unico e diff check OK. QA visiva su browser/dispositivo resta da eseguire per il limite browser già documentato.
+- Attivazione: aggiornare codice, flask db upgrade fino a z9e0f1a2b3c4 e riavviare web. Prossimo riscontro: verifica visiva della nuova scheda e selezione delle anagrafiche sulle schede storiche quando necessario. Documentazione in docs/holiday_orders.md e project_map.md.
+
 ## 2026-12-01 - Feedback e click passaggio pezzi
 
 - Verificato un difetto UI: errori di validazione, modifiche non salvate o rifiuti API erano mostrati soltanto dopo tutto lo storico della scheda e potevano restare fuori vista. Il menu proponeva inoltre sempre Da ordinare, anche se coincideva con lo stato sorgente.
