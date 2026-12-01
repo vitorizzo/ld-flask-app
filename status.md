@@ -3993,3 +3993,9 @@ Performance apertura giornata Agenda 2026-06-13:
 - Sorgente compatta separata dal dettaglio articoli; la composizione d'origine non viene mutata. Non si copiano cliente, consegne o progressivi. Ordine approvato: variazione approvata con riallineamento fabbisogno; prototipo/proposta: nuova versione coerente con lo stato in definizione. Conserva pacchi esistenti, preparati e consegne.
 - Aggiunta protetta dalla revisione corrente. Nessun modello o migrazione nuova; cache asset holiday8. Aggiornati docs/holiday_orders.md e project_map.md.
 - Verifiche: 37 test Python holiday_orders e 12 suite Node, inclusa test_holiday_add_order.mjs; controlli sintassi JS superati. QA visiva non eseguita per il limite browser gia documentato. Nessuna modifica DB operativo o deploy.
+
+## 2026-12-01 - Bacheca ordini festivita con agenda consegne
+
+- La vista desktop riserva una colonna laterale alla lista ordini, ordinata per data consegna richiesta e collegata ai filtri di ricerca/festivita. Clic su riga apre la scheda; sono visibili prossima destinazione e stati da preparare, in lavorazione, pronti alla consegna e completati. Su viewport stretti la lista va sotto la bacheca.
+- Il completamento si registra al raggiungimento del totale consegnato, con data locale Europe/Rome persistita e barrata nella lista. Se l'ordine approvato viene ampliato, riapre e azzera la data. Migrazione za1b2c3d4e5f aggiunge completed_on e valorizza gli ordini storici completi quando sono disponibili gli eventi.
+- Verifiche: 39 test Python holiday_orders e test Node dedicato alla lista/statusi/date; sintassi JS, head Alembic singolo e diff check OK. QA visiva non eseguita. Nessun deploy o aggiornamento DB operativo eseguito.

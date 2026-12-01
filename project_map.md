@@ -2254,3 +2254,10 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 - `tools/holiday_orders.py` e `routes/holiday_orders.py`: azione workflow `add_package`, GET sorgenti e dettaglio, permesso Office, revisione/lock della scheda e validazioni. L'aggiunta crea una nuova versione sullo stesso ordine, preserva i preparati e riallinea l'ordine approvato; nessuna migrazione.
 - `static/js/holiday_add_order.js`: editor per pacco da zero o copia modificabile, ricerca/debounce, preview del nuovo totale e lifecycle. `holiday_workflow.js` mostra Aggiungi ordine nell'elenco pacchi della scheda e rientra nella scheda dopo il salvataggio. `holiday_orders.js`, `_dialogs.html`, `board.html`, CSS: modal seriale, busy/dirty e cache holiday8.
 - `tests/test_holiday_add_order.mjs` copre l'helper scratch e il pulsante nel riepilogo; `tests/test_holiday_orders.py` copre aggiunta approvata, copia sorgente senza mutazione, bozze, ricerca Unicode, invalidi, revisioni obsolete e archivio. Dettagli operativi in `docs/holiday_orders.md`.
+
+## Agenda consegne bacheca festivita (2026-12-01)
+
+- `models.py` aggiunge `HolidayOrderCard.completed_on`; `migrations/versions/za1b2c3d4e5f_holiday_order_completion.py` persiste il giorno di completamento e fa backfill storico da consegne e approvazioni.
+- `tools/holiday_orders.py`: imposta il giorno in cui le consegne raggiungono il totale, lo mantiene durante riapprovazioni ancora complete e lo rimuove quando l'ordine approvato si riapre. `routes/holiday_orders.py` espone `completed_on` nella scheda.
+- `static/js/holiday_delivery_queue.js`: ordina ordini per data richiesta, mostra destinazione prossima e stato derivato dai contatori; completati con giorno barrato. `holiday_orders.js` collega le righe alla scheda; `board.html` crea colonna laterale; `holiday_orders.css` gestisce layout desktop e impilamento mobile.
+- `tests/test_holiday_delivery_queue.mjs` copre ordine, stati, date e escaping; `tests/test_holiday_orders.py` copre data di completamento, riapertura, backfill e template. Procedure in `docs/holiday_orders.md`.

@@ -1273,6 +1273,7 @@ class HolidayOrderCard(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
     delivered_count = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    completed_on = db.Column(db.Date, nullable=True)
     proposals = db.relationship('HolidayOrderProposal', cascade='all, delete-orphan', lazy='selectin', order_by='HolidayOrderProposal.id')
     sections = db.relationship('HolidayOrderCardSection', cascade='all, delete-orphan', lazy='selectin')
     deliveries = db.relationship('HolidayOrderDelivery', cascade='all, delete-orphan', lazy='selectin', order_by='HolidayOrderDelivery.id')

@@ -102,3 +102,9 @@ Si puo creare il pacco da zero oppure partire da una composizione salvata come p
 Il pacco viene accodato all'ordine aperto mantenendo i gruppi esistenti, i pacchi gia preparati, le consegne e la scheda cliente. Per un ordine approvato l'aggiunta crea e approva una nuova variazione, riallineando il fabbisogno secondo le regole delle variazioni. Per una scheda in definizione la nuova versione rimane proposta o prototipo, coerentemente con lo stato corrente. L'operazione e protetta dalla revisione della scheda e non richiede una nuova migrazione.
 
 Endpoint interni Office: `GET /holiday-orders/api/board/package-sources?q=...&kind=...` per le sorgenti compatte, `GET /holiday-orders/api/board/package-sources/<proposal_id>/<composition_key>` per la composizione selezionata e l'azione workflow `add_package` per aggiungere il pacco alla scheda corrente.
+
+## Promemoria consegne sulla bacheca
+
+La vista desktop divide lo spazio tra colonne degli ordini e un elenco laterale, filtrato insieme alla bacheca e ordinato per la prossima destinazione non ancora consegnata. Gli ordini senza destinazione/data sono in fondo; quelli completati seguono gli aperti. Ogni riga apre la scheda relativa e mostra cliente, prossima destinazione e stato ricavato dai contatori: Da preparare, In lavorazione, Pronto alla consegna o Completato.
+
+Il completamento scatta quando tutte le confezioni dell'ordine sono consegnate; la data del completamento viene salvata in `holiday_order_cards.completed_on` e mostrata barrata nell'elenco. Se un ordine gia completato riceve altri pacchi, torna aperto e la data viene rimossa finche il nuovo totale non e consegnato. La migrazione `za1b2c3d4e5f` aggiunge il campo e ricava la data per gli ordini storici gia completi dai progressivi di consegna e dalla versione approvata. Su schermi stretti il riepilogo passa sotto la bacheca.

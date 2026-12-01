@@ -49,6 +49,7 @@ def card_data(card,waiting_category=None,customer_names=None):
                 revision=card.revision, quantity=latest.quantity if latest else 0,
                 budget=str(latest.budget) if latest else None,
                 prepared_count=prepared_count(card), delivered_count=card.delivered_count,
+                completed_on=card.completed_on.isoformat() if card.completed_on else '',
                 active_proposal_id=active.id if active else None,
                 proposals=[proposal_data(p) for p in card.proposals], requirements=requirements(card),
                 sections=sections)

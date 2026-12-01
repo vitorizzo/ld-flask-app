@@ -452,6 +452,18 @@ class HolidayOrderTests(unittest.TestCase):
         self.assertEqual(self.workflow(card,'progress',kind='delivered',delivery_id=card['deliveries'][0]['id'],quantity=1).status_code,400)
         self.assertTrue(all(e.delivery_id for e in HolidayOrderProgress.query.filter_by(kind='delivered')))
 
+    def test_completion_day_is_persisted_and_cleared_when_order_reopens(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        completed_today=datetime.now(ZoneInfo('Europe/Rome')).date().isoformat()
+        card=self.approved()
+        card=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=50).json['card']
+        card=self.workflow(card,'progress',kind='delivered',delivery_id=card['deliveries'][0]['id'],quantity=50).json['card']
+        self.assertEqual(card['completed_on'],completed_today)
+        card=self.workflow(card,'add_package',mode='scratch',package=dict(label='Secondo lotto',quantity=2,budget='10.00',
+            products=[dict(code='B',description='Prodotto B',units='1')])).json['card']
+        self.assertEqual(card['completed_on'],'')
+
     def test_destination_validation_preserves_historical_deliveries(self):
         card=self.approved();endpoint=f"/holiday-orders/api/board/cards/{card['id']}"
         for plans in [[],[dict(quantity=51,place='Sede',method='delivery',requested_date='')],
@@ -490,6 +502,8 @@ class HolidayOrderTests(unittest.TestCase):
         self.assertTrue({'holidayConfigureColumns','holidayColumnsModal','supplierSectionEditor','supplierCardDetails'}.issubset(parser.ids))
         self.assertIn('js/supplier_board_sections.js',rendered)
         self.assertTrue({'holidayGeneralModal','holidayHistoryModal','holidayProposalModal','holidayCustomerResults'}.issubset(parser.ids))
+        self.assertTrue({'holidayDeliveryQueue','holidayDeliveryQueueTitle'}.issubset(parser.ids))
+        self.assertIn('holiday_delivery_queue.js',rendered)
         # General fields live in their own dialog, not the operational card.
         detail=rendered.split('id="holidayModal"',1)[1].split('id="holidayGeneralModal"',1)[0]
         self.assertNotIn('id="holidayTitle"',detail);self.assertNotIn('id="holidayCustomer"',detail)
@@ -621,4 +635,22 @@ class HolidayOrderTests(unittest.TestCase):
                 conn.execute(text('UPDATE holiday_order_cards SET customer=:name'),{'name':'X'*255})
                 modules[1].downgrade()
                 self.assertEqual(len(conn.execute(text('SELECT customer FROM holiday_order_cards')).scalar()),255)
+        engine.dispose()
+
+    def test_completion_migration_backfills_fully_delivered_orders(self):
+        path=Path(__file__).resolve().parents[1]/'migrations/versions/za1b2c3d4e5f_holiday_order_completion.py'
+        spec=importlib.util.spec_from_file_location('holiday_completion_migration',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        engine=create_engine('sqlite://')
+        with engine.begin() as conn:
+            conn.execute(text('CREATE TABLE holiday_order_cards (id INTEGER PRIMARY KEY, delivered_count INTEGER NOT NULL)'))
+            conn.execute(text('CREATE TABLE holiday_order_proposals (id INTEGER PRIMARY KEY, card_id INTEGER, quantity INTEGER, status TEXT, approved_at DATETIME)'))
+            conn.execute(text('CREATE TABLE holiday_order_progress (id INTEGER PRIMARY KEY, card_id INTEGER, kind TEXT, created_at DATETIME)'))
+            conn.execute(text('INSERT INTO holiday_order_cards VALUES (1,2),(2,1)'))
+            conn.execute(text("INSERT INTO holiday_order_proposals VALUES (1,1,2,'approved','2026-11-30 10:00:00'),(2,2,2,'approved','2026-11-30 10:00:00')"))
+            conn.execute(text("INSERT INTO holiday_order_progress VALUES (1,1,'delivered','2026-12-01 16:30:00'),(2,2,'delivered','2026-12-01 12:00:00')"))
+            with Operations.context(MigrationContext.configure(conn)):
+                module.upgrade()
+                self.assertEqual(conn.execute(text('SELECT completed_on FROM holiday_order_cards WHERE id=1')).scalar(),'2026-12-01')
+                self.assertIsNone(conn.execute(text('SELECT completed_on FROM holiday_order_cards WHERE id=2')).scalar())
+                module.downgrade()
         engine.dispose()

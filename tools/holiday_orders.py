@@ -1,5 +1,6 @@
 """Proposal snapshots and quantities for holiday orders; no warehouse mutations."""
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from decimal import Decimal, InvalidOperation
 from copy import deepcopy
 from hashlib import sha256
@@ -187,6 +188,10 @@ def approve_proposal(card, proposal_id):
     for row in card.proposals:
         if row.id != proposal.id and row.status in ('approved', 'draft'): row.status = 'superseded'
     proposal.status = 'approved'; proposal.approved_at = datetime.utcnow()
+    if card.delivered_count >= proposal.quantity:
+        card.completed_on = card.completed_on or datetime.now(ZoneInfo('Europe/Rome')).date()
+    else:
+        card.completed_on = None
     from tools.holiday_fulfillment import reconcile_supplies
     reconcile_supplies(card)
 
@@ -214,6 +219,8 @@ def record_progress(card, payload):
         if card.delivered_count + count > prepared_count(card): raise ValueError('Non puoi consegnare più confezioni di quelle preparate.')
         delivery.delivered_count += count
         card.delivered_count += count
+        if card.delivered_count >= active.quantity:
+            card.completed_on = datetime.now(ZoneInfo('Europe/Rome')).date()
     else: raise ValueError('Avanzamento non valido.')
     db.session.add(HolidayOrderProgress(card_id=card.id, proposal_id=active.id, composition_key=key,delivery_id=delivery.id if delivery else None,
         kind=kind, quantity=count, note=short_text(payload.get('note', ''), 1000)))
