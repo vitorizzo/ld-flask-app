@@ -26,6 +26,11 @@ assert.match(fulfillment.deliveryProgress({...card,prepared_count:30,delivered_c
 const product={key:'key',description:'Torrone <img src=x>',code:'G',total:'30',packed:'0',remaining:'30',unverified:'0',missing:'5',ready:'25',buckets:[{key:'available',status:'available',quantity:'5'},{key:'to_replace',status:'to_replace',quantity:'5'},{key:'coffee',status:'replaced',code:'C',description:'Torrone al caffè',quantity:'10'}]};
 const markup=fulfillment.suppliesHtml({supplies:[product],waiting_products:true,supply_history:[]});
 assert.ok(!markup.includes('<img src=x>'));assert.match(markup,/Mancanti \/ da verificare: 5/);assert.match(markup,/Torrone al caffè/);assert.match(markup,/data-confirm-supplies/);
+assert.match(markup,/data-supply-feedback/);
+for(const [status,next] of [['to_order','incoming'],['incoming','arrived'],['to_replace','replaced']]){
+ const nextMarkup=fulfillment.suppliesHtml({supplies:[{...product,buckets:[{key:status,status,quantity:'5'}]}],waiting_products:true,supply_history:[]});
+ assert.match(nextMarkup,new RegExp('value="'+next+'" selected'));
+}
 const calls=[];fulfillment.supplyAction({hasAttribute:name=>name==='data-confirm-supplies',dataset:{}},payload=>calls.push(payload));assert.equal(calls[0].action,'confirm_supplies');
 const values={'[data-supply-from]':'incoming','[data-supply-to]':'replaced','[data-supply-quantity]':'10','[data-replacement-code]':'C','[data-replacement-description]':'Torrone al caffè'};
 fulfillment.supplyAction({hasAttribute:()=>false,dataset:{moveSupply:'key'},closest:()=>({querySelector:s=>({value:values[s]})})},payload=>calls.push(payload));

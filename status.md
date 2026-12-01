@@ -1,3 +1,11 @@
+## 2026-12-01 - Feedback e click passaggio pezzi
+
+- Verificato un difetto UI: errori di validazione, modifiche non salvate o rifiuti API erano mostrati soltanto dopo tutto lo storico della scheda e potevano restare fuori vista. Il menu proponeva inoltre sempre Da ordinare, anche se coincideva con lo stato sorgente.
+- Ora ogni prodotto ha un messaggio accanto a Registra passaggio dei pezzi: validazione immediata (quantità positiva, stato diverso, nome sostitutivo), registrazione in corso, errore con dati conservati e retry, conferma al salvataggio. Il prodotto resta aperto con quantità aggiornate e il messaggio viene portato in vista. Eccezioni di lettura del form vengono intercettate dal controller.
+- Destinazioni suggerite coerenti per Da ordinare -> In arrivo, In arrivo -> Arrivati, Da sostituire -> Sostituito con. Cache-buster fulfillment/workflow holiday5. Corrette anche due stringhe con accenti/separatori danneggiati nel riepilogo delle sostituzioni usate.
+- Verifiche: nuovo test tests/test_holiday_supply_click.mjs attraverso il listener delegato e i due moduli reali; la versione precedente fallisce il controllo del messaggio inline, quella corretta passa. Testati blocco per dati non salvati, validazione, invio, pending, errore server, conservazione input, retry e conferma con prodotto riaperto. Suite fulfillment/workflow e 24 test Python passati; sintassi e diff check OK. QA visiva non eseguita per il limite browser già documentato.
+- Nessuna modifica backend, migrazione o dato operativo. Attivazione con codice aggiornato e riavvio web; deploy non eseguito. Resta necessario raccogliere un eventuale messaggio effettivo del caso live se il salvataggio viene ancora rifiutato dopo l'aggiornamento: questa sessione ha verificato il codice locale, non la scheda di produzione.
+
 ## 2026-11-30 - Destinazioni per pacchi e tracciamento mancanze prodotti
 
 - La scheda festività sostituisce il campo data generico con destinazioni multiple: quantità pacchi, data consegna richiesta, luogo, Consegna/Ritiro. Contatori per destinazione e globale; limiti sulle quantità assegnate/consegnate, appartenenza, destinazioni già servite e nuove proposte con totale inferiore alle assegnazioni. Ripartizione parziale consentita con residuo da destinare visibile.

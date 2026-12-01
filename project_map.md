@@ -1,3 +1,9 @@
+## Feedback passaggio pezzi (2026-12-01)
+
+- static/js/holiday_workflow.js: contesto del prodotto nel comando supply, feedback inline con scroll, pending/errore/conferma, riapertura del prodotto dopo refresh e gestione delle eccezioni del form.
+- static/js/holiday_fulfillment.js: area feedback per prodotto, validazione iniziale del passaggio e stato successivo suggerito in base alla sorgente. Template festività aggiorna cache asset a holiday5.
+- tests/test_holiday_supply_click.mjs: regressione del click reale attraverso il listener delegato, inclusi blocchi/errori, invio, retry e aggiornamento della scheda. Nessuna nuova migrazione o route.
+
 ## Destinazioni e disponibilità ordini festività (2026-11-30)
 
 - models.py: HolidayOrderDelivery (quantità, requested_date, luogo, modalità e consegnate); HolidayOrderSupply (bucket quantità per prodotto dell'ordine); HolidayOrderSupplyEvent (storico before/after); HolidayOrderProgress.delivery_id e HolidayOrderSection.code. Migrazione z8d9e0f1a2b3 preserva dati precedenti e aggiunge le nuove strutture.

@@ -32,6 +32,8 @@ Esempio: servono 30 torroni gianduia. Registrare 5 Disponibili e 25 Da ordinare;
 
 Gli spostamenti conservano le quantità, sono serializzati dalla revisione della scheda e hanno uno storico con data e quantità. La preparazione richiede pezzi pronti sufficienti per la composizione selezionata: li consuma nella contabilità dell'ordine, conservando anche quali sostituzioni sono state impiegate. I contatori di preparazione non avanzano confermando la sola disponibilità. Le proposte approvate non vengono riscritte da questi passaggi operativi.
 
+«Registra passaggio dei pezzi» mostra l'esito accanto al prodotto. Se ci sono modifiche alla scheda da salvare, dati mancanti o un errore del server, il messaggio viene portato in vista e i valori inseriti restano disponibili per riprovare. Dopo il salvataggio il prodotto rimane aperto con le quantità aggiornate. Per i pezzi già Da ordinare viene suggerito In arrivo; per quelli In arrivo viene suggerito Arrivati. È possibile scegliere un altro stato, purché diverso dalla sorgente.
+
 Un'approvazione successiva riallinea le disponibilità al nuovo fabbisogno residuo: le eccedenze vengono rilasciate prima dagli stati pendenti, poi dai prodotti pronti non impiegati; gli aumenti richiedono una nuova verifica. Le confezioni già preparate e le sostituzioni usate restano nello storico.
 
 ## Destinazioni suddivise per pacchi
