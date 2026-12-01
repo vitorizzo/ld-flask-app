@@ -2,6 +2,8 @@
 .holiday-orders-page .holiday-badge { background:var(--ld-surface); color:var(--ld-text); padding:.2em .5em; border:1px solid var(--ld-border); border-radius:var(--ld-radius); display:inline-block; margin:.3em 0; }
 #holidayModal.modal { z-index:12110 !important; }
 #holidayGeneralModal.modal,#holidayHistoryModal.modal,#holidayProposalModal.modal { z-index:12110 !important; }
+#holidayQuantityModal.modal { z-index:12110 !important; }
+.holiday-package-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5em; }
 .holiday-customer-subtitle { color:var(--ld-text-muted); font-size:.9em; overflow-wrap:anywhere; }
 #holidayModal .modal-header > div:first-child { min-width:0; }
 #holidayModalTitle { overflow-wrap:anywhere; }

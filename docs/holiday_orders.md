@@ -8,6 +8,12 @@ La scheda si apre sull'elenco dei pacchi ordinati, con quantità, composizione, 
 
 «Modifica scheda» apre una modale dedicata a titolo, cliente, recapito, festività, riferimento, note, testo ordine e destinazioni. Il campo cliente cerca attivamente per nome, codice, partita IVA o codice fiscale tramite la ricerca compatta della Rubrica; scegliere un risultato per collegarlo. Il titolo non viene sostituito scegliendo il cliente. La selezione di un cliente inattivo o di un fornitore viene rifiutata dal backend; un collegamento preesistente resta consultabile anche dopo una disattivazione.
 
+Ogni riga dei pacchi ordinati ha «Modifica quantità»: scegliere Aggiungi o Togli pacchi, indicare un numero intero e confermare. La modale mostra prima il nuovo totale del tipo scelto e dell'ordine. La conferma aggiorna l'ordine direttamente, con una nuova versione conservata nello storico: per un ordine già approvato viene registrata una variazione approvata; per un prototipo o una proposta in definizione resta una versione in bozza.
+
+I pacchi equivalenti (nome, contenuto e budget) vengono raggruppati in un'unica riga, anche se parte è stata preparata con una versione precedente. La modifica riguarda quel tipo e conserva i pacchi già preparati, le sostituzioni utilizzate e il budget specifico del tipo storico. Si possono aggiungere altri pacchi anche di un tipo presente solo tra quelli già preparati; non si possono togliere confezioni già preparate. È possibile azzerare un tipo se ne restano altri nell'ordine; per annullare tutto usare la colonna Annullati.
+
+La riduzione non può portare il totale sotto le quantità assegnate alle destinazioni: prima ridurre le assegnazioni nella Modifica scheda. Le aggiunte restano da destinare. Il fabbisogno e il badge delle mancanze vengono ricalcolati: i pezzi aggiuntivi vanno verificati, le eccedenze sulle riduzioni vengono rilasciate nella contabilità dell'ordine con storico.
+
 I nomi cliente delle vecchie schede restano conservati fino alla selezione esplicita di un'anagrafica: la migrazione non abbina nomi potenzialmente omonimi. Una scheda ancora embrionale può restare senza cliente. Se si digita un nuovo nome, va selezionato un risultato prima di salvare.
 
 «Prototipi» e «Storico proposte» aprono viste separate; da lì si crea o copia una versione in una modale di composizione. Una sola modale è aperta alla volta. Alla chiusura si ritorna alla vista precedente; modifiche non salvate vengono segnalate prima di scartarle. «Salva sezioni» nella scheda operativa salva soltanto le sezioni, mentre i dati generali si salvano con «Salva scheda» nella relativa modale.
@@ -76,6 +82,7 @@ Le note delle sezioni non aggiornano contatori, fatture o stati delle colonne. I
 - `HolidayOrderCard.delivered_count`: progressivo consegne.
 - `tools/holiday_orders.py`: validazioni, approvazione, progressivi e fabbisogno.
 - `POST /holiday-orders/api/board/cards/<id>/workflow`: `proposal`, `approve`, `progress`. Accesso office, revisione obbligatoria e lock sulla scheda per serializzare le operazioni.
+- Azione `quantity`: proposal_id e composition_key identificano il tipo, direction è add/remove e quantity il numero di pacchi. Crea una nuova versione senza riscrivere gli snapshot; composition_type produce un'identità stabile del tipo e il DTO espone type_key per raggruppare le versioni. Nessuna nuova tabella o migrazione per questo comando.
 - Migrazione `z6b7c8d9e0f1` dopo `z5a6b7c8d9e0`. Aggiornare il codice, eseguire `flask db upgrade`, riavviare web. Gli ordini preesistenti restano presenti con consegnate zero e senza proposte.
 - Verifiche: `python -B -m unittest discover -s tests -p test_holiday_orders.py` e `node tests/test_holiday_workflow.mjs`.
 - Per colonne e sezioni: `node tests/test_holiday_columns.mjs` e `node tests/test_holiday_sections.mjs`. Attivazione dell'estensione con `flask db upgrade` fino a `z7c8d9e0f1a2` e riavvio web. Il downgrade di questa estensione elimina le sezioni ma conserva le colonne aggiunte, per non perdere ordini o personalizzazioni.

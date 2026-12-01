@@ -1,3 +1,12 @@
+## 2026-12-01 - Modifica quantità per tipo di pacco
+
+- Ogni riga del riepilogo Pacchi ordinati ha Modifica quantità con modale Aggiungi/Togli, numero intero, nota facoltativa e anteprima del totale del tipo e dell'ordine. Navigazione seriale esistente, feedback/errori in modale e handler mostrati/ripuliti su shown/hidden; cache holiday7.
+- L'azione workflow quantity applica direttamente la conferma tramite una nuova versione: variazione approvata per l'ordine approvato, nuova bozza per prototipo/proposta. Non riscrive composizioni/quantità delle versioni precedenti; conserva confezioni già preparate e consegnate. Riduzioni limitate alle non preparate e al totale assegnato alle destinazioni; annullamento integrale via colonna Annullati.
+- Identità del tipo derivata da nome, prodotti/quantità e budget: il riepilogo unifica pacchi equivalenti tra versioni, così 20 preparati più 35 residui appaiono come 55 pacchi, 20 preparati. Si possono aggiungere altri pacchi di un tipo storico preservandone contenuto/budget. Eventuali budget specifici sono conservati nel JSON delle composizioni senza nuova migrazione.
+- Fabbisogno, disponibilità residue, badge mancanze e quantità da destinare ricalcolati dal workflow esistente. Nuovi pezzi Da verificare; riduzioni rilasciano eccedenze con storico. Concorrenza protetta dalla revisione/lock già presenti; retry obsoleti rifiutati.
+- Verifiche: 33 test Python passati (aggiunta/riduzione, tipo selezionato, preparate/destinazioni, storico/budget, bozze, equivalenze e invalidi) e undici suite Node, inclusa la nuova regressione modale quantità/preview/errori/retry/ritorno. Sintassi, head Alembic e diff check OK. QA visiva non eseguita per il limite browser già documentato.
+- Nessuna migrazione o modifica ai dati operativi eseguita. Attivare con codice aggiornato e riavvio web; resta necessario lo schema z9e0f1a2b3c4 per le funzionalità precedenti se non applicato. Deploy non eseguito. Documentazione in docs/holiday_orders.md e project_map.md.
+
 ## 2026-12-01 - Cliente da Rubrica e scheda festività semplificata
 
 - Campo cliente con ricerca attiva sulla API compatta della Rubrica (nome/codice/P.IVA/codice fiscale), selezione esplicita, debounce e scarto risposte obsolete. Collegamento customer_id validato come cliente attivo, con nome canonico letto dall'anagrafica; titolo ordine indipendente. Nomi legacy conservati senza abbinamenti automatici per omonimia.

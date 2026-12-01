@@ -1,6 +1,9 @@
 """Proposal snapshots and quantities for holiday orders; no warehouse mutations."""
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from copy import deepcopy
+from hashlib import sha256
+import json
 from models import HolidayOrderProposal, HolidayOrderProgress
 from extensions import db
 
@@ -15,9 +18,19 @@ def active_proposal(card):
 
 def proposal_data(p):
     return dict(id=p.id, kind=p.kind, status=p.status, quantity=p.quantity, budget=str(p.budget),
-                note=p.note, prepared_base=p.prepared_base, compositions=p.compositions,
+                note=p.note, prepared_base=p.prepared_base, compositions=[dict(g,type_key=composition_type(g,p.budget)) for g in p.compositions],
                 prepared=p.prepared or {}, created_at=p.created_at.isoformat(),
                 approved_at=p.approved_at.isoformat() if p.approved_at else None)
+
+
+def composition_type(group,budget):
+    products={}
+    for product in group['products']:
+        key=(product['code'],product['description'])
+        products[key]=products.get(key,Decimal(0))+Decimal(product['units'])
+    identity=[group['label'],str(Decimal(group.get('budget',budget)).quantize(Decimal('.01'))),
+              [[code,name,str(units.normalize())] for (code,name),units in sorted(products.items())]]
+    return sha256(json.dumps(identity,ensure_ascii=False).encode()).hexdigest()
 
 
 def integer(value, minimum=0, maximum=1000000):
@@ -65,12 +78,62 @@ def create_proposal(card, payload):
             if units <= 0: raise ValueError('La quantità per confezione deve essere positiva.')
             rows.append(dict(code=short_text(item.get('code', ''), 80),
                 description=short_text(item.get('description'), 300, True), units=str(units)))
-        normalized.append(dict(key=str(index+1), label=short_text(group.get('label', ''), 100) or f'Composizione {index+1}', quantity=count, products=rows))
+        normalized_group=dict(key=str(index+1), label=short_text(group.get('label', ''), 100) or f'Composizione {index+1}', quantity=count, products=rows)
+        if 'budget' in group: normalized_group['budget']=str(decimal_text(group['budget'],maximum='9999999999.99',places=2))
+        normalized.append(normalized_group)
     if sum(group['quantity'] for group in normalized) != quantity - prepared:
         raise ValueError(f'Le composizioni devono coprire le {quantity-prepared} confezioni ancora da preparare.')
     row = HolidayOrderProposal(card_id=card.id, kind=kind, status='draft', quantity=quantity, budget=budget,
         note=short_text(payload.get('note', ''), 5000), prepared_base=prepared, compositions=normalized, prepared={})
     card.proposals.append(row)
+    return row
+
+
+def adjust_quantity(card,payload):
+    """Version a single package type without rewriting already packed batches."""
+    source_id=payload.get('proposal_id');key=payload.get('composition_key');direction=payload.get('direction')
+    if type(source_id) is not int or not isinstance(key,str): raise ValueError('Seleziona un tipo di pacco valido.')
+    if direction not in ('add','remove'): raise ValueError('Scegli se aggiungere o togliere pacchi.')
+    amount=integer(payload.get('quantity'),1)
+    source=next((p for p in card.proposals if p.id==source_id),None)
+    group=next((g for g in source.compositions if g['key']==key),None) if source else None
+    current=active_proposal(card) or (card.proposals[-1] if card.proposals else None)
+    if group is None or current is None: raise ValueError('Tipo di pacco non appartenente a questo ordine.')
+    if source is not current and not (source.prepared or {}).get(key,0):
+        raise ValueError('La riga non è più attuale. Riapri la scheda aggiornata.')
+    target=composition_type(group,source.budget);remaining=[];matching=[]
+    for g in current.compositions:
+        count=g['quantity']-(current.prepared or {}).get(g['key'],0)
+        if count<=0: continue
+        copy=deepcopy(g);copy['quantity']=count
+        remaining.append(copy)
+        if composition_type(g,current.budget)==target: matching.append(copy)
+    removable=sum(g['quantity'] for g in matching)
+    if direction=='remove' and amount>removable:
+        raise ValueError(f'Puoi togliere al massimo {removable} pacchi di questo tipo, non ancora preparati.')
+    new_total=current.quantity+(amount if direction=='add' else -amount)
+    if new_total<1: raise ValueError('Mantieni almeno un pacco oppure sposta l’ordine in Annullati.')
+    integer(new_total,max(1,prepared_count(card)))
+    assigned=sum(row.quantity for row in card.deliveries)
+    if assigned>new_total: raise ValueError(f'Consegne e ritiri prevedono {assigned} pacchi: riduci prima le destinazioni nella Modifica scheda.')
+    if direction=='add':
+        if matching: matching[0]['quantity']+=amount
+        else:
+            copy=deepcopy(group);copy['quantity']=amount
+            if Decimal(copy.get('budget',source.budget))!=current.budget: copy['budget']=str(copy.get('budget',source.budget))
+            remaining.append(copy)
+    else:
+        subtract=amount
+        for g in matching:
+            removed=min(subtract,g['quantity']);g['quantity']-=removed;subtract-=removed
+    note=short_text(payload.get('note',''),1000)
+    message=f"Quantità «{group['label']}»: {'+' if direction=='add' else '-'}{amount} pacchi. Totale ordine {current.quantity} → {new_total}."
+    approved=active_proposal(card) is not None
+    row=create_proposal(card,dict(kind='variation' if approved else current.kind,quantity=new_total,budget=str(current.budget),
+        compositions=[g for g in remaining if g['quantity']>0],note=message+(' '+note if note else '')))
+    db.session.flush()
+    if approved: approve_proposal(card,row.id)
+    else: current.status='superseded'
     return row
 
 

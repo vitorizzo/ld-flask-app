@@ -1,3 +1,9 @@
+## Quantità per tipo di pacco (2026-12-01)
+
+- tools/holiday_orders.py: composition_type identifica tipi equivalenti e proposal_data espone type_key; adjust_quantity crea versioni coerenti con preparate, budget, destinazioni e stato approvazione. routes/holiday_orders.py aggiunge quantity all'endpoint workflow esistente; nessun nuovo modello/migrazione.
+- holiday_workflow.js: packageRows aggrega tipo/preparate tra versioni e packageSummary espone Modifica quantità. Nuova modale holidayQuantityModal in _dialogs.html, integrata nella navigazione seriale e nel busy/dirty lifecycle di holiday_orders.js. Importi specifici di un tipo storico conservati nel JSON composizione.
+- tests/test_holiday_quantity.mjs e test_holiday_card_view.mjs verificano controllo e riepilogo; test_holiday_orders.py copre variazioni, storico, tipo scelto, budget, vincoli e invalidi. Regole operative in docs/holiday_orders.md.
+
 ## Scheda festività semplificata e cliente collegato (2026-12-01)
 
 - models.py/HolidayOrderCard: customer_id nullable FK business_registries e snapshot customer String255. Migrazione z9e0f1a2b3c4; nessun abbinamento automatico sui nomi esistenti. routes/holiday_orders.py valida kind/attività e legge nome/codice cliente live con query scalari, in batch sulla bacheca.

@@ -233,6 +233,79 @@ class HolidayOrderTests(unittest.TestCase):
         self.assertEqual(saved['prepared_count'],2);self.assertEqual(saved['requirements'][0]['remaining'],'0.5')
         self.assertEqual(saved['budget'],'70.50')
 
+    def change_quantity(self,card,count,direction='add',proposal_id=None,key='1'):
+        return self.workflow(card,'quantity',proposal_id=proposal_id or card['active_proposal_id'] or card['proposals'][-1]['id'],composition_key=key,direction=direction,quantity=count)
+
+    def test_quantity_change_versions_approved_order_and_updates_supply_needs(self):
+        card=self.approved();original=card['active_proposal_id'];old_revision=card['revision']
+        response=self.change_quantity(card,5);self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        self.assertEqual(card['quantity'],55);self.assertEqual(card['unassigned_count'],5)
+        self.assertNotEqual(card['active_proposal_id'],original)
+        self.assertEqual(card['proposals'][0]['quantity'],50);self.assertEqual(card['proposals'][0]['status'],'superseded')
+        self.assertEqual(card['requirements'][0]['total'],'55');self.assertEqual(card['supplies'][0]['missing'],'5');self.assertTrue(card['waiting_products'])
+        self.assertEqual(self.change_quantity(dict(card,revision=old_revision),5).status_code,409)
+        response=self.change_quantity(card,3,'remove');self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        self.assertEqual(card['quantity'],52);self.assertEqual(card['supplies'][0]['missing'],'2')
+        self.assertIn('55 → 52',card['proposals'][-1]['note'])
+
+    def test_quantity_change_preserves_prepared_and_rejects_assigned_or_excess_reductions(self):
+        card=self.approved();card=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=20).json['card']
+        original=card['active_proposal_id'];source_type=card['proposals'][0]['compositions'][0]['type_key']
+        card=self.change_quantity(card,5).json['card']
+        self.assertEqual(card['prepared_count'],20);self.assertEqual(card['proposals'][-1]['prepared_base'],20)
+        self.assertEqual(card['proposals'][-1]['compositions'][0]['quantity'],35)
+        self.assertEqual(card['proposals'][-1]['compositions'][0]['type_key'],source_type)
+        self.assertEqual(card['requirements'][0]['packed'],'20');self.assertEqual(card['requirements'][0]['remaining'],'35')
+        card=self.change_quantity(card,2,proposal_id=original).json['card']
+        self.assertEqual(card['quantity'],57);self.assertEqual(card['prepared_count'],20)
+        self.assertEqual(self.change_quantity(card,38,'remove').status_code,400)
+        self.assertEqual(self.change_quantity(card,8,'remove').status_code,400)
+        self.assertEqual(HolidayOrderProposal.query.count(),3)
+
+    def test_quantity_change_targets_only_selected_type_and_removes_empty_type(self):
+        card=self.create().json['card']
+        groups=[dict(label='Pacco A',quantity=20,products=[dict(code='A',description='Vino A',units='1')]),dict(label='Pacco B',quantity=30,products=[dict(code='B',description='Vino B',units='2')])]
+        card=self.proposal(card,groups=groups).json['card'];card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
+        card=self.workflow(card,'confirm_supplies').json['card']
+        card=self.change_quantity(card,5).json['card']
+        self.assertEqual([(g['label'],g['quantity']) for g in card['proposals'][-1]['compositions']],[('Pacco A',25),('Pacco B',30)])
+        card=self.change_quantity(card,25,'remove').json['card']
+        self.assertEqual(card['quantity'],30);self.assertEqual([g['label'] for g in card['proposals'][-1]['compositions']],['Pacco B'])
+        self.assertEqual([(r['code'],r['total']) for r in card['requirements']],[('B','60')])
+        self.assertTrue(any(e['action']=='rebase' for e in card['supply_history']))
+
+    def test_quantity_change_can_add_historical_package_with_its_original_budget(self):
+        card=self.approved();original=card['active_proposal_id'];card=self.workflow(card,'progress',kind='prepared',composition_key='1',quantity=5).json['card']
+        groups=[dict(label='Pacco nuovo',quantity=45,products=[dict(code='B',description='Vino B',units='1')])]
+        card=self.proposal(card,kind='variation',budget='80.00',groups=groups).json['card'];card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
+        response=self.change_quantity(card,3,proposal_id=original);self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        self.assertEqual(card['quantity'],53);self.assertEqual(card['prepared_count'],5)
+        self.assertEqual(card['proposals'][-1]['compositions'][1]['budget'],'70.00')
+        self.assertEqual(card['proposals'][-1]['compositions'][1]['type_key'],card['proposals'][0]['compositions'][0]['type_key'])
+        self.assertEqual({r['code']:r['total'] for r in card['requirements']},{'A':'8','B':'45'})
+
+    def test_quantity_change_on_prototype_preserves_draft_and_validates_requests(self):
+        card=self.create().json['card'];card=self.proposal(card,kind='prototype').json['card'];original=card['proposals'][-1]['id']
+        response=self.change_quantity(card,5,'remove');self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        self.assertEqual(card['quantity'],45);self.assertIsNone(card['active_proposal_id']);self.assertEqual(card['proposals'][-1]['kind'],'prototype')
+        self.assertEqual(card['proposals'][0]['quantity'],50);self.assertEqual(card['requirements'],[])
+        self.assertEqual(self.change_quantity(card,1,proposal_id=original).status_code,400)
+        self.assertEqual(self.change_quantity(card,45,'remove').status_code,400)
+        for value in [True,0,-1,1.5,1000001]:self.assertEqual(self.change_quantity(card,value).status_code,400)
+        self.assertEqual(self.change_quantity(card,1,proposal_id=999).status_code,400)
+        self.assertEqual(self.change_quantity(card,1,key='missing').status_code,400)
+        self.assertEqual(self.change_quantity(card,1,direction='other').status_code,400)
+        self.assertEqual(HolidayOrderProposal.query.count(),2)
+
+    def test_quantity_change_handles_equivalent_compositions_as_one_package_type(self):
+        card=self.create().json['card']
+        product=dict(code='A',description='Vino A',units='1')
+        groups=[dict(label='Uguale',quantity=10,products=[product]),dict(label='Uguale',quantity=10,products=[product]),dict(label='Altro',quantity=10,products=[dict(code='B',description='Vino B',units='1')])]
+        card=self.proposal(card,quantity=30,groups=groups).json['card'];card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
+        self.assertEqual(card['proposals'][-1]['compositions'][0]['type_key'],card['proposals'][-1]['compositions'][1]['type_key'])
+        response=self.change_quantity(card,15,'remove');self.assertEqual(response.status_code,200,response.json);card=response.json['card']
+        self.assertEqual(card['quantity'],15);self.assertEqual([(g['label'],g['quantity']) for g in card['proposals'][-1]['compositions']],[('Uguale',5),('Altro',10)])
+
     def test_torrone_shortage_lifecycle_and_automatic_badge(self):
         card=self.create(sections={'1':'Note commerciali da conservare'}).json['card']
         groups=[dict(label='Pacco dipendenti',quantity=1,products=[dict(code='G',description='Torrone gianduia',units='30')])]

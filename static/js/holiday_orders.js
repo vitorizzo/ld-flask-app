@@ -5,7 +5,7 @@
  let data={cards:[],columns:[],sections:[]}, editing=null, busy=false, generation=0, dragId=null, workflow, sectionUi, deliveryUi, customerUi, dialogs, generalBaseline;
  let formLocks=[];
  function setFormBusy(value){
-  if(value&&!formLocks.length){formLocks=['holidayModal','holidayGeneralModal','holidayProposalModal','holidayHistoryModal'].flatMap(id=>[...$(id).querySelectorAll('input,textarea,select,button')]).map(el=>[el,el.disabled]);formLocks.forEach(([el])=>el.disabled=true);}
+  if(value&&!formLocks.length){formLocks=['holidayModal','holidayGeneralModal','holidayProposalModal','holidayHistoryModal','holidayQuantityModal'].flatMap(id=>[...$(id).querySelectorAll('input,textarea,select,button')]).map(el=>[el,el.disabled]);formLocks.forEach(([el])=>el.disabled=true);}
   if(!value){formLocks.forEach(([el,disabled])=>{if(el.isConnected)el.disabled=disabled;});formLocks=[];}
   busy=value;$('holidaySave').disabled=value||sectionUi.editing();$('holidayArchive').disabled=value||sectionUi.editing();
  }
@@ -104,10 +104,11 @@
   deliveryUi=HolidayFulfillment.deliveriesEditor({getCard:()=>editing});
   sectionUi=SupplierBoardSections.create({api,getData:()=>data,reload,configure:false,
    cardIds:{supplierCardModal:'holidayModal',supplierCardSave:'holidaySave',supplierCardArchive:'holidayArchive'}});
-  dialogs=HolidayDialogs.create({ids:{detail:'holidayModal',general:'holidayGeneralModal',history:'holidayHistoryModal',proposal:'holidayProposalModal'},
+  dialogs=HolidayDialogs.create({ids:{detail:'holidayModal',general:'holidayGeneralModal',history:'holidayHistoryModal',proposal:'holidayProposalModal',quantity:'holidayQuantityModal'},
    canHide(name){
     if(busy)return false;
     if(name==='proposal'&&workflow.isEditing()){if(!window.confirm('Scartare la versione non salvata?'))return false;workflow.cancelDraft();}
+    if(name==='quantity'&&workflow.quantityDirty()&&!window.confirm('Scartare la modifica di quantità non salvata?'))return false;
     if(name==='general'&&generalDirty()&&!window.confirm('Scartare le modifiche alla scheda?'))return false;
     if(name==='detail'&&sectionUi.dirty()){if(!window.confirm('Scartare le modifiche alle sezioni?'))return false;sectionUi.reset(editing);}
     return true;
@@ -115,17 +116,17 @@
    onShown(name){
     if(name==='detail'){$('holidaySave').disabled=sectionUi.editing();$('holidaySave').textContent='Salva sezioni';$('holidaySave').onclick=saveSections;$('holidayArchive').disabled=false;$('holidayArchive').onclick=archive;$('holidayEditCard').onclick=()=>{if(canNavigate()){resetGeneral(editing);dialogs.open('general');}};}
     if(name==='general'){$('holidayGeneralSave').disabled=false;$('holidayGeneralSave').textContent=editing?'Salva scheda':'Crea scheda';$('holidayGeneralSave').onclick=saveGeneral;}
-    if(name==='history'||name==='proposal')workflow.shown(name);
+    if(['history','proposal','quantity'].includes(name))workflow.shown(name);
    },
    onHidden(name){
     if(name==='detail'){$('holidaySave').onclick=null;$('holidayArchive').onclick=null;$('holidayEditCard').onclick=null;}
     if(name==='general'){customerUi.cancel();$('holidayGeneralSave').onclick=null;resetGeneral(editing);}
-    if(name==='history'||name==='proposal')workflow.hidden(name);
+    if(['history','proposal','quantity'].includes(name))workflow.hidden(name);
    },
    onEnd(){editing=null;workflow.clear();sectionUi.closeEditor();customerUi.cancel();}
   });
-  workflow=HolidayWorkflow.create({getCard:()=>editing,api,isBusy:()=>busy,metadataDirty:()=>sectionUi.dirty(),setBusy:setFormBusy,
-   setCard:card=>applyCard(card,false),openDialog:(name,title)=>{if(!canNavigate())return;$(name==='history'?'holidayHistoryTitle':'holidayProposalTitle').textContent=title;dialogs.open(name);},backDialog:(name,title)=>{if(title)$('holidayHistoryTitle').textContent=title;dialogs.back();}});
+  workflow=HolidayWorkflow.create({getCard:()=>editing,api,isBusy:()=>busy,metadataDirty:()=>sectionUi.dirty(),setBusy:setFormBusy,quantityRoot:$('holidayQuantityEditor'),
+   setCard:card=>applyCard(card,false),openDialog:(name,title)=>{if(!canNavigate())return;$({history:'holidayHistoryTitle',proposal:'holidayProposalTitle',quantity:'holidayQuantityTitle'}[name]).textContent=title;dialogs.open(name);},backDialog:(name,title)=>{if(title)$('holidayHistoryTitle').textContent=title;dialogs.back();}});
   HolidayColumns.create({api,reload});
   $('holidayNew').onclick=newCard;$('holidayRefresh').onclick=reload;$('holidaySearch').oninput=render;$('holidayFilter').onchange=render;$('holidayArchived').onchange=reload;
   $('holidayTabs').onclick=event=>{const tab=event.target.closest('[data-tab]');if(tab)$('holidayColumns').querySelector(`[data-column="${tab.dataset.tab}"]`).scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});};

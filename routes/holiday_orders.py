@@ -11,7 +11,7 @@ from html import escape
 from decimal import Decimal
 from tools.role_required import role_required
 from tools.holiday_orders import (prepared_count, active_proposal, proposal_data, create_proposal,
-                                  approve_proposal, record_progress, requirements)
+                                  approve_proposal, record_progress, requirements, adjust_quantity)
 
 holiday_orders_bp = Blueprint('holiday_orders', __name__)
 
@@ -191,6 +191,7 @@ def workflow(card_id):
         elif action == 'progress': record_progress(card, payload)
         elif action == 'supply': move_supply(card,payload)
         elif action == 'confirm_supplies': confirm_all_supplies(card)
+        elif action == 'quantity': adjust_quantity(card,payload)
         else: raise ValueError('Operazione non valida.')
         card.revision += 1
         db.session.commit()
