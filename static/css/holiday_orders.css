@@ -130,10 +130,11 @@ body.holiday-modal-open .modal-backdrop.show { z-index:12100 !important; }
 .holiday-card-caption h2 { font-size:1.05em; }
 .holiday-card-caption .supplier-card-meta { font-size:.86em; }
 .holiday-edit-card-button { color:#542b00 !important; font-weight:700; }
-.holiday-delivery-queue { background:#e4872e; border-color:#c96c17; }
-.holiday-queue-caption { margin:-.8em -.8em .75em; border-radius:var(--ld-radius) var(--ld-radius) 0 0; background:#b85b16; }
-.holiday-queue-item-caption { margin:-.65em -.65em .35em; border-radius:calc(var(--ld-radius) * .75); background:#70401f; }
+.holiday-delivery-queue { background:#e3f2fd; border-color:#90caf9; }
+.holiday-queue-caption { margin:-.8em -.8em .75em; border-radius:var(--ld-radius) var(--ld-radius) 0 0; background:#1769aa; }
+.holiday-queue-caption .holiday-queue-legend { color:#d6ecff !important; }
+.holiday-queue-item-caption { margin:-.65em -.65em .35em; border-radius:calc(var(--ld-radius) * .75); background:#287db5; }
 .holiday-queue-item-caption strong { overflow-wrap:anywhere; }
 .holiday-queue-item-caption > span { font-size:.82em; }
-.holiday-orders-page .holiday-queue-item { color:var(--ld-brand-primary); background:var(--ld-surface); border-color:#d4a06e; }
+.holiday-orders-page .holiday-queue-item { color:var(--ld-brand-primary); background:#fff; border-color:#90caf9; }
 @media(max-width:600px) { .holiday-board-caption { width:100%; } }

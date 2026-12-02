@@ -2306,3 +2306,5 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 - `routes/holiday_orders.py`: il dispatch crea/riusa la riga Plancia e pubblica sul canale Slack del giro; usa gli helper della route ordini per creare/aggiornare `SlackOrder`, che alimenta la Bacheca `/kiosk`. Errori Slack lasciano una bozza riprovabile.
 - `tools/holiday_fulfillment.py` espone nel DTO se la riga collegata è pubblicata. `static/js/holiday_fulfillment.js` mostra Pubblica in Bacheca sulle righe in bozza e conferma pubblicazione sulle altre.
 - Diagnosi: la vecchia integrazione scriveva `order_note` e `route_board_entry_id`, ma non impostava i riferimenti Slack né `sent_at`, né creava `SlackOrder`; perciò risultava in Plancia ma mancava dalla Bacheca.
+
+- Aggiornamento visivo dello scadenziario in `static/css/holiday_orders.css`: superficie azzurra chiara, barra intestazione blu e righe bianche; cache CSS holiday18.

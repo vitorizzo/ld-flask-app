@@ -3,7 +3,7 @@
 - Correzione della diagnosi precedente: `RouteOrderBoardEntry` inserisce la destinazione nella Plancia, ma la Bacheca `/kiosk` legge `SlackOrder`. Il dispatch festività salvava solo la nota della Plancia e lasciava `sent_at` e i riferimenti Slack vuoti: risultava quindi una bozza/non inviata, anche se la riga era visibile in Plancia.
 - Il comando Metti in consegna ora pubblica il contenuto nel canale Slack del giro selezionato e crea/aggiorna il record `SlackOrder` consumato dalla Bacheca. Se Slack non è disponibile, conserva la riga in Plancia e mostra un comando Pubblica in Bacheca per riprovare; le destinazioni già pubblicate restano idempotenti. I giri senza canale Slack non sono selezionabili per questa azione.
 - Per la destinazione Elthub già collegata ma ancora in bozza, la scheda espone Pubblica in Bacheca: il click riprende la pubblicazione senza duplicare la riga della Plancia. Nessun messaggio inviato durante questa modifica.
-- La bacheca festività è stata rinominata Gestione pacchi aziendali; il comando Modifica scheda è arancio e lo scadenziario usa fondo e intestazioni a contrasto. Nessuna migrazione o modifica ai dati. Verifiche automatiche non eseguite; controlli sintassi Python/JS e diff check superati. Attivare con codice aggiornato e riavvio web; deploy non eseguito.
+- La bacheca festività è stata rinominata Gestione pacchi aziendali; il comando Modifica scheda è arancio. Lo scadenziario ha ora fondo azzurro chiaro e barra del titolo blu. Nessuna migrazione o modifica ai dati. Verifiche automatiche non eseguite; per questo ritocco CSS basta aggiornare il cache-buster a holiday18. Deploy non eseguito.
 
 ## 2026-12-01 - Modifica quantità per tipo di pacco
 

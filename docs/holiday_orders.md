@@ -143,3 +143,6 @@ Una consegna trasferita alla plancia Ordini viene registrata sul giro scelto. La
 ### Pubblicazione nella Bacheca ordini
 
 **Metti in consegna** crea la riga cliente nella Plancia del giro e pubblica il messaggio nel canale Slack associato. La Bacheca `/kiosk` visualizza il record `SlackOrder` generato da quella pubblicazione; una semplice nota salvata in Plancia resta invece non inviata e non compare in Bacheca. Se la pubblicazione fallisce, la riga rimane in Plancia con il comando **Pubblica in Bacheca** per riprovare. Le destinazioni già pubblicate non vengono reinviate. Per il caso Elthub già collegato ma non inviato, aprire la scheda, premere **Pubblica in Bacheca** e poi verificare il giro nella Bacheca.
+
+
+La colonna dello scadenziario usa una superficie azzurra chiara con intestazione blu; le righe degli ordini restano bianche per mantenere separazione e leggibilita.
