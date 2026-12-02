@@ -4005,3 +4005,9 @@ Performance apertura giornata Agenda 2026-06-13:
 - Aggiunto pulsante Approvvigionamenti nella testata, con riepilogo accorpato per codice catalogo e, per prodotti manuali senza codice, per descrizione. Totali distinti Da ordinare/In arrivo, dettaglio degli ordini contributori; schede archiviate escluse. Riepilogo calcolato dai dati di disponibilita gia inclusi nella bacheca, senza nuova route o migrazione.
 - Gli editor di composizioni e Aggiungi ordine ricercano attivamente in `/search/lista_articoli` includendo prodotti senza giacenza. La scelta compila codice e descrizione; la descrizione resta modificabile e puo essere compilata manualmente per prodotti personalizzati.
 - Documentazione in docs/holiday_orders.md e project_map.md. Aggiornata cache asset a holiday11. Verifica automatica non eseguita in questa modifica; deploy non eseguito.
+
+## 2026-12-02 - Contrasto e destinazioni per tipo pacco festivita
+
+- Bacheca e modali festivita: testi secondari, queue, tabelle, risultati ricerca e badge ora usano colori leggibili sulle superfici chiare; cache asset aggiornata a holiday12.
+- Le destinazioni di consegna possono riferirsi al tipo della composizione proposta. Ogni tipo si divide tra piu righe/indirizzi; scheda e avanzamenti mostrano il nome del pacco. Validazione server-side delle quantita per tipo, anche al cambio di proposta. Le righe storiche senza tipo restano valide.
+- Modello e migrazione `zb1c2d3e4f5a` aggiungono `package_type_key`. Verifiche automatiche ancora da eseguire; nessun upgrade DB operativo o deploy effettuato.

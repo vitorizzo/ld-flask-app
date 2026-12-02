@@ -5,7 +5,7 @@ from decimal import Decimal
 from hashlib import sha256
 import json
 from models import HolidayOrderDelivery, HolidayOrderSupply, HolidayOrderSupplyEvent
-from tools.holiday_orders import integer, short_text, decimal_text, active_proposal, requirements
+from tools.holiday_orders import integer, short_text, decimal_text, active_proposal, requirements, composition_type
 
 STATES = {'available':'Disponibili', 'to_order':'Da ordinare', 'incoming':'In arrivo',
           'arrived':'Arrivati', 'to_replace':'Da sostituire'}
@@ -21,9 +21,28 @@ def order_quantity(card):
     return proposal.quantity if proposal else 0
 
 
+def package_types(card):
+    """Current package type capacities, including previously prepared batches."""
+    active=active_proposal(card) or (card.proposals[-1] if card.proposals else None)
+    if not active: return []
+    rows={}
+    for proposal in card.proposals:
+        for group in proposal.compositions:
+            key=composition_type(group,proposal.budget)
+            prepared=(proposal.prepared or {}).get(group['key'],0)
+            current=proposal.id==active.id
+            quantity=group['quantity'] if current else prepared
+            if quantity<=0: continue
+            row=rows.setdefault(key,dict(key=key,label=group['label'],quantity=0))
+            row['quantity']+=quantity
+            if current: row['label']=group['label']
+    return list(rows.values())
+
+
 def delivery_data(row):
     return dict(id=row.id,quantity=row.quantity,requested_date=row.requested_date.isoformat() if row.requested_date else '',
-                place=row.place,method=row.method,delivered_count=row.delivered_count)
+                place=row.place,method=row.method,delivered_count=row.delivered_count,
+                package_type_key=row.package_type_key)
 
 
 def save_deliveries(card, payload):
@@ -50,16 +69,32 @@ def save_deliveries(card, payload):
             if quantity<row.delivered_count: raise ValueError('La destinazione contiene già più confezioni consegnate.')
             if (place,method,requested)!=(row.place,row.method,row.requested_date) and row.place!='Da definire (consegne pregresse)':
                 raise ValueError('Una destinazione con consegne registrate conserva luogo, modalità e data. Aggiungi una nuova destinazione per il residuo.')
-        normalized.append((row,quantity,place,method,requested))
+        type_key=raw.get('package_type_key') or None
+        if type_key is not None and (not isinstance(type_key,str) or len(type_key)!=64):
+            raise ValueError('Tipo di pacco non valido.')
+        if row and row.delivered_count and row.package_type_key and type_key!=row.package_type_key:
+            raise ValueError('Una destinazione con consegne registrate conserva il tipo di pacco.')
+        normalized.append((row,quantity,place,method,requested,type_key))
     if any(row.delivered_count and row.id not in seen for row in card.deliveries):
         raise ValueError('Non puoi rimuovere destinazioni con confezioni già consegnate.')
     total=sum(row[1] for row in normalized);quantity=order_quantity(card)
     if total>1000000 or (quantity and total>quantity): raise ValueError('Le destinazioni superano il numero di confezioni ordinate.')
+    capacities={item['key']:item['quantity'] for item in package_types(card)}
+    assigned={}
+    for row,count,_,_,_,type_key in normalized:
+        if row is None and capacities and not type_key:
+            raise ValueError('Seleziona il tipo di pacco per questa nuova destinazione.')
+        if type_key:
+            if type_key not in capacities: raise ValueError('Il tipo di pacco selezionato non appartiene alla proposta approvata.')
+            assigned[type_key]=assigned.get(type_key,0)+count
+    if any(count>capacities[key] for key,count in assigned.items()):
+        raise ValueError('Le destinazioni superano la quantitÃ  ordinata per uno dei tipi di pacco.')
     card.deliveries=[row for row in card.deliveries if row.id in seen]
-    for row,count,place,method,requested in normalized:
+    for row,count,place,method,requested,type_key in normalized:
         if row is None:
             row=HolidayOrderDelivery(delivered_count=0);card.deliveries.append(row)
         row.quantity=count;row.place=place;row.method=method;row.requested_date=requested
+        if not row.delivered_count or not row.package_type_key: row.package_type_key=type_key
     dates=[row.requested_date for row in card.deliveries if row.requested_date]
     card.expected_date=min(dates) if dates else None if rows or had_plans else card.expected_date
 

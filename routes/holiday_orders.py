@@ -6,7 +6,7 @@ from models import HolidayOrderCard, HolidayOrderColumn, HolidayOrderSection, Ho
 from sqlalchemy.exc import IntegrityError
 from tools.supplier_board_sections import rich_text
 from tools.holiday_board_config import column_revision, validate_columns, section_texts
-from tools.holiday_fulfillment import save_deliveries, delivery_data, supply_data, move_supply, confirm_all_supplies
+from tools.holiday_fulfillment import save_deliveries, delivery_data, supply_data, move_supply, confirm_all_supplies, package_types
 from html import escape
 from decimal import Decimal
 from tools.role_required import role_required
@@ -42,6 +42,7 @@ def card_data(card,waiting_category=None,customer_names=None):
                 phone=card.phone, holiday=card.holiday, reference=card.reference,
                 expected_date=requested.isoformat() if requested else '',
                 deliveries=[delivery_data(d) for d in card.deliveries],
+                package_types=package_types(card),
                 unassigned_count=max(0,(latest.quantity if latest else 0)-sum(d.quantity for d in card.deliveries)),
                 waiting_products=waiting,supplies=supplies,badge_sections=badges,
                 supply_history=[dict(id=e.id,product_key=e.product_key,action=e.action,message=e.message,created_at=e.created_at.isoformat()) for e in reversed(card.supply_events)],

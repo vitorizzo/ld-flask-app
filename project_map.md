@@ -2267,3 +2267,10 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 - `static/js/holiday_procurement.js`: aggrega da tutti gli ordini attivi i bucket `to_order` e `incoming`, raggruppando per codice e ripiegando sulla descrizione manuale; include dettagli per ordine. Modal e pulsante sono integrati in `_dialogs.html`, `board.html` e `holiday_orders.js`.
 - `static/js/holiday_article_lookup.js`: lookup attivo su `/search/lista_articoli` con stock disabilitato come filtro; seleziona codice/descrizione senza imporre una selezione. `holiday_workflow.js` e `holiday_add_order.js` arricchiscono le righe prodotto mantenendo la descrizione editabile e la modalita manuale.
 - `static/css/holiday_orders.css` definisce dropdown ricerca e riepilogo; cache asset `holiday11`. Nessuna modifica di schema o dati. Dettagli in `docs/holiday_orders.md`.
+
+## Consegne festive per tipo e contrasto (2026-12-02)
+
+- `HolidayOrderDelivery.package_type_key` collega ogni allocazione alla composizione identificata da `composition_type`; migrazione `zb1c2d3e4f5a_holiday_delivery_package_type.py` aggiunge la colonna nullable e mantiene compatibili gli storici.
+- `tools/holiday_fulfillment.py` calcola le quantita disponibili per tipo e valida le destinazioni; `tools/holiday_orders.py` ripete il controllo all'approvazione. `routes/holiday_orders.py` espone i tipi nel DTO.
+- `static/js/holiday_fulfillment.js` permette di associare e distribuire le destinazioni per tipo e mostra l'associazione nei progressivi. `static/css/holiday_orders.css` corregge i contrasti per superfici chiare e modali; `board.html` rinnova la cache holiday12.
+- Istruzioni operative e compatibilita storica in `docs/holiday_orders.md`.

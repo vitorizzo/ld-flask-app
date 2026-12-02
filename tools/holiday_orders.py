@@ -185,6 +185,19 @@ def approve_proposal(card, proposal_id):
         raise ValueError('Inserisci i prodotti di ogni composizione prima di approvarla.')
     if sum(row.quantity for row in card.deliveries)>proposal.quantity:
         raise ValueError('Le destinazioni superano la nuova quantità: aggiorna prima le consegne e i ritiri.')
+    typed={}
+    for delivery in card.deliveries:
+        if delivery.package_type_key:
+            typed[delivery.package_type_key]=typed.get(delivery.package_type_key,0)+delivery.quantity
+    if typed:
+        capacities={}
+        for version in card.proposals:
+            for group in version.compositions:
+                key=composition_type(group,version.budget)
+                count=group['quantity'] if version.id==proposal.id else (version.prepared or {}).get(group['key'],0)
+                capacities[key]=capacities.get(key,0)+count
+        if any(key not in capacities or count>capacities[key] for key,count in typed.items()):
+            raise ValueError('Le destinazioni superano la quantitÃ  approvata per un tipo di pacco: aggiorna prima consegne e ritiri.')
     for row in card.proposals:
         if row.id != proposal.id and row.status in ('approved', 'draft'): row.status = 'superseded'
     proposal.status = 'approved'; proposal.approved_at = datetime.utcnow()

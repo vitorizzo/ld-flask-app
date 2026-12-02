@@ -84,3 +84,25 @@ body.holiday-modal-open .modal-backdrop.show { z-index:12100 !important; }
 .holiday-table-scroll input[data-units] { min-width:100px; }
 @media(max-width:600px) { .holiday-orders-page .supplier-board-head { align-items:flex-start; flex-direction:column; } .holiday-orders-page .supplier-board-filters select { width:100%; } #holidayModal .supplier-card-fields { grid-template-columns:1fr; } }
 @media(max-width:900px) { .holiday-board-layout { grid-template-columns:minmax(0,1fr); } .holiday-board-main { min-height:420px; } .holiday-delivery-queue { max-height:40vh; } }
+.holiday-orders-page { --ld-text:var(--ld-brand-primary); --ld-text-muted:#5b4b48; }
+.holiday-orders-page .holiday-queue-legend,.holiday-orders-page .holiday-queue-state,
+.holiday-orders-page .holiday-queue-date--complete,.holiday-orders-page .holiday-queue-empty,
+.holiday-orders-page .holiday-package-list li span { color:#51413f; }
+.holiday-orders-page .holiday-queue-item { color:var(--ld-brand-primary); background:var(--ld-surface); }
+.holiday-orders-page .holiday-queue-item:hover,.holiday-orders-page .holiday-queue-item:focus-visible { color:var(--ld-brand-primary); background:var(--ld-brand-accent); }
+.holiday-orders-page .holiday-queue-icon { color:var(--ld-brand-primary); }
+.holiday-orders-page .holiday-table-scroll table,.holiday-orders-page .holiday-procurement-scroll table { color:var(--ld-brand-primary); }
+.holiday-orders-page .holiday-article-option { color:var(--ld-brand-primary); }
+.holiday-orders-page .holiday-article-option small,.holiday-orders-page .holiday-article-lookup-status,
+.holiday-orders-page .holiday-procurement-code { color:#51413f; }
+.holiday-orders-page .holiday-badge { color:var(--ld-brand-primary); }
+.ld-modal[id^="holiday"] { --ld-text:var(--ld-brand-primary); --ld-text-muted:#51413f; color:var(--ld-brand-primary); }
+.ld-modal[id^="holiday"] .modal-body,.ld-modal[id^="holiday"] .modal-footer { color:var(--ld-brand-primary); }
+.ld-modal[id^="holiday"] small,.ld-modal[id^="holiday"] .small,
+.ld-modal[id^="holiday"] .text-muted,.ld-modal[id^="holiday"] [data-delivery-summary] { color:#51413f !important; }
+.ld-modal[id^="holiday"] table { color:var(--ld-brand-primary); }
+.ld-modal[id^="holiday"] .holiday-badge { color:var(--ld-brand-primary); background:var(--ld-surface); }
+.ld-modal[id^="holiday"] .holiday-delivery-row,.ld-modal[id^="holiday"] .holiday-supply-row,
+.ld-modal[id^="holiday"] .holiday-supply-history,.ld-modal[id^="holiday"] .holiday-package-source,
+.ld-modal[id^="holiday"] .holiday-proposal-editor,.ld-modal[id^="holiday"] .holiday-composition,
+.ld-modal[id^="holiday"] .holiday-proposal-history { color:var(--ld-brand-primary); background:var(--ld-surface); }

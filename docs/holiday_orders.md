@@ -114,3 +114,13 @@ Il completamento scatta quando tutte le confezioni dell'ordine sono consegnate; 
 Il pulsante **Approvvigionamenti** in testata apre il riepilogo degli articoli degli ordini attivi. Le quantita con stato `to_order` sono sommate in **Da ordinare** e quelle con stato `incoming` in **In arrivo**. Il raggruppamento usa il codice articolo quando disponibile; per gli articoli personalizzati senza codice usa la descrizione normalizzata. Il dettaglio di ogni riga mostra quali ordini contribuiscono ai due totali. Le schede archiviate sono escluse.
 
 Negli editor delle composizioni e del comando **Aggiungi ordine**, ogni articolo ha una ricerca nell'archivio (`/search/lista_articoli`, inclusi gli articoli senza giacenza). Selezionare un risultato compila codice e descrizione; la ricerca e facoltativa e la descrizione resta modificabile, quindi si possono inserire prodotti personalizzati non presenti nel catalogo. Il codice selezionato permette di accorpare le mancanze dello stesso articolo tra pacchi e ordini.
+
+## Consegne ripartite per tipo di pacco
+
+Ogni destinazione puo essere collegata a un tipo di pacco della proposta (identificato dalla composizione), oltre che a quantita, data, luogo e modalita. Lo stesso tipo si puo dividere in piu righe, ad esempio 20 cesti in ritiro e 10 valigette divise tra due indirizzi. Scheda e progressivi mostrano il tipo accanto alla destinazione. Il server impedisce di assegnare a un tipo piu pacchi della quantita approvata e ripete il controllo quando viene approvata una nuova proposta. Le destinazioni storiche senza tipo restano leggibili; le nuove destinazioni devono selezionarlo quando esistono pacchi approvati.
+
+La migrazione `zb1c2d3e4f5a` aggiunge `package_type_key` nullable a `holiday_order_deliveries`; non assegna retroattivamente un tipo alle destinazioni esistenti. Attivazione: aggiornare il codice, eseguire `flask db upgrade` e riavviare il servizio.
+
+## Contrasto bacheca festivita
+
+I testi sulla superficie chiara della coda, delle schede, delle tabelle e dei risultati ricerca usano il colore scuro del tema. Le finestre festivita impostano esplicitamente il testo secondario e i controlli, evitando i token globali chiari pensati per sfondi scuri. Cache asset CSS/JS: `holiday12`.

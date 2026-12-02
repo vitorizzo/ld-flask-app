@@ -1286,6 +1286,7 @@ class HolidayOrderDelivery(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     card_id = db.Column(db.Integer, db.ForeignKey('holiday_order_cards.id', ondelete='CASCADE'), nullable=False, index=True)
     quantity = db.Column(db.Integer, nullable=False)
+    package_type_key = db.Column(db.String(64), nullable=True)
     requested_date = db.Column(db.Date)
     place = db.Column(db.String(300), nullable=False)
     method = db.Column(db.String(20), nullable=False)
