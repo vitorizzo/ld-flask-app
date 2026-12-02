@@ -138,6 +138,7 @@ window.HolidayWorkflow={packageRows(card){
   else if(button.dataset.approveProposal){if(window.confirm('Registrare l’approvazione ricevuta dal cliente per questa proposta?'))mutate({action:'approve',proposal_id:Number(button.dataset.approveProposal)},{button});}
   else if(button.dataset.pack)mutate({action:'progress',kind:'prepared',composition_key:button.dataset.pack,quantity:Number(document.getElementById('holidayPack'+button.dataset.pack).value)});
   else if(button.dataset.deliverPlan)mutate({action:'progress',kind:'delivered',delivery_id:Number(button.dataset.deliverPlan),quantity:Number(document.getElementById('holidayDeliver'+button.dataset.deliverPlan).value)});
+  else if(button.dataset.openDispatch!==undefined){const panel=button.parentElement.querySelector('[data-dispatch-choice]');if(panel){panel.hidden=!panel.hidden;button.textContent=panel.hidden?'Metti in consegna':'Annulla';if(!panel.hidden)panel.scrollIntoView({block:'nearest',behavior:'smooth'});}}
   else if(button.dataset.dispatchDelivery!==undefined)dispatchDelivery(button);
   else if(supplyAction(button))return;
   else if(button.hasAttribute('data-cancel-proposal')){draft=null;editorRoot.innerHTML='';backDialog();}

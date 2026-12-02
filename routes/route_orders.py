@@ -1202,12 +1202,13 @@ def api_board():
         .order_by(DeliveryRouteCustomer.sort_order.asc(), BusinessRegistry.display_name.asc(), BusinessRegistry.id.asc())
         .all()
     )
-    registry_ids = [customer.id for customer in customers]
     entries = (
         RouteOrderBoardEntry.query
+        .join(BusinessRegistry, BusinessRegistry.id == RouteOrderBoardEntry.registry_id)
         .filter(
             RouteOrderBoardEntry.route_id == selected_route.id,
-            RouteOrderBoardEntry.registry_id.in_(registry_ids) if registry_ids else False,
+            BusinessRegistry.kind == "customer",
+            BusinessRegistry.is_active.is_(True),
             or_(
                 RouteOrderBoardEntry.board_date == board_date,
                 RouteOrderBoardEntry.planned_delivery_at > datetime.combine(board_date, time.max),
@@ -1216,6 +1217,13 @@ def api_board():
         .order_by(RouteOrderBoardEntry.board_date.desc(), RouteOrderBoardEntry.id.desc())
         .all()
     )
+    assigned_registry_ids = {customer.id for customer in customers}
+    one_off_registry_ids = {entry.registry_id for entry in entries} - assigned_registry_ids
+    if one_off_registry_ids:
+        one_off_customers = (BusinessRegistry.query.filter(BusinessRegistry.id.in_(one_off_registry_ids))
+            .order_by(BusinessRegistry.display_name.asc(), BusinessRegistry.id.asc()).all())
+        customers.extend(one_off_customers)
+    registry_ids = [customer.id for customer in customers]
     entries_by_registry = {}
     for entry in entries:
         entries_by_registry.setdefault(entry.registry_id, []).append(entry)
@@ -1230,7 +1238,8 @@ def api_board():
     for customer in customers:
         entry = _entry_for_customer(entries_by_registry, customer.id, board_date)
         customer_orders = orders_by_registry.get(customer.id, [])
-        if only_with_orders and not customer_orders:
+        is_holiday_dispatch = bool(entry and "ORDINE FESTIVITA:" in (entry.order_note or "").upper())
+        if only_with_orders and not customer_orders and not is_holiday_dispatch:
             continue
         rows.append({
             "id": customer.id,

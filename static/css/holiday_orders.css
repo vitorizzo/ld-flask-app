@@ -119,3 +119,5 @@ body.holiday-modal-open .modal-backdrop.show { z-index:12100 !important; }
 .holiday-dispatch-route-label { display:grid; gap:.25em; min-width:min(100%,220px); color:var(--ld-brand-primary); font-size:.85em; font-weight:650; }
 .holiday-dispatch-help { flex-basis:100%; color:#51413f; }
 .holiday-dispatch-done { flex:1 0 100%; color:var(--ld-brand-primary); font-weight:700; }
+.holiday-dispatch-choice { display:grid; flex-basis:100%; gap:.55em; padding:.75em; border:1px solid var(--ld-border); border-radius:var(--ld-radius); background:var(--ld-surface); }
+.holiday-dispatch-choice[hidden] { display:none !important; }

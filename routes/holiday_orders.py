@@ -39,12 +39,12 @@ def card_data(card,waiting_category=None,customer_names=None):
         linked=db.session.query(BusinessRegistry.display_name,BusinessRegistry.source_code).filter_by(id=card.customer_id).first() if card.customer_id else None
     else: linked=customer_names.get(card.customer_id)
     delivery_routes=[]
-    if card.customer_id and any(d.method=='delivery' and not d.route_board_entry_id for d in card.deliveries):
-        delivery_routes=[dict(id=route_id,name=name) for route_id,name in db.session.query(DeliveryRoute.id,DeliveryRoute.name)
-            .join(DeliveryRouteCustomer,DeliveryRouteCustomer.route_id==DeliveryRoute.id)
-            .join(BusinessRegistry,BusinessRegistry.id==DeliveryRouteCustomer.registry_id)
-            .filter(DeliveryRouteCustomer.registry_id==card.customer_id,DeliveryRouteCustomer.is_active.is_(True),DeliveryRoute.is_active.is_(True),BusinessRegistry.kind=='customer',BusinessRegistry.is_active.is_(True))
-            .order_by(DeliveryRoute.name.asc()).all()]
+    if any(d.method=='delivery' and not d.route_board_entry_id for d in card.deliveries):
+        associated=set(db.session.query(DeliveryRouteCustomer.route_id)
+            .filter(DeliveryRouteCustomer.registry_id==card.customer_id,DeliveryRouteCustomer.is_active.is_(True)).all()) if card.customer_id else set()
+        associated={row[0] for row in associated}
+        delivery_routes=[dict(id=route.id,name=route.name,customer_associated=route.id in associated)
+            for route in DeliveryRoute.query.filter_by(is_active=True).order_by(DeliveryRoute.name.asc()).all()]
     return dict(id=card.id, column_id=card.column_id, title=card.title, customer=linked[0] if linked else card.customer,
                 customer_id=card.customer_id,customer_code=linked[1] if linked else '',
                 phone=card.phone, holiday=card.holiday, reference=card.reference,
@@ -87,8 +87,7 @@ def dispatch_delivery(card_id,delivery_id):
     customer=BusinessRegistry.query.filter_by(id=card.customer_id,kind='customer',is_active=True).first()
     if not customer: return jsonify(ok=False,error='Il cliente collegato non è attivo nell’anagrafica.'),400
     route=DeliveryRoute.query.filter_by(id=data.get('route_id'),is_active=True).first()
-    link=DeliveryRouteCustomer.query.filter_by(route_id=route.id,registry_id=card.customer_id,is_active=True).first() if route else None
-    if not route or not link: return jsonify(ok=False,error='Scegli un giro attivo associato al cliente.'),400
+    if not route: return jsonify(ok=False,error='Scegli un giro attivo.'),400
     from routes.route_orders import _next_delivery_dt
     planned=datetime.combine(delivery.requested_date,route.default_time) if delivery.requested_date else _next_delivery_dt(route)
     board_date=planned.date()
@@ -98,7 +97,9 @@ def dispatch_delivery(card_id,delivery_id):
             planned_delivery_at=planned,status='ordine_fatto')
         db.session.add(entry);db.session.flush()
     package_type=next((item['label'] for item in package_types(card) if item['key']==delivery.package_type_key),'Pacchi')
-    detail=[f"Ordine festivita: {card.title}"]
+    detail=[f"ORDINE FESTIVITA: {card.title}",f"Giro di consegna: {route.name}"]
+    if not DeliveryRouteCustomer.query.filter_by(route_id=route.id,registry_id=card.customer_id,is_active=True).first():
+        detail.append('Inserimento estemporaneo: il cliente non appartiene stabilmente a questo giro.')
     if card.holiday: detail.append(f"Festivita: {card.holiday}")
     if card.reference: detail.append(f"Riferimento: {card.reference}")
     detail.extend([f"Cliente: {customer.display_name or customer.legal_name or customer.source_code}",

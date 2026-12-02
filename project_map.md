@@ -2286,4 +2286,10 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 - `HolidayOrderDelivery.route_board_entry_id` collega una destinazione alla scheda cliente (`RouteOrderBoardEntry`); migrazione `zc1d2e3f4a5b_holiday_delivery_route_entry.py` aggiunge la FK nullable.
 - `routes/holiday_orders.py`: endpoint Office crea/riusa la scheda del cliente e aggiunge i dettagli della consegna; verifica giro attivo collegato al cliente, usa la data richiesta o il prossimo giro programmato e rende l'azione idempotente.
 - `tools/holiday_fulfillment.py` espone l'associazione nel DTO. `static/js/holiday_fulfillment.js` mostra Metti in consegna, scelta giro, stato completato e dettagli; `static/js/holiday_workflow.js` invia l'azione e aggiorna la scheda.
-- `static/css/holiday_orders.css` evidenzia i sottotitoli; `templates/holiday_orders/board.html` aggiorna la cache a holiday14. Uso e prerequisiti in `docs/holiday_orders.md`.
+- `static/css/holiday_orders.css` evidenzia i sottotitoli; `templates/holiday_orders/board.html` aggiorna la cache a holiday15. Uso e prerequisiti in `docs/holiday_orders.md`.
+
+## Scelta libera del giro per consegne festivita (2026-12-02)
+
+- `routes/holiday_orders.py` espone tutti i giri attivi nella scheda, marcando e preselezionando quelli associati al cliente; l'endpoint accetta un giro attivo anche non assegnato al cliente.
+- `static/js/holiday_fulfillment.js` mostra il pulsante Metti in consegna per ogni destinazione Consegna e apre la selezione del giro solo su richiesta.
+- `routes/route_orders.py` include nella plancia le schede cliente estemporanee del giro, senza creare associazioni permanenti; il filtro Solo clienti con ordine considera anche le note `ORDINE FESTIVITA:`.

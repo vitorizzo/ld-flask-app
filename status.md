@@ -4020,6 +4020,12 @@ Performance apertura giornata Agenda 2026-06-13:
 
 ## 2026-12-02 - Trasferimento destinazioni festivita alla plancia Ordini
 
-- I sottotitoli della bacheca festivita sono arancio leggibile sul fondo scuro e quello cliente nelle modali e celeste; cache asset aggiornata a holiday14.
+- I sottotitoli della bacheca festivita sono arancio leggibile sul fondo scuro e quello cliente nelle modali e celeste; cache asset aggiornata a holiday15.
 - Per le righe Consegna della scheda festivita, Metti in consegna crea o riusa la scheda cliente nella plancia Ordini. Include composizione e quantita dei pacchi, luogo e data, riferimenti, cliente e recapito. Mostra i giri attivi associati al cliente, gestisce la scelta se sono multipli e impedisce duplicati tramite FK sulla destinazione.
 - Migrazione `zc1d2e3f4a5b` aggiunge il riferimento nullable alla scheda della plancia. Richiede `flask db upgrade`; nessun upgrade operativo eseguito. Sintassi Python/JS, mapping SQLAlchemy e `git diff --check` superati; suite test non eseguite.
+
+## 2026-12-02 - Giri estemporanei per consegne festivita
+
+- Il pulsante Metti in consegna apre la scelta del giro: preseleziona un giro associato al cliente quando presente e mostra comunque tutti i giri attivi, marcando quelli estemporanei. Non cambia l'appartenenza permanente ai giri.
+- La plancia Ordini include le schede di consegna estemporanea per clienti non associati al giro selezionato; restano incluse anche con il filtro Solo clienti con ordine.
+- Aggiornata docs/holiday_orders.md. Sintassi Python/JS, mapping SQLAlchemy e `git diff --check` superati; suite test non eseguite. Nessun nuovo schema o modifica DB.
