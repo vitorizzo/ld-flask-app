@@ -43,7 +43,8 @@ def delivery_data(row):
     return dict(id=row.id,quantity=row.quantity,requested_date=row.requested_date.isoformat() if row.requested_date else '',
                 place=row.place,method=row.method,delivered_count=row.delivered_count,
                 package_type_key=row.package_type_key,route_board_entry_id=row.route_board_entry_id,
-                route_id=row.route_board_entry.route_id if row.route_board_entry else None)
+                route_id=row.route_board_entry.route_id if row.route_board_entry else None,
+                route_board_entry_sent=bool(row.route_board_entry and row.route_board_entry.sent_at and row.route_board_entry.slack_message_ts))
 
 
 def save_deliveries(card, payload):

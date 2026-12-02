@@ -134,8 +134,12 @@ La migrazione `zc1d2e3f4a5b` collega la destinazione alla scheda di `route_order
 
 ## Nome e presentazione della bacheca
 
-La pagina ? denominata **Gestione pacchi aziendali**. La coda laterale usa una superficie arancione a contrasto e fasce-caption per titolo/sottotitolo; anche titolo/cliente delle schede sono raccolti in una fascia. Il comando **Modifica scheda** ? evidenziato in arancio.
+La pagina è denominata **Gestione pacchi aziendali**. La coda laterale usa una superficie arancione a contrasto e fasce-caption per titolo/sottotitolo; anche titolo/cliente delle schede sono raccolti in una fascia. Il comando **Modifica scheda** è evidenziato in arancio.
 
-## Visibilit? delle consegne estemporanee
+## Visibilità delle consegne estemporanee
 
 Una consegna trasferita alla plancia Ordini viene registrata sul giro scelto. La plancia carica inizialmente il primo giro attivo alfabetico, quindi per trovare una consegna associata a un altro giro selezionare quel giro dal menu **Giro**. La diagnosi del caso Elthub ha confermato il record sul giro Carsoli (5 pacchi, 6 dicembre); il record era presente e rispettava i filtri API, ma poteva non apparire se era selezionato un giro diverso.
+
+### Pubblicazione nella Bacheca ordini
+
+**Metti in consegna** crea la riga cliente nella Plancia del giro e pubblica il messaggio nel canale Slack associato. La Bacheca `/kiosk` visualizza il record `SlackOrder` generato da quella pubblicazione; una semplice nota salvata in Plancia resta invece non inviata e non compare in Bacheca. Se la pubblicazione fallisce, la riga rimane in Plancia con il comando **Pubblica in Bacheca** per riprovare. Le destinazioni già pubblicate non vengono reinviate. Per il caso Elthub già collegato ma non inviato, aprire la scheda, premere **Pubblica in Bacheca** e poi verificare il giro nella Bacheca.

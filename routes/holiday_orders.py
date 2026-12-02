@@ -1,9 +1,9 @@
 """Independent, manually managed holiday orders board."""
 from datetime import date, datetime
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, current_app, jsonify, render_template, request
 from extensions import db
 from models import (HolidayOrderCard, HolidayOrderColumn, HolidayOrderSection, HolidayOrderCardSection,
-                    BusinessRegistry, DeliveryRoute, DeliveryRouteCustomer, RouteOrderBoardEntry)
+                    BusinessRegistry, DeliveryRoute, DeliveryRouteCustomer, RouteOrderBoardEntry, SlackOrderEvent)
 from sqlalchemy.exc import IntegrityError
 from tools.supplier_board_sections import rich_text
 from tools.holiday_board_config import column_revision, validate_columns, section_texts
@@ -44,7 +44,9 @@ def card_data(card,waiting_category=None,customer_names=None):
             .filter(DeliveryRouteCustomer.registry_id==card.customer_id,DeliveryRouteCustomer.is_active.is_(True)).all()) if card.customer_id else set()
         associated={row[0] for row in associated}
         delivery_routes=[dict(id=route.id,name=route.name,customer_associated=route.id in associated)
-            for route in DeliveryRoute.query.filter_by(is_active=True).order_by(DeliveryRoute.name.asc()).all()]
+            for route in DeliveryRoute.query.filter(DeliveryRoute.is_active.is_(True),
+                DeliveryRoute.slack_channel_id.isnot(None),~DeliveryRoute.slack_channel_id.startswith('manual-'))
+                .order_by(DeliveryRoute.name.asc()).all()]
     return dict(id=card.id, column_id=card.column_id, title=card.title, customer=linked[0] if linked else card.customer,
                 customer_id=card.customer_id,customer_code=linked[1] if linked else '',
                 phone=card.phone, holiday=card.holiday, reference=card.reference,
@@ -78,40 +80,88 @@ def dispatch_delivery(card_id,delivery_id):
     card=HolidayOrderCard.query.filter_by(id=card_id).with_for_update().first_or_404()
     delivery=next((row for row in card.deliveries if row.id==delivery_id),None)
     if delivery is None: return jsonify(ok=False,error='Destinazione non appartenente alla scheda.'),404
+    was_already_linked=bool(delivery.route_board_entry_id)
     if card.is_archived: return jsonify(ok=False,error='Ripristina l’ordine prima di metterlo in consegna.'),409
     if delivery.method!='delivery': return jsonify(ok=False,error='Il ritiro in magazzino non va inserito nella bacheca consegne.'),400
-    if delivery.route_board_entry_id:
-        return jsonify(ok=True,already_added=True,card=card_data(card),entry_id=delivery.route_board_entry_id)
     if not card.customer_id:
         return jsonify(ok=False,error='Collega prima la scheda a un cliente dell’anagrafica.'),400
     customer=BusinessRegistry.query.filter_by(id=card.customer_id,kind='customer',is_active=True).first()
     if not customer: return jsonify(ok=False,error='Il cliente collegato non è attivo nell’anagrafica.'),400
-    route=DeliveryRoute.query.filter_by(id=data.get('route_id'),is_active=True).first()
+    entry=RouteOrderBoardEntry.query.filter_by(id=delivery.route_board_entry_id).first() if delivery.route_board_entry_id else None
+    if was_already_linked and entry is None:
+        return jsonify(ok=False,error='La scheda collegata alla destinazione non è più presente in Plancia.'),409
+    if entry and entry.sent_at and entry.slack_message_ts:
+        return jsonify(ok=True,already_added=True,published=True,entry_id=entry.id,card=card_data(card))
+    route=entry.route if entry else DeliveryRoute.query.filter_by(id=data.get('route_id'),is_active=True).first()
     if not route: return jsonify(ok=False,error='Scegli un giro attivo.'),400
-    from routes.route_orders import _next_delivery_dt
-    planned=datetime.combine(delivery.requested_date,route.default_time) if delivery.requested_date else _next_delivery_dt(route)
-    board_date=planned.date()
-    entry=RouteOrderBoardEntry.query.filter_by(route_id=route.id,registry_id=card.customer_id,board_date=board_date).first()
+    channel_id=(route.slack_channel_id or '').strip()
+    if not channel_id or channel_id.startswith('manual-'):
+        return jsonify(ok=False,error='Il giro scelto non ha un canale Slack configurato per pubblicare nella Bacheca.'),400
+    bot_token=current_app.config.get('SLACK_BOT_TOKEN','') or ''
+    if not bot_token:
+        return jsonify(ok=False,error='SLACK_BOT_TOKEN mancante: la destinazione non è stata pubblicata.'),503
+    appended_detail=None
     if not entry:
-        entry=RouteOrderBoardEntry(route_id=route.id,registry_id=card.customer_id,board_date=board_date,
-            planned_delivery_at=planned,status='ordine_fatto')
-        db.session.add(entry);db.session.flush()
-    package_type=next((item['label'] for item in package_types(card) if item['key']==delivery.package_type_key),'Pacchi')
-    detail=[f"ORDINE FESTIVITA: {card.title}",f"Giro di consegna: {route.name}"]
-    if not DeliveryRouteCustomer.query.filter_by(route_id=route.id,registry_id=card.customer_id,is_active=True).first():
-        detail.append('Inserimento estemporaneo: il cliente non appartiene stabilmente a questo giro.')
-    if card.holiday: detail.append(f"Festivita: {card.holiday}")
-    if card.reference: detail.append(f"Riferimento: {card.reference}")
-    detail.extend([f"Cliente: {customer.display_name or customer.legal_name or customer.source_code}",
-        f"Pacchi da consegnare: {delivery.quantity} x {package_type}",f"Luogo: {delivery.place}",
-        f"Data consegna richiesta: {delivery.requested_date.strftime('%d/%m/%Y') if delivery.requested_date else 'da concordare'}"])
-    if card.phone: detail.append(f"Recapito: {card.phone}")
-    if card.order_text: detail.append(f"Dettagli ordine: {card.order_text}")
-    entry.order_note='\n\n'.join(part for part in (entry.order_note,'\n'.join(detail)) if part)
-    delivery.route_board_entry_id=entry.id
-    card.revision+=1
+        from routes.route_orders import _next_delivery_dt
+        planned=datetime.combine(delivery.requested_date,route.default_time) if delivery.requested_date else _next_delivery_dt(route)
+        board_date=planned.date()
+        entry=RouteOrderBoardEntry.query.filter_by(route_id=route.id,registry_id=card.customer_id,board_date=board_date).first()
+        if not entry:
+            entry=RouteOrderBoardEntry(route_id=route.id,registry_id=card.customer_id,board_date=board_date,
+                planned_delivery_at=planned,status='ordine_fatto')
+            db.session.add(entry);db.session.flush()
+        package_type=next((item['label'] for item in package_types(card) if item['key']==delivery.package_type_key),'Pacchi')
+        detail=[f"ORDINE FESTIVITA: {card.title}",f"Giro di consegna: {route.name}"]
+        if not DeliveryRouteCustomer.query.filter_by(route_id=route.id,registry_id=card.customer_id,is_active=True).first():
+            detail.append('Inserimento estemporaneo: il cliente non appartiene stabilmente a questo giro.')
+        if card.holiday: detail.append(f"Festivita: {card.holiday}")
+        if card.reference: detail.append(f"Riferimento: {card.reference}")
+        detail.extend([f"Cliente: {customer.display_name or customer.legal_name or customer.source_code}",
+            f"Pacchi da consegnare: {delivery.quantity} x {package_type}",f"Luogo: {delivery.place}",
+            f"Data consegna richiesta: {delivery.requested_date.strftime('%d/%m/%Y') if delivery.requested_date else 'da concordare'}"])
+        if card.phone: detail.append(f"Recapito: {card.phone}")
+        if card.order_text: detail.append(f"Dettagli ordine: {card.order_text}")
+        appended_detail='\n'.join(detail)
+        entry.order_note='\n\n'.join(part for part in (entry.order_note,appended_detail) if part)
+        delivery.route_board_entry_id=entry.id
+        card.revision+=1
+        db.session.commit()
+
+    from routes.route_orders import (_add_attachment_event, _ensure_slack_order,
+        _format_order_message, _format_slack_message)
+    from tools.order_attachments import post_order_message
+    from tools.slack_api import SlackAPI, SlackAPIConfig
+    api=SlackAPI(SlackAPIConfig(bot_token=bot_token))
+    try:
+        message=(_format_order_message(customer.display_name or customer.legal_name or customer.source_code,
+            appended_detail,entry.planned_delivery_at) if entry.sent_at and appended_detail
+            else _format_slack_message(customer,entry))
+        if entry.sent_at and entry.slack_thread_ts:
+            response=api.post_message(channel_id,message,thread_ts=entry.slack_thread_ts)
+        else:
+            response=post_order_message(api,channel_id,message,entry.order_attachments or [])
+    except Exception as exc:
+        return jsonify(ok=True,published=False,draft=True,warning=f"La scheda è in Plancia ma non è stata pubblicata in Bacheca: {exc}",entry_id=entry.id,card=card_data(card))
+    ts=response.get('ts') or (response.get('message') or {}).get('ts')
+    if not ts:
+        return jsonify(ok=True,published=False,draft=True,warning='La scheda è in Plancia ma Slack non ha restituito il riferimento del messaggio.',entry_id=entry.id,card=card_data(card))
+    if not (entry.sent_at and entry.slack_message_ts):
+        entry.slack_channel_id=channel_id
+        entry.slack_message_ts=ts
+        entry.slack_thread_ts=ts
+        entry.sent_at=datetime.utcnow()
+    order=_ensure_slack_order(entry,'acquisito')
+    order.raw_text=_format_slack_message(customer,entry)
+    if entry.sent_at and entry.slack_thread_ts!=ts:
+        db.session.add(SlackOrderEvent(order_id=order.id,type='append_text',payload={'text':message,'via':'holiday_package_dispatch'}))
+    _add_attachment_event(order,entry.order_attachments or [],via='holiday_package_dispatch')
     db.session.commit()
-    return jsonify(ok=True,already_added=False,entry_id=entry.id,card=card_data(card))
+    try:
+        from tools.push_notifications import send_order_push_to_staff
+        send_order_push_to_staff(order,title='Nuovo ordine giro',body=customer.display_name or customer.legal_name or customer.source_code)
+    except Exception:
+        pass
+    return jsonify(ok=True,already_added=was_already_linked,was_draft=was_already_linked,published=True,entry_id=entry.id,card=card_data(card))
 
 
 @holiday_orders_bp.get('/api/board')

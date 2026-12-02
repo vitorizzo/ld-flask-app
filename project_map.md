@@ -2299,4 +2299,10 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 
 - `templates/holiday_orders/board.html`: titolo Gestione pacchi aziendali, caption di pagina e scadenziario; pulsante Modifica scheda arancio; cache CSS/queue JS holiday16.
 - `static/js/holiday_orders.js` e `static/js/holiday_delivery_queue.js`: fascia caption titolo/cliente sulle schede e sulle righe del riepilogo consegne. `static/css/holiday_orders.css`: superficie arancione scadenziario e intestazioni a contrasto.
-- Diagnosi live read-only: il dispatch Elthub (5 pacchi, 6 dicembre) ? presente sul giro Carsoli, con nota marcata e stato ordine fatto. La route API lo include solo quando ? selezionato quel giro; senza `route_id` carica il primo giro attivo alfabetico.
+- Diagnosi live read-only: il dispatch Elthub (5 pacchi, 6 dicembre) è presente sul giro Carsoli, con nota marcata e stato ordine fatto. La route API lo include solo quando è selezionato quel giro; senza `route_id` carica il primo giro attivo alfabetico.
+
+## Pubblicazione dispatch festività nella Bacheca (2026-12-02)
+
+- `routes/holiday_orders.py`: il dispatch crea/riusa la riga Plancia e pubblica sul canale Slack del giro; usa gli helper della route ordini per creare/aggiornare `SlackOrder`, che alimenta la Bacheca `/kiosk`. Errori Slack lasciano una bozza riprovabile.
+- `tools/holiday_fulfillment.py` espone nel DTO se la riga collegata è pubblicata. `static/js/holiday_fulfillment.js` mostra Pubblica in Bacheca sulle righe in bozza e conferma pubblicazione sulle altre.
+- Diagnosi: la vecchia integrazione scriveva `order_note` e `route_board_entry_id`, ma non impostava i riferimenti Slack né `sent_at`, né creava `SlackOrder`; perciò risultava in Plancia ma mancava dalla Bacheca.

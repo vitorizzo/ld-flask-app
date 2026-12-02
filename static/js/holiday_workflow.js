@@ -118,8 +118,8 @@ window.HolidayWorkflow={packageRows(card){
   if(metadataDirty()){error('Salva le modifiche della scheda prima di metterla in consegna.',{button});return;}
   const row=button.closest('.holiday-progress-row'),routeId=button.dataset.routeId||row?.querySelector('[data-dispatch-route]')?.value;
   if(!routeId){error('Seleziona il giro di consegna.',{button});return;}
-  const card=getCard(),original=button.textContent;setBusy(true);button.textContent='Creazione scheda...';
-  try{const result=await api(`/holiday-orders/api/board/cards/${card.id}/deliveries/${button.dataset.dispatchDelivery}/dispatch`,{method:'POST',body:JSON.stringify({route_id:Number(routeId)})});setCard(result.card);render();notice(result.already_added?'La destinazione era gia presente nella bacheca Ordini.':'Scheda cliente creata nella bacheca Ordini.',{},false);}
+  const card=getCard(),original=button.textContent;setBusy(true);button.textContent='Pubblicazione...';
+  try{const result=await api(`/holiday-orders/api/board/cards/${card.id}/deliveries/${button.dataset.dispatchDelivery}/dispatch`,{method:'POST',body:JSON.stringify({route_id:Number(routeId)})});setCard(result.card);render();notice(result.published?(result.was_draft?'Ordine già presente in Plancia, ora pubblicato in Bacheca.':result.already_added?'Ordine già pubblicato in Bacheca.':'Ordine pubblicato in Bacheca e inserito in Plancia.'):(result.warning||'Scheda salvata in Plancia, pubblicazione da riprovare.'),{},!result.published);}
   catch(ex){error(ex.message,{button});}
   finally{if(button.isConnected){button.disabled=false;button.textContent=original;}setBusy(false);}
  }
