@@ -85,6 +85,11 @@ body.holiday-modal-open .modal-backdrop.show { z-index:12100 !important; }
 @media(max-width:600px) { .holiday-orders-page .supplier-board-head { align-items:flex-start; flex-direction:column; } .holiday-orders-page .supplier-board-filters select { width:100%; } #holidayModal .supplier-card-fields { grid-template-columns:1fr; } }
 @media(max-width:900px) { .holiday-board-layout { grid-template-columns:minmax(0,1fr); } .holiday-board-main { min-height:420px; } .holiday-delivery-queue { max-height:40vh; } }
 .holiday-orders-page { --ld-text:var(--ld-brand-primary); --ld-text-muted:#5b4b48; }
+.holiday-orders-page .supplier-board-head h1 { color:#fff; }
+.holiday-orders-page .kiosk-col__head { background:var(--ld-brand-primary); color:#fff; }
+.holiday-orders-page .kiosk-col__title,.holiday-orders-page .kiosk-col__count,
+.holiday-orders-page .kiosk-col__head .badge { color:#fff; }
+.holiday-orders-page .kiosk-col__count,.holiday-orders-page .kiosk-col__head .badge { background:color-mix(in srgb,#fff 20%,transparent); }
 .holiday-orders-page .holiday-queue-legend,.holiday-orders-page .holiday-queue-state,
 .holiday-orders-page .holiday-queue-date--complete,.holiday-orders-page .holiday-queue-empty,
 .holiday-orders-page .holiday-package-list li span { color:#51413f; }
@@ -97,6 +102,8 @@ body.holiday-modal-open .modal-backdrop.show { z-index:12100 !important; }
 .holiday-orders-page .holiday-procurement-code { color:#51413f; }
 .holiday-orders-page .holiday-badge { color:var(--ld-brand-primary); }
 .ld-modal[id^="holiday"] { --ld-text:var(--ld-brand-primary); --ld-text-muted:#51413f; color:var(--ld-brand-primary); }
+.ld-modal[id^="holiday"] .modal-header { --ld-text:#fff; --ld-text-muted:#fff; color:#fff; }
+.ld-modal[id^="holiday"] .modal-header .modal-title { color:#fff; }
 .ld-modal[id^="holiday"] .modal-body,.ld-modal[id^="holiday"] .modal-footer { color:var(--ld-brand-primary); }
 .ld-modal[id^="holiday"] small,.ld-modal[id^="holiday"] .small,
 .ld-modal[id^="holiday"] .text-muted,.ld-modal[id^="holiday"] [data-delivery-summary] { color:#51413f !important; }

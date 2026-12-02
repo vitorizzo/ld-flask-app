@@ -4011,3 +4011,9 @@ Performance apertura giornata Agenda 2026-06-13:
 - Bacheca e modali festivita: testi secondari, queue, tabelle, risultati ricerca e badge ora usano colori leggibili sulle superfici chiare; cache asset aggiornata a holiday12.
 - Le destinazioni di consegna possono riferirsi al tipo della composizione proposta. Ogni tipo si divide tra piu righe/indirizzi; scheda e avanzamenti mostrano il nome del pacco. Validazione server-side delle quantita per tipo, anche al cambio di proposta. Le righe storiche senza tipo restano valide.
 - Modello e migrazione `zb1c2d3e4f5a` aggiungono `package_type_key`. Verifiche automatiche ancora da eseguire; nessun upgrade DB operativo o deploy effettuato.
+
+## 2026-12-02 - Titoli bianchi e guida consegne festivita
+
+- Titolo della bacheca, intestazioni colonne, contatori e titoli di tutte le modali festivita impostati in bianco sui rispettivi fondi scuri.
+- Nell'editor destinazioni aggiunta guida con esempio cesti/valigette, selezione tipo resa esplicita, pulsante rinominato in Aggiungi destinazione e riepilogo quantita allocate per tipo. Cache asset holiday13.
+- Aggiornata docs/holiday_orders.md. `node --check static/js/holiday_fulfillment.js` e `git diff --check` superati; suite test non eseguite. Nessuna modifica al DB operativo.

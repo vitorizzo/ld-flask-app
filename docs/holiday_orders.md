@@ -123,4 +123,6 @@ La migrazione `zb1c2d3e4f5a` aggiunge `package_type_key` nullable a `holiday_ord
 
 ## Contrasto bacheca festivita
 
-I testi sulla superficie chiara della coda, delle schede, delle tabelle e dei risultati ricerca usano il colore scuro del tema. Le finestre festivita impostano esplicitamente il testo secondario e i controlli, evitando i token globali chiari pensati per sfondi scuri. Cache asset CSS/JS: `holiday12`.
+I testi sulla superficie chiara della coda, delle schede, delle tabelle e dei risultati ricerca usano il colore scuro del tema. Le finestre festivita impostano esplicitamente il testo secondario e i controlli, evitando i token globali chiari pensati per sfondi scuri. I titoli di bacheca, colonne e finestre sono bianchi su fondo scuro. Cache asset CSS/JS: `holiday13`.
+
+Nella modale **Modifica scheda**, apri **Consegne e ritiri** e premi **Aggiungi destinazione** per ogni luogo/modalita. Per ogni riga seleziona il tipo di pacco, quantita, data, luogo e **Consegna** o **Ritiro**. Un esempio nella modale mostra come ripartire cesti e valigette tra magazzino, succursale e cliente; il riepilogo indica quanti pacchi di ogni tipo sono gia destinati.

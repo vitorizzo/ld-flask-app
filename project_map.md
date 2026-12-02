@@ -2274,3 +2274,9 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 - `tools/holiday_fulfillment.py` calcola le quantita disponibili per tipo e valida le destinazioni; `tools/holiday_orders.py` ripete il controllo all'approvazione. `routes/holiday_orders.py` espone i tipi nel DTO.
 - `static/js/holiday_fulfillment.js` permette di associare e distribuire le destinazioni per tipo e mostra l'associazione nei progressivi. `static/css/holiday_orders.css` corregge i contrasti per superfici chiare e modali; `board.html` rinnova la cache holiday12.
 - Istruzioni operative e compatibilita storica in `docs/holiday_orders.md`.
+
+## Chiarezza operativa consegne festive (2026-12-02)
+
+- `static/css/holiday_orders.css`: titoli della bacheca e colonne bianchi su fondo scuro; titoli delle modali fissati in bianco anche con variabili colore scure nel corpo.
+- `static/js/holiday_fulfillment.js`: istruzioni contestuali ed esempio di ripartizione, selezione esplicita pacco e riepilogo destinazioni per tipo; comando reso esplicito come Aggiungi destinazione.
+- `templates/holiday_orders/board.html`: cache asset holiday13. Dettagli d'uso in `docs/holiday_orders.md`.
