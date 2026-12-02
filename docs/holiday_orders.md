@@ -130,3 +130,12 @@ Nella modale **Modifica scheda**, apri **Consegne e ritiri** e premi **Aggiungi 
 Per una destinazione **Consegna**, dalla scheda ordine festivita usa **Metti in consegna** e poi conferma il giro nella scelta che si apre. Il giro associato al cliente e preselezionato e segnalato; sono selezionabili anche tutti gli altri giri attivi, per consegne estemporanee senza cambiare l'assegnazione permanente del cliente. La scheda festivita deve avere un cliente attivo collegato all'anagrafica. La plancia Ordini crea o riusa la scheda cliente per la data richiesta (oppure per la prossima data prevista dal giro) e aggiunge ai dettagli ordine cliente, tipo e numero dei pacchi, luogo, data richiesta, recapito e riferimenti. La destinazione viene marcata come aggiunta per evitare duplicati. Le consegne estemporanee sono visibili nella plancia del giro scelto anche se il cliente non ne fa parte stabilmente. I ritiri non vengono trasferiti alla plancia consegne.
 
 La migrazione `zc1d2e3f4a5b` collega la destinazione alla scheda di `route_order_board_entries`; attivare con `flask db upgrade` dopo aver aggiornato il codice.
+
+
+## Nome e presentazione della bacheca
+
+La pagina ? denominata **Gestione pacchi aziendali**. La coda laterale usa una superficie arancione a contrasto e fasce-caption per titolo/sottotitolo; anche titolo/cliente delle schede sono raccolti in una fascia. Il comando **Modifica scheda** ? evidenziato in arancio.
+
+## Visibilit? delle consegne estemporanee
+
+Una consegna trasferita alla plancia Ordini viene registrata sul giro scelto. La plancia carica inizialmente il primo giro attivo alfabetico, quindi per trovare una consegna associata a un altro giro selezionare quel giro dal menu **Giro**. La diagnosi del caso Elthub ha confermato il record sul giro Carsoli (5 pacchi, 6 dicembre); il record era presente e rispettava i filtri API, ma poteva non apparire se era selezionato un giro diverso.

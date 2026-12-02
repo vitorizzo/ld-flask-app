@@ -2293,3 +2293,10 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 - `routes/holiday_orders.py` espone tutti i giri attivi nella scheda, marcando e preselezionando quelli associati al cliente; l'endpoint accetta un giro attivo anche non assegnato al cliente.
 - `static/js/holiday_fulfillment.js` mostra il pulsante Metti in consegna per ogni destinazione Consegna e apre la selezione del giro solo su richiesta.
 - `routes/route_orders.py` include nella plancia le schede cliente estemporanee del giro, senza creare associazioni permanenti; il filtro Solo clienti con ordine considera anche le note `ORDINE FESTIVITA:`.
+
+
+## Presentazione e diagnosi bacheca pacchi aziendali (2026-12-02)
+
+- `templates/holiday_orders/board.html`: titolo Gestione pacchi aziendali, caption di pagina e scadenziario; pulsante Modifica scheda arancio; cache CSS/queue JS holiday16.
+- `static/js/holiday_orders.js` e `static/js/holiday_delivery_queue.js`: fascia caption titolo/cliente sulle schede e sulle righe del riepilogo consegne. `static/css/holiday_orders.css`: superficie arancione scadenziario e intestazioni a contrasto.
+- Diagnosi live read-only: il dispatch Elthub (5 pacchi, 6 dicembre) ? presente sul giro Carsoli, con nota marcata e stato ordine fatto. La route API lo include solo quando ? selezionato quel giro; senza `route_id` carica il primo giro attivo alfabetico.

@@ -1,3 +1,9 @@
+## 2026-12-02 - Diagnosi dispatch Elthub e presentazione bacheca pacchi
+
+- Verifica read-only sul server: la destinazione Elthub ? stata salvata come scheda `RouteOrderBoardEntry` sul giro Carsoli (5 pacchi, 6 dicembre, stato `ordine_fatto`, nota con marcatore festivit?). Il record soddisfa i filtri API della plancia. La causa pi? probabile della mancata visualizzazione ? la selezione del giro: `/route-orders/api/board` sceglie in assenza di `route_id` il primo giro attivo alfabetico, mentre la pagina espone le consegne estemporanee soltanto sul giro selezionato. Per vederla selezionare Carsoli nella plancia Ordini.
+- Bacheca rinominata in Gestione pacchi aziendali. Modifica scheda in arancio; scadenziario con superficie arancio e intestazioni a fascia/caption; titolo e cliente evidenziati nelle schede e nelle righe consegna.
+- Nessuna modifica ai dati operativi e nessuna migrazione. Verifiche automatiche non eseguite; controllati i filtri della route API e aggiornati i cache-buster CSS/JS a holiday16. Da attivare con codice aggiornato e riavvio web; deploy non eseguito.
+
 ## 2026-12-01 - Modifica quantità per tipo di pacco
 
 - Ogni riga del riepilogo Pacchi ordinati ha Modifica quantità con modale Aggiungi/Togli, numero intero, nota facoltativa e anteprima del totale del tipo e dell'ordine. Navigazione seriale esistente, feedback/errori in modale e handler mostrati/ripuliti su shown/hidden; cache holiday7.
