@@ -114,6 +114,15 @@ window.HolidayWorkflow={packageRows(card){
   try{return HolidayFulfillment.supplyAction(button,payload=>mutate(payload,{button,productKey:button.dataset.moveSupply}));}
   catch(ex){error(ex.message,{button,productKey:button.dataset.moveSupply});return true;}
  }
+ async function dispatchDelivery(button){
+  if(metadataDirty()){error('Salva le modifiche della scheda prima di metterla in consegna.',{button});return;}
+  const row=button.closest('.holiday-progress-row'),routeId=button.dataset.routeId||row?.querySelector('[data-dispatch-route]')?.value;
+  if(!routeId){error('Seleziona il giro di consegna.',{button});return;}
+  const card=getCard(),original=button.textContent;setBusy(true);button.textContent='Creazione scheda...';
+  try{const result=await api(`/holiday-orders/api/board/cards/${card.id}/deliveries/${button.dataset.dispatchDelivery}/dispatch`,{method:'POST',body:JSON.stringify({route_id:Number(routeId)})});setCard(result.card);render();notice(result.already_added?'La destinazione era gia presente nella bacheca Ordini.':'Scheda cliente creata nella bacheca Ordini.',{},false);}
+  catch(ex){error(ex.message,{button});}
+  finally{if(button.isConnected){button.disabled=false;button.textContent=original;}setBusy(false);}
+ }
  function handleAction(event){
   const button=event.target.closest('button');if(!button||isBusy())return;
   if(draft&&!button.closest('[data-proposal-editor]')){error('Salva o annulla prima la nuova versione in modifica.',{button,productKey:button.dataset.moveSupply});return;}
@@ -129,6 +138,7 @@ window.HolidayWorkflow={packageRows(card){
   else if(button.dataset.approveProposal){if(window.confirm('Registrare l’approvazione ricevuta dal cliente per questa proposta?'))mutate({action:'approve',proposal_id:Number(button.dataset.approveProposal)},{button});}
   else if(button.dataset.pack)mutate({action:'progress',kind:'prepared',composition_key:button.dataset.pack,quantity:Number(document.getElementById('holidayPack'+button.dataset.pack).value)});
   else if(button.dataset.deliverPlan)mutate({action:'progress',kind:'delivered',delivery_id:Number(button.dataset.deliverPlan),quantity:Number(document.getElementById('holidayDeliver'+button.dataset.deliverPlan).value)});
+  else if(button.dataset.dispatchDelivery!==undefined)dispatchDelivery(button);
   else if(supplyAction(button))return;
   else if(button.hasAttribute('data-cancel-proposal')){draft=null;editorRoot.innerHTML='';backDialog();}
   else if(button.hasAttribute('data-save-proposal')){readEditor();mutate({action:'proposal',...draft},{button});}

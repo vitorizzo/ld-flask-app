@@ -2280,3 +2280,10 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 - `static/css/holiday_orders.css`: titoli della bacheca e colonne bianchi su fondo scuro; titoli delle modali fissati in bianco anche con variabili colore scure nel corpo.
 - `static/js/holiday_fulfillment.js`: istruzioni contestuali ed esempio di ripartizione, selezione esplicita pacco e riepilogo destinazioni per tipo; comando reso esplicito come Aggiungi destinazione.
 - `templates/holiday_orders/board.html`: cache asset holiday13. Dettagli d'uso in `docs/holiday_orders.md`.
+
+## Passaggio festivita alla plancia Ordini (2026-12-02)
+
+- `HolidayOrderDelivery.route_board_entry_id` collega una destinazione alla scheda cliente (`RouteOrderBoardEntry`); migrazione `zc1d2e3f4a5b_holiday_delivery_route_entry.py` aggiunge la FK nullable.
+- `routes/holiday_orders.py`: endpoint Office crea/riusa la scheda del cliente e aggiunge i dettagli della consegna; verifica giro attivo collegato al cliente, usa la data richiesta o il prossimo giro programmato e rende l'azione idempotente.
+- `tools/holiday_fulfillment.py` espone l'associazione nel DTO. `static/js/holiday_fulfillment.js` mostra Metti in consegna, scelta giro, stato completato e dettagli; `static/js/holiday_workflow.js` invia l'azione e aggiorna la scheda.
+- `static/css/holiday_orders.css` evidenzia i sottotitoli; `templates/holiday_orders/board.html` aggiorna la cache a holiday14. Uso e prerequisiti in `docs/holiday_orders.md`.

@@ -1287,10 +1287,12 @@ class HolidayOrderDelivery(db.Model):
     card_id = db.Column(db.Integer, db.ForeignKey('holiday_order_cards.id', ondelete='CASCADE'), nullable=False, index=True)
     quantity = db.Column(db.Integer, nullable=False)
     package_type_key = db.Column(db.String(64), nullable=True)
+    route_board_entry_id = db.Column(db.Integer, db.ForeignKey('route_order_board_entries.id', ondelete='SET NULL'), nullable=True, index=True)
     requested_date = db.Column(db.Date)
     place = db.Column(db.String(300), nullable=False)
     method = db.Column(db.String(20), nullable=False)
     delivered_count = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    route_board_entry = db.relationship('RouteOrderBoardEntry')
 
 
 class HolidayOrderSupply(db.Model):

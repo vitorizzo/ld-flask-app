@@ -1,8 +1,9 @@
 """Independent, manually managed holiday orders board."""
-from datetime import date
+from datetime import date, datetime
 from flask import Blueprint, jsonify, render_template, request
 from extensions import db
-from models import HolidayOrderCard, HolidayOrderColumn, HolidayOrderSection, HolidayOrderCardSection, BusinessRegistry
+from models import (HolidayOrderCard, HolidayOrderColumn, HolidayOrderSection, HolidayOrderCardSection,
+                    BusinessRegistry, DeliveryRoute, DeliveryRouteCustomer, RouteOrderBoardEntry)
 from sqlalchemy.exc import IntegrityError
 from tools.supplier_board_sections import rich_text
 from tools.holiday_board_config import column_revision, validate_columns, section_texts
@@ -37,12 +38,20 @@ def card_data(card,waiting_category=None,customer_names=None):
     if customer_names is None:
         linked=db.session.query(BusinessRegistry.display_name,BusinessRegistry.source_code).filter_by(id=card.customer_id).first() if card.customer_id else None
     else: linked=customer_names.get(card.customer_id)
+    delivery_routes=[]
+    if card.customer_id and any(d.method=='delivery' and not d.route_board_entry_id for d in card.deliveries):
+        delivery_routes=[dict(id=route_id,name=name) for route_id,name in db.session.query(DeliveryRoute.id,DeliveryRoute.name)
+            .join(DeliveryRouteCustomer,DeliveryRouteCustomer.route_id==DeliveryRoute.id)
+            .join(BusinessRegistry,BusinessRegistry.id==DeliveryRouteCustomer.registry_id)
+            .filter(DeliveryRouteCustomer.registry_id==card.customer_id,DeliveryRouteCustomer.is_active.is_(True),DeliveryRoute.is_active.is_(True),BusinessRegistry.kind=='customer',BusinessRegistry.is_active.is_(True))
+            .order_by(DeliveryRoute.name.asc()).all()]
     return dict(id=card.id, column_id=card.column_id, title=card.title, customer=linked[0] if linked else card.customer,
                 customer_id=card.customer_id,customer_code=linked[1] if linked else '',
                 phone=card.phone, holiday=card.holiday, reference=card.reference,
                 expected_date=requested.isoformat() if requested else '',
                 deliveries=[delivery_data(d) for d in card.deliveries],
                 package_types=package_types(card),
+                delivery_routes=delivery_routes,
                 unassigned_count=max(0,(latest.quantity if latest else 0)-sum(d.quantity for d in card.deliveries)),
                 waiting_products=waiting,supplies=supplies,badge_sections=badges,
                 supply_history=[dict(id=e.id,product_key=e.product_key,action=e.action,message=e.message,created_at=e.created_at.isoformat()) for e in reversed(card.supply_events)],
@@ -60,6 +69,48 @@ def card_data(card,waiting_category=None,customer_names=None):
 @role_required('office')
 def board():
     return render_template('holiday_orders/board.html')
+
+
+@holiday_orders_bp.post('/api/board/cards/<int:card_id>/deliveries/<int:delivery_id>/dispatch')
+@role_required('office')
+def dispatch_delivery(card_id,delivery_id):
+    data=request.get_json(silent=True) or {}
+    card=HolidayOrderCard.query.filter_by(id=card_id).with_for_update().first_or_404()
+    delivery=next((row for row in card.deliveries if row.id==delivery_id),None)
+    if delivery is None: return jsonify(ok=False,error='Destinazione non appartenente alla scheda.'),404
+    if card.is_archived: return jsonify(ok=False,error='Ripristina l’ordine prima di metterlo in consegna.'),409
+    if delivery.method!='delivery': return jsonify(ok=False,error='Il ritiro in magazzino non va inserito nella bacheca consegne.'),400
+    if delivery.route_board_entry_id:
+        return jsonify(ok=True,already_added=True,card=card_data(card),entry_id=delivery.route_board_entry_id)
+    if not card.customer_id:
+        return jsonify(ok=False,error='Collega prima la scheda a un cliente dell’anagrafica.'),400
+    customer=BusinessRegistry.query.filter_by(id=card.customer_id,kind='customer',is_active=True).first()
+    if not customer: return jsonify(ok=False,error='Il cliente collegato non è attivo nell’anagrafica.'),400
+    route=DeliveryRoute.query.filter_by(id=data.get('route_id'),is_active=True).first()
+    link=DeliveryRouteCustomer.query.filter_by(route_id=route.id,registry_id=card.customer_id,is_active=True).first() if route else None
+    if not route or not link: return jsonify(ok=False,error='Scegli un giro attivo associato al cliente.'),400
+    from routes.route_orders import _next_delivery_dt
+    planned=datetime.combine(delivery.requested_date,route.default_time) if delivery.requested_date else _next_delivery_dt(route)
+    board_date=planned.date()
+    entry=RouteOrderBoardEntry.query.filter_by(route_id=route.id,registry_id=card.customer_id,board_date=board_date).first()
+    if not entry:
+        entry=RouteOrderBoardEntry(route_id=route.id,registry_id=card.customer_id,board_date=board_date,
+            planned_delivery_at=planned,status='ordine_fatto')
+        db.session.add(entry);db.session.flush()
+    package_type=next((item['label'] for item in package_types(card) if item['key']==delivery.package_type_key),'Pacchi')
+    detail=[f"Ordine festivita: {card.title}"]
+    if card.holiday: detail.append(f"Festivita: {card.holiday}")
+    if card.reference: detail.append(f"Riferimento: {card.reference}")
+    detail.extend([f"Cliente: {customer.display_name or customer.legal_name or customer.source_code}",
+        f"Pacchi da consegnare: {delivery.quantity} x {package_type}",f"Luogo: {delivery.place}",
+        f"Data consegna richiesta: {delivery.requested_date.strftime('%d/%m/%Y') if delivery.requested_date else 'da concordare'}"])
+    if card.phone: detail.append(f"Recapito: {card.phone}")
+    if card.order_text: detail.append(f"Dettagli ordine: {card.order_text}")
+    entry.order_note='\n\n'.join(part for part in (entry.order_note,'\n'.join(detail)) if part)
+    delivery.route_board_entry_id=entry.id
+    card.revision+=1
+    db.session.commit()
+    return jsonify(ok=True,already_added=False,entry_id=entry.id,card=card_data(card))
 
 
 @holiday_orders_bp.get('/api/board')

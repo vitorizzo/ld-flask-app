@@ -20,7 +20,19 @@
   root.addEventListener('change',()=>{read();summary();});
   return {reset(card){rows=structuredClone(card?.deliveries||[]);render();baseline=JSON.stringify(payload());},payload,dirty:()=>JSON.stringify(payload())!==baseline};
  }
- function deliveryProgress(card){const types=new Map((card.package_types||[]).map(t=>[t.key,t.label]));return (card.deliveries||[]).map(d=>`<div class="holiday-progress-row"><span>${esc(types.get(d.package_type_key)||'Pacchi')} · ${method(d.method)} · ${esc(d.place)} · ${esc(date(d.requested_date))}<br>${d.delivered_count} di ${d.quantity} pacchi</span><label for="holidayDeliver${d.id}" class="visually-hidden">Pacchi per ${esc(d.place)}</label><input id="holidayDeliver${d.id}" class="form-control" type="number" value="1" min="1" max="${Math.max(0,Math.min(d.quantity-d.delivered_count,card.prepared_count-card.delivered_count))}" ${card.is_archived||d.delivered_count>=d.quantity?'disabled':''}><button type="button" class="btn btn-info" data-deliver-plan="${d.id}" ${card.is_archived||d.delivered_count>=d.quantity?'disabled':''}>Registra ${d.method==='pickup'?'ritiro':'consegna'}</button></div>`).join('')||'<p>Aggiungi le destinazioni nella sezione Consegne e ritiri prima di registrare una consegna.</p>';}
+ function deliveryProgress(card){
+  const types=new Map((card.package_types||[]).map(t=>[t.key,t.label])),routes=card.delivery_routes||[];
+  return (card.deliveries||[]).map(d=>{
+   let dispatch='';
+   if(d.method==='delivery'&&d.route_board_entry_id)dispatch=`<a class="holiday-dispatch-done" href="/route-orders/board">Aggiunto alla bacheca Ordini</a>`;
+   else if(d.method==='delivery'&&!card.is_archived){
+    if(!card.customer_id)dispatch='<small class="holiday-dispatch-help">Collega il cliente all’anagrafica per creare la scheda Ordini.</small>';
+    else if(!routes.length)dispatch='<small class="holiday-dispatch-help">Il cliente non è associato a un giro attivo.</small>';
+    else dispatch=`<div class="holiday-dispatch-actions">${routes.length>1?`<label class="holiday-dispatch-route-label">Giro<select class="form-select form-select-sm" data-dispatch-route>${routes.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></label>`:''}<button type="button" class="btn btn-warning btn-sm" data-dispatch-delivery="${d.id}" ${routes.length===1?`data-route-id="${routes[0].id}"`:''}>Metti in consegna</button></div>`;
+   }
+   return `<div class="holiday-progress-row"><span><strong>${esc(types.get(d.package_type_key)||'Pacchi')}</strong> · ${method(d.method)} · ${esc(d.place)} · ${esc(date(d.requested_date))}<br>${d.delivered_count} di ${d.quantity} pacchi</span><label for="holidayDeliver${d.id}" class="visually-hidden">Pacchi per ${esc(d.place)}</label><input id="holidayDeliver${d.id}" class="form-control" type="number" value="1" min="1" max="${Math.max(0,Math.min(d.quantity-d.delivered_count,card.prepared_count-card.delivered_count))}" ${card.is_archived||d.delivered_count>=d.quantity?'disabled':''}><button type="button" class="btn btn-info" data-deliver-plan="${d.id}" ${card.is_archived||d.delivered_count>=d.quantity?'disabled':''}>Registra ${d.method==='pickup'?'ritiro':'consegna'}</button>${dispatch}</div>`;
+  }).join('')||'<p>Aggiungi le destinazioni nella sezione Consegne e ritiri prima di registrare una consegna.</p>';
+ }
  function suppliesHtml(card){
   const disabled=card.is_archived?'disabled':'';
   return `<h6 class="mt-3">Lista prodotti e disponibilità</h6><p>${card.waiting_products?'In attesa di prodotti: ci sono quantità mancanti o da verificare.':'Tutti i prodotti residui risultano presenti.'}</p><button type="button" class="btn btn-info" data-confirm-supplies ${disabled}>Tutti i prodotti presenti</button><p class="small">Conferma solo i pezzi fisicamente presenti per questo ordine. “Sostituito con” indica prodotti alternativi già disponibili.</p>

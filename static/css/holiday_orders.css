@@ -113,3 +113,9 @@ body.holiday-modal-open .modal-backdrop.show { z-index:12100 !important; }
 .ld-modal[id^="holiday"] .holiday-supply-history,.ld-modal[id^="holiday"] .holiday-package-source,
 .ld-modal[id^="holiday"] .holiday-proposal-editor,.ld-modal[id^="holiday"] .holiday-composition,
 .ld-modal[id^="holiday"] .holiday-proposal-history { color:var(--ld-brand-primary); background:var(--ld-surface); }
+.holiday-orders-page .supplier-board-head > div > p { color:#ffc66d; }
+#holidayModalCustomer { color:#9ce8f5 !important; }
+.holiday-dispatch-actions { display:flex; flex:1 0 100%; align-items:flex-end; flex-wrap:wrap; gap:.55em; }
+.holiday-dispatch-route-label { display:grid; gap:.25em; min-width:min(100%,220px); color:var(--ld-brand-primary); font-size:.85em; font-weight:650; }
+.holiday-dispatch-help { flex-basis:100%; color:#51413f; }
+.holiday-dispatch-done { flex:1 0 100%; color:var(--ld-brand-primary); font-weight:700; }

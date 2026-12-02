@@ -4017,3 +4017,9 @@ Performance apertura giornata Agenda 2026-06-13:
 - Titolo della bacheca, intestazioni colonne, contatori e titoli di tutte le modali festivita impostati in bianco sui rispettivi fondi scuri.
 - Nell'editor destinazioni aggiunta guida con esempio cesti/valigette, selezione tipo resa esplicita, pulsante rinominato in Aggiungi destinazione e riepilogo quantita allocate per tipo. Cache asset holiday13.
 - Aggiornata docs/holiday_orders.md. `node --check static/js/holiday_fulfillment.js` e `git diff --check` superati; suite test non eseguite. Nessuna modifica al DB operativo.
+
+## 2026-12-02 - Trasferimento destinazioni festivita alla plancia Ordini
+
+- I sottotitoli della bacheca festivita sono arancio leggibile sul fondo scuro e quello cliente nelle modali e celeste; cache asset aggiornata a holiday14.
+- Per le righe Consegna della scheda festivita, Metti in consegna crea o riusa la scheda cliente nella plancia Ordini. Include composizione e quantita dei pacchi, luogo e data, riferimenti, cliente e recapito. Mostra i giri attivi associati al cliente, gestisce la scelta se sono multipli e impedisce duplicati tramite FK sulla destinazione.
+- Migrazione `zc1d2e3f4a5b` aggiunge il riferimento nullable alla scheda della plancia. Richiede `flask db upgrade`; nessun upgrade operativo eseguito. Sintassi Python/JS, mapping SQLAlchemy e `git diff --check` superati; suite test non eseguite.
