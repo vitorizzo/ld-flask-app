@@ -66,6 +66,8 @@ def save_order(group,payload,current_rows):
             raise ValueError('Ordine non appartenente a questo gruppo.')
         if type(payload.get('revision')) is not int or payload['revision']!=card.order_revision:
             raise OrderConflict('Ordine modificato da un\'altra sessione. Ricarica la versione salvata prima di confermare.')
+    from tools.supplier_card_history import snapshot, record
+    before = snapshot(card)
     rows=order_rows(group,current_rows,card)
     lines=payload.get('lines')
     if not isinstance(lines,list):raise ValueError('Righe ordine non valide.')
@@ -116,4 +118,6 @@ def save_order(group,payload,current_rows):
         line.order_description=(row.get('order_description') or row['description'])[:200]
     db.session.add(card);db.session.flush()
     if not draft:regenerate_order_pdf(card,rows,subgroup_names)
+    db.session.flush()
+    record(card, 'Bozza ordine salvata' if draft else 'Ordine confermato e PDF generato', before)
     return card,False

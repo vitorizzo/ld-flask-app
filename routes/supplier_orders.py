@@ -22,6 +22,8 @@ from tools.supplier_board_sections import rich_text, validate_section, section_c
 from tools.supplier_card_files import card_payload, card_metadata, validate_attachments
 from models import SupplierBoardAttachment, ActivityPhoto, ActivityAttachment
 import re
+from tools.supplier_card_history import snapshot as history_snapshot, record as record_history
+from models import SupplierCardEvent
 
 
 supplier_orders_bp = Blueprint("supplier_orders", __name__, template_folder="../templates")
@@ -68,6 +70,25 @@ def _supplier_card_dict(card, supplier_names=None, activity_tasks=None):
 @role_required("office")
 def board():
     return render_template("supplier_orders/board.html")
+
+
+@supplier_orders_bp.get('/api/board/cards/<int:card_id>/history')
+@role_required('office')
+def card_history(card_id):
+    # Events remain readable by identifier after a card has been deleted.
+    from flask import abort
+    from datetime import timezone
+    if db.session.query(SupplierBoardCard.id).filter_by(id=card_id).first() is None and not SupplierCardEvent.query.filter_by(card_id=card_id).first():
+        abort(404)
+    page = max(1, request.args.get('page', 1, type=int))
+    rows = SupplierCardEvent.query.filter_by(card_id=card_id).order_by(
+        SupplierCardEvent.created_at.desc(), SupplierCardEvent.id.desc()).offset((page-1)*50).limit(51).all()
+    response = jsonify(ok=True, page=page, has_more=len(rows)>50, events=[dict(
+        id=row.id, action=row.action, actor=row.actor_name, actor_id=row.actor_id,
+        at=row.created_at.replace(tzinfo=timezone.utc).isoformat(), changes=row.changes)
+        for row in rows[:50]])
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
 
 
 @supplier_orders_bp.get("/api/board")
@@ -164,10 +185,15 @@ def board_sections(section_id=None):
         affected = db.session.query(SupplierBoardCardSection.card_id).filter_by(section_id=row.id)
         SupplierBoardCard.query.filter(SupplierBoardCard.id.in_(affected)).update(
             {SupplierBoardCard.order_revision: SupplierBoardCard.order_revision + 1}, synchronize_session=False)
+        cards = SupplierBoardCard.query.join(SupplierBoardCardSection).filter(SupplierBoardCardSection.section_id == row.id).all()
+        for card in cards:
+            record_history(card, 'Sezione eliminata dalla configurazione',
+                           {'Sezione':dict(nome=row.name, testo=next(s.content_html for s in card.sections if s.section_id==row.id))}, {})
         db.session.delete(row); db.session.commit()
         return jsonify(ok=True, sections=_section_definitions())
     try:
         name, position = validate_section(payload)
+        previous = dict(nome=row.name, posizione=row.order_index, **section_colors({}, row)) if row else None
         colors = section_colors(payload, row)
         duplicate = SupplierBoardSection.query.filter(func.lower(SupplierBoardSection.name) == name.lower())
         if row: duplicate = duplicate.filter(SupplierBoardSection.id != row.id)
@@ -178,6 +204,10 @@ def board_sections(section_id=None):
         else: row.revision += 1
         row.name = name; row.order_index = position
         for key, value in colors.items(): setattr(row, key, value)
+        updated = dict(nome=row.name, posizione=row.order_index, **colors)
+        if previous is not None and previous != updated:
+            for card in SupplierBoardCard.query.join(SupplierBoardCardSection).filter(SupplierBoardCardSection.section_id==row.id).all():
+                record_history(card, 'Configurazione sezione modificata', {'Sezione':previous}, {'Sezione':updated})
         db.session.commit()
     except ValueError as exc:
         db.session.rollback(); return jsonify(ok=False, error=str(exc)), 400
@@ -252,6 +282,7 @@ def _save_card(card_id=None, external_group=None, external_key=None):
     except (ValueError, TypeError) as exc:
         db.session.rollback()
         return jsonify(ok=False, error=str(exc) if isinstance(exc, ValueError) else "Dati scheda non validi"), 400
+    before = history_snapshot(card) if card_id else {}
     for key, value in metadata.items():
         setattr(card, key, value)
     card.attachments = retained + additions
@@ -273,6 +304,8 @@ def _save_card(card_id=None, external_group=None, external_key=None):
         card.order_revision += 1
     db.session.add(card)
     try:
+        db.session.flush()
+        record_history(card, 'Scheda modificata' if card_id else 'Scheda creata', before)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -284,7 +317,7 @@ def _save_card(card_id=None, external_group=None, external_key=None):
         return jsonify(ok=False, error='Le sezioni sono cambiate durante il salvataggio. Aggiorna la bacheca.'), 409
     except Exception:
         db.session.rollback()
-        current_app.logger.exception('Salvataggio scheda fornitore non riuscito')
+        supplier_logger.exception('Salvataggio scheda fornitore non riuscito')
         return jsonify(ok=False, error='Salvataggio non riuscito. Riprova: i dati precedenti restano disponibili.'), 500
     if external_group:
         return jsonify(ok=True, card=_supplier_card_dict(card), replayed=False,
@@ -527,7 +560,8 @@ def group_order_editor(group_id):
 @supplier_orders_bp.delete('/api/board/cards/<int:card_id>')
 @role_required("office")
 def board_delete_card(card_id):
-    card=SupplierBoardCard.query.get_or_404(card_id)
+    card=SupplierBoardCard.query.filter_by(id=card_id).with_for_update().first_or_404()
+    record_history(card, 'Scheda eliminata', history_snapshot(card), {})
     db.session.delete(card);db.session.commit()
     return jsonify(ok=True)
 

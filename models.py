@@ -1403,6 +1403,19 @@ class SupplierBoardCard(db.Model):
     supplier = db.relationship("BusinessRegistry")
 
 
+class SupplierCardEvent(db.Model):
+    __tablename__ = 'supplier_card_events'
+    id = db.Column(db.Integer, primary_key=True)
+    # Historical identifiers deliberately survive deletion of cards and accounts.
+    card_id = db.Column(db.Integer, nullable=False, index=True)
+    card_title = db.Column(db.String(200), nullable=False)
+    actor_id = db.Column(db.Integer, nullable=True)
+    actor_name = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    action = db.Column(db.String(300), nullable=False)
+    changes = db.Column(db.JSON, nullable=False)
+
+
 class SupplierBoardAttachment(db.Model):
     __tablename__ = 'supplier_board_attachments'
     id = db.Column(db.Integer, primary_key=True)

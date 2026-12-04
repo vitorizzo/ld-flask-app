@@ -1,8 +1,8 @@
 (() => {
  const $ = id => document.getElementById(id);
  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let data = {columns:[],cards:[],sections:[]}, editing = null, saving = false, generation = 0, searchTimer, searchGeneration = 0, dragId = null, sectionUi;
- let fields;
+ let data = {columns:[],cards:[],sections:[]}, editing = null, saving = false, generation = 0, dragId = null, sectionUi;
+ let fields, supplierLookup, historyOpen=false, historyGeneration=0, historyPage=0;
  let initialCard=Number(new URLSearchParams(location.search).get('card_id'))||null;
  if(initialCard){const url=new URL(location.href);url.searchParams.delete('card_id');history.replaceState(history.state,'',url);}
  async function api(url, options={}) {
@@ -76,6 +76,7 @@
  function openCard(card=null) {
   SupplierBoardSections.hideHints();
   editing = card;
+  $('supplierCardHistory').hidden=!card;
   $('supplierCardArrival').hidden=!card||card.is_draft||card.is_archived;
   $('supplierCardArrival').dataset.cardId=card?.id||'';
   if($('supplierCardActivityBadges'))$('supplierCardActivityBadges').innerHTML=card?activityBadges(card):'';
@@ -98,30 +99,47 @@
   $('supplierCardTitle').textContent=card?'Modifica scheda':'Nuova scheda fornitore';
   $('supplierCardName').value=card?.title||'';$('supplierCardNotes').value=card?.notes||'';$('supplierCardReference').value=card?.reference||'';$('supplierCardDate').value=card?.expected_date||'';
   $('supplierCardColumn').innerHTML=options(card?.column_id||data.columns[0]?.id);
-  $('supplierSearch').value='';$('supplierRegistry').innerHTML='<option value="">Senza collegamento alla Rubrica</option>'+(card?.supplier_id?`<option value="${card.supplier_id}" selected>${esc(card.supplier_name)}</option>`:'');
+  supplierLookup.reset(card);
   $('supplierCardError').textContent='';$('supplierCardArchive').hidden=!card;
   $('supplierCardArchive').textContent=card?.is_archived?'Ripristina scheda':'Archivia scheda';
   sectionUi.reset(card);
   fields.reset(card);
   bootstrap.Modal.getOrCreateInstance($('supplierCardModal')).show();
  }
- async function searchSuppliers() {
-  const request=++searchGeneration;
-  const current=$('supplierRegistry').selectedOptions[0];
-  try {
-   const result=await api('/registry/api/registries?kind=supplier&compact=1&q='+encodeURIComponent($('supplierSearch').value));
-   if(request!==searchGeneration)return;
-   const suppliers=result.registries||[];
-   if(current?.value && !suppliers.some(s=>String(s.id)===current.value))suppliers.unshift({id:current.value,display_name:current.textContent});
-   $('supplierRegistry').innerHTML='<option value="">Senza collegamento alla Rubrica</option>'+suppliers.map(s=>`<option value="${s.id}" ${String(s.id)===current?.value?'selected':''}>${esc(s.display_name)}</option>`).join('');
-  } catch(error){if(request===searchGeneration)$('supplierCardError').textContent=error.message;}
+ function historyValue(value){
+  if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Sì':'No';
+  if(Array.isArray(value))return value.length?value.map(historyValue).join('\n\n'):'—';
+  if(typeof value==='object')return Object.entries(value).filter(([key])=>key!=='id').map(([key,v])=>`${key.replaceAll('_',' ')}: ${historyValue(v)}`).join('\n');
+  return String(value);
+ }
+ async function loadHistory(){
+  if(!editing)return;
+  const token=++historyGeneration,cardId=editing.id,page=historyPage+1;
+  $('supplierHistoryMore').disabled=true;$('supplierHistoryError').textContent='Caricamento…';
+  try{
+   const result=await api(`/supplier-orders/api/board/cards/${cardId}/history?page=${page}`);
+   if(token!==historyGeneration||!historyOpen)return;
+   const html=result.events.map(event=>`<article class="supplier-history-event"><strong>${esc(event.action)}</strong><div>${esc(event.actor)} · ${esc(new Date(event.at).toLocaleString('it-IT',{timeZone:'Europe/Rome'}))}</div>${Object.keys(event.changes||{}).length?`<details><summary>Dettagli della modifica</summary>${Object.entries(event.changes).map(([field,change])=>`<div class="supplier-history-change"><strong>${esc(field)}</strong><div><span>Prima</span><pre>${esc(historyValue(change.prima))}</pre></div><div><span>Dopo</span><pre>${esc(historyValue(change.dopo))}</pre></div></div>`).join('')}</details>`:''}</article>`).join('');
+   if(page===1)$('supplierHistoryEvents').innerHTML='';
+   $('supplierHistoryEvents').insertAdjacentHTML('beforeend',html||(!historyPage?'<p>Nessuna azione registrata dall’attivazione della cronologia.</p>':''));
+   historyPage=page;$('supplierHistoryMore').hidden=!result.has_more;$('supplierHistoryMore').textContent='Carica altre azioni';$('supplierHistoryError').textContent='';
+  }catch(error){if(token===historyGeneration){$('supplierHistoryError').textContent=error.message;$('supplierHistoryMore').hidden=false;$('supplierHistoryMore').textContent='Riprova';}}
+  finally{if(token===historyGeneration)$('supplierHistoryMore').disabled=false;}
+ }
+ function openHistory(){
+  if(saving||!editing||historyOpen)return;
+  historyOpen=true;supplierLookup.cancel();
+  const cardModal=$('supplierCardModal');
+  cardModal.addEventListener('hidden.bs.modal',()=>bootstrap.Modal.getOrCreateInstance($('supplierHistoryModal')).show(),{once:true});
+  bootstrap.Modal.getOrCreateInstance(cardModal).hide();
  }
  async function saveCard(archive=false) {
   if(saving || sectionUi.editing())return;
+  try{supplierLookup.validate();}catch(error){$('supplierCardError').textContent=error.message;return;}
   if(!$('supplierCardName').value.trim()){$('supplierCardError').textContent='Inserisci il titolo della scheda.';return;}
   saving=true;$('supplierCardSave').disabled=true;$('supplierCardArchive').disabled=true;$('supplierCardError').textContent='';
-  const payload={title:$('supplierCardName').value,notes:$('supplierCardNotes').value,reference:$('supplierCardReference').value,expected_date:$('supplierCardDate').value,column_id:Number($('supplierCardColumn').value),supplier_id:$('supplierRegistry').value?Number($('supplierRegistry').value):null,is_archived:archive?!editing?.is_archived:editing?.is_archived||false,sections:sectionUi.payload(),...(editing?{revision:editing.order_revision}:{})};
   try {
+  const payload={title:$('supplierCardName').value,notes:$('supplierCardNotes').value,reference:$('supplierCardReference').value,expected_date:$('supplierCardDate').value,column_id:Number($('supplierCardColumn').value),supplier_id:$('supplierRegistry').value?Number($('supplierRegistry').value):null,is_archived:archive?!editing?.is_archived:editing?.is_archived||false,sections:sectionUi.payload(),...(editing?{revision:editing.order_revision}:{})};
    await api('/supplier-orders/api/board/cards'+(editing?`/${editing.id}`:''),{method:editing?'PUT':'POST',body:fields.multipart(payload)});
    saving=false;bootstrap.Modal.getInstance($('supplierCardModal')).hide();await reload();
   } catch(error){$('supplierCardError').textContent=error.message;}
@@ -139,17 +157,21 @@
  }
  document.addEventListener('DOMContentLoaded',()=>{
   fields=SupplierCardFields.create('supplierCard');
+  supplierLookup=SupplierCardLookup.create({api,onSelect:item=>{if(!$('supplierCardName').value)$('supplierCardName').value=item.display_name;}});
   if(new URLSearchParams(location.search).get('archived')==='1')$('supplierArchived').checked=true;
   sectionUi=SupplierBoardSections.create({api,getData:()=>data,reload});
   const cardModal = $('supplierCardModal');
   if (cardModal.parentElement !== document.body) document.body.appendChild(cardModal);
   cardModal.addEventListener('show.bs.modal',()=>document.body.classList.add('supplier-card-modal-open'));
   $('supplierNew').onclick=()=>openCard();$('supplierRefresh').onclick=reload;$('supplierFilter').oninput=render;$('supplierArchived').onchange=reload;
-  $('supplierSearch').oninput=()=>{clearTimeout(searchTimer);searchGeneration++;searchTimer=setTimeout(searchSuppliers,250);};
-  $('supplierRegistry').onchange=()=>{if(!$('supplierCardName').value && $('supplierRegistry').value)$('supplierCardName').value=$('supplierRegistry').selectedOptions[0].textContent;};
+  $('supplierCardHistory').onclick=openHistory;
+  const historyModal=$('supplierHistoryModal');document.body.appendChild(historyModal);
+  historyModal.addEventListener('show.bs.modal',()=>document.body.classList.add('supplier-card-modal-open'));
+  historyModal.addEventListener('shown.bs.modal',()=>{historyPage=0;$('supplierHistoryEvents').innerHTML='';$('supplierHistoryMore').hidden=true;$('supplierHistoryMore').disabled=false;$('supplierHistoryMore').textContent='Carica altre azioni';$('supplierHistoryMore').onclick=loadHistory;loadHistory();});
+  historyModal.addEventListener('hidden.bs.modal',()=>{historyGeneration++;$('supplierHistoryMore').onclick=null;$('supplierHistoryError').textContent='';historyOpen=false;bootstrap.Modal.getOrCreateInstance(cardModal).show();});
   $('supplierCardModal').addEventListener('shown.bs.modal',()=>{$('supplierCardSave').disabled=sectionUi.editing();$('supplierCardSave').textContent='Salva scheda';$('supplierCardSave').onclick=()=>saveCard();$('supplierCardArchive').disabled=sectionUi.editing();$('supplierCardArchive').onclick=()=>saveCard(true);$('supplierCardDelete').disabled=false;$('supplierCardDelete').onclick=deleteCard;if(sectionUi.editing())$('supplierSectionEditor').focus();});
   $('supplierCardModal').addEventListener('hide.bs.modal',event=>{if(saving)event.preventDefault();});
-  $('supplierCardModal').addEventListener('hidden.bs.modal',()=>{document.body.classList.remove('supplier-card-modal-open');sectionUi.closeEditor();editing=null;clearTimeout(searchTimer);searchGeneration++;$('supplierCardSave').onclick=null;$('supplierCardArchive').onclick=null;$('supplierCardDelete').onclick=null;$('supplierCardError').textContent='';});
+  $('supplierCardModal').addEventListener('hidden.bs.modal',()=>{supplierLookup.cancel();if(historyOpen)return;document.body.classList.remove('supplier-card-modal-open');sectionUi.closeEditor();editing=null;$('supplierCardSave').onclick=null;$('supplierCardArchive').onclick=null;$('supplierCardDelete').onclick=null;$('supplierCardError').textContent='';});
   reload();
  });
 })();

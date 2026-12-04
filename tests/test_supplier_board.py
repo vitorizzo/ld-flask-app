@@ -16,7 +16,7 @@ from models import (SupplierBoardColumn, SupplierBoardCard, BusinessRegistry, Bu
 from routes.supplier_orders import supplier_orders_bp
 from models import SupplierBoardOrderLine
 from models import SupplierBoardSection, SupplierBoardCardSection
-from models import SupplierBoardAttachment
+from models import SupplierBoardAttachment, SupplierCardEvent, Role, SupplierArrival, OperationalActivity, ActivityPhoto, ActivityAttachment, User
 
 
 @compiles(JSONB, 'sqlite')
@@ -31,12 +31,14 @@ class SupplierBoardTests(unittest.TestCase):
         self.ctx=self.app.app_context();self.ctx.push()
         tables=[BusinessRegistry, BusinessRegistryContact, RegistryContact, RegistryContactPoint,
                 BusinessRegistryContactLink, SupplierBoardColumn, SupplierBoardCard, SupplierBoardOrderLine,
-                SupplierBoardSection, SupplierBoardCardSection, SupplierBoardAttachment]
+                SupplierBoardSection, SupplierBoardCardSection, SupplierBoardAttachment, SupplierCardEvent, Role,
+                SupplierArrival, OperationalActivity, ActivityPhoto, ActivityAttachment, User]
         db.metadata.create_all(db.engine,tables=[model.__table__ for model in tables])
         db.session.add_all([SupplierBoardColumn(id=1,name='In Arrivo',order_index=0),SupplierBoardColumn(id=2,name='Ultimate',order_index=1,is_terminal=True)])
         db.session.add_all([BusinessRegistry(id=1,kind='supplier',source='manual',source_code='S1',display_name='Fornitore prova'),BusinessRegistry(id=2,kind='customer',source='manual',source_code='C1',display_name='Cliente prova')])
         db.session.commit()
-        self.auth=patch('tools.role_required.get_current_user',return_value=SimpleNamespace(active_roles=[SimpleNamespace(name='office',weight=40)],max_role_weight=40));self.auth.start()
+        db.session.add(Role(id=10,name='office',weight=40));db.session.commit()
+        self.auth=patch('tools.role_required.get_current_user',return_value=SimpleNamespace(id=42,name='Mario',surname='Rossi',active_roles=[SimpleNamespace(id=10,name='office',weight=40)],max_role_weight=40));self.auth.start()
         self.client=self.app.test_client()
 
     def tearDown(self):
@@ -64,7 +66,7 @@ class SupplierBoardTests(unittest.TestCase):
         self.assertEqual(self.client.put('/supplier-orders/api/board/cards/999',json=dict(column_id=2)).status_code,404)
 
     def test_permissions(self):
-        with patch('tools.role_required.get_current_user',return_value=SimpleNamespace(active_roles=[SimpleNamespace(name='staff',weight=30)],max_role_weight=30)):
+        with patch('tools.role_required.get_current_user',return_value=SimpleNamespace(active_roles=[SimpleNamespace(id=1,name='staff',weight=30)],max_role_weight=30)):
             self.assertEqual(self.client.post('/supplier-orders/api/board/cards',json=dict(title='X',column_id=1)).status_code,403)
 
     def test_migration_creates_seed_columns_and_menu_and_downgrades(self):

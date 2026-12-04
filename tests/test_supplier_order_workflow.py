@@ -20,11 +20,13 @@ class SupplierWorkflowTests(unittest.TestCase):
         return self.client.post('/supplier-orders/groups/1/orders',json=body)
 
     def test_draft_resume_confirm_edit_replace_and_delete(self):
+        from models import SupplierCardEvent
         draft=self.post(draft=True,client_key='test-draft-key-123').json['card']
         self.assertTrue(draft['is_draft']);self.assertIsNone(draft['order_pdf_url'])
         editor=self.client.get('/supplier-orders/groups/1/order-editor').json
         self.assertEqual(editor['card']['id'],draft['id']);self.assertEqual(editor['rows'][0]['stock'],11)
         replay=self.post(draft=True,client_key='test-draft-key-123');self.assertTrue(replay.json['replayed'])
+        self.assertEqual(SupplierCardEvent.query.count(),1)
         self.assertEqual(SupplierBoardCard.query.count(),1)
         response=self.post(card_id=draft['id'],revision=draft['order_revision'])
         self.assertEqual(response.status_code,200);card=response.json['card'];url=card['order_pdf_url'];original=self.client.get(url).data
@@ -33,17 +35,23 @@ class SupplierWorkflowTests(unittest.TestCase):
         self.assertNotEqual(self.client.get(url).data,original);self.assertNotEqual(changed['order_pdf_filename'],card['order_pdf_filename'])
         self.assertEqual([(row['matrix_code'],row['quantity']) for row in changed['order_lines']],[('POD',9)])
         stale=self.post(card_id=card['id'],revision=card['order_revision']);self.assertEqual(stale.status_code,409)
+        self.assertEqual(SupplierCardEvent.query.count(),3)
+        event=SupplierCardEvent.query.order_by(SupplierCardEvent.id.desc()).first()
+        self.assertEqual(event.action,'Ordine confermato e PDF generato')
+        self.assertEqual(event.changes['Prodotti']['dopo'][0]['quantita'],9)
         draft=self.post(card_id=card['id'],revision=changed['order_revision'],draft=True).json['card']
         self.assertIsNone(draft['order_pdf_url']);self.assertEqual(self.client.get(url).status_code,404)
         self.assertEqual(self.client.delete(f"/supplier-orders/api/board/cards/{card['id']}").status_code,200)
         self.assertEqual(SupplierBoardOrderLine.query.count(),0);self.assertEqual(self.client.get(url).status_code,404)
 
     def test_pdf_error_preserves_confirmed_order_and_configuration(self):
+        from models import SupplierCardEvent
         card=self.post().json['card'];url=card['order_pdf_url'];original=self.client.get(url).data
         with patch('tools.supplier_order_pdf.generate_supplier_order_pdf',side_effect=RuntimeError('Failure')):
             with self.assertLogs(level='ERROR'):
                 response=self.post(card_id=card['id'],revision=card['order_revision'],product_details=[dict(matrix_code='COFFEE',supplier_code='NEW',order_description='Changed')])
         self.assertEqual(response.status_code,500);self.assertEqual(self.client.get(url).data,original)
+        self.assertEqual(SupplierCardEvent.query.count(),1)
         self.assertEqual(db.session.get(SupplierBoardCard,card['id']).order_revision,card['order_revision'])
         self.assertEqual(SupplierOrderProductSettings.query.filter_by(group_id=1,matrix_code='COFFEE').first().supplier_code,'V-COFFEE')
 

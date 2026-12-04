@@ -3,7 +3,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/kiosk_overview.css', v=app_version ~ '-supplier1') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ld_modal.css', v=app_version ~ '-supplier1') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/supplier_board.css', v=app_version ~ '-sections6') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/supplier_board.css', v=app_version ~ '-history1') }}">
 {% endblock %}
 {% block content %}
 <section class="ld-page ld-page-standard ld-page-viewport supplier-board-page">
@@ -22,9 +22,12 @@
   <div class="modal-body">
    <div id="supplierCardDetails">
    <label class="form-label" for="supplierCardName">Titolo</label><input class="form-control mb-3" id="supplierCardName" maxlength="200" placeholder="Fornitore e descrizione dell'arrivo">
-   <label class="form-label" for="supplierSearch">Collega un fornitore della Rubrica</label><input class="form-control mb-2" id="supplierSearch" type="search" placeholder="Cerca fornitore"><select id="supplierRegistry" class="form-select mb-3"><option value="">Senza collegamento alla Rubrica</option></select>
+   <label class="form-label" for="supplierSearch">Collega un fornitore della Rubrica</label>
+   <div class="supplier-lookup"><input class="form-control" id="supplierSearch" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="supplierSearchResults" aria-describedby="supplierSearchHint" placeholder="Cerca per nome, codice o partita IVA"><div id="supplierSearchResults" class="supplier-lookup-results" role="listbox" hidden></div></div>
+   <div class="supplier-lookup-help"><small id="supplierSearchHint" role="status"></small><button type="button" class="btn btn-outline-secondary btn-sm" id="supplierClear">Rimuovi collegamento</button></div><input id="supplierRegistry" type="hidden">
    <div class="supplier-card-fields"><div><label class="form-label" for="supplierCardColumn">Colonna</label><select id="supplierCardColumn" class="form-select"></select></div><div><label class="form-label" for="supplierCardDate">Arrivo previsto</label><input class="form-control" type="date" id="supplierCardDate"></div></div>
    <label class="form-label mt-3" for="supplierCardReference">Riferimento ordine / documento</label><input class="form-control mb-3" id="supplierCardReference" maxlength="160">
+   <button id="supplierCardHistory" type="button" class="btn btn-outline-secondary mb-3" hidden>Cronologia</button>
    <a id="supplierCardEditOrder" class="btn btn-info mb-3" hidden>Modifica ordine e PDF</a>
    <button id="supplierCardArrival" class="btn btn-info mb-3" type="button" hidden>Merce arrivata · invia attività</button>
    <div id="supplierCardActivityBadges" class="supplier-card-activity-status mb-3"></div>
@@ -88,11 +91,17 @@
   <div class="modal-footer"><button id="supplierSectionsReload" type="button" class="btn btn-outline-secondary">Aggiorna configurazione</button><button class="btn btn-info" data-bs-dismiss="modal" type="button">Chiudi</button></div>
  </div></div>
 </div>
+<div class="modal fade ld-modal ld-modal-standard" id="supplierHistoryModal" tabindex="-1" aria-labelledby="supplierHistoryTitle" aria-hidden="true"><div class="modal-dialog modal-xl"><div class="modal-content">
+ <div class="modal-header"><h5 class="modal-title" id="supplierHistoryTitle">Cronologia scheda</h5><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+ <div class="modal-body"><p>Le azioni sono registrate dall’attivazione della cronologia. Gli eventi precedenti non sono ricostruiti.</p><div id="supplierHistoryEvents" aria-live="polite"></div><div id="supplierHistoryError" role="alert"></div><button id="supplierHistoryMore" type="button" class="btn btn-outline-secondary" hidden>Carica altre azioni</button></div>
+ <div class="modal-footer"><button type="button" class="btn btn-info" data-bs-dismiss="modal">Torna alla scheda</button></div>
+</div></div></div>
 {% endblock %}
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/supplier_card_lookup.js', v=app_version ~ '-history1') }}"></script>
 <script src="{{ url_for('static', filename='js/supplier_card_fields.js', v=app_version ~ '-external1') }}"></script>
 <script src="{{ url_for('static', filename='js/ld_modal.js', v=app_version ~ '-supplier1') }}"></script>
 <script src="{{ url_for('static', filename='js/supplier_board_sections.js', v=app_version ~ '-sections2') }}"></script>
 <script src="{{ url_for('static', filename='js/supplier_board_arrival.js', v=app_version ~ '-arrival1') }}"></script>
-<script src="{{ url_for('static', filename='js/supplier_board.js', v=app_version ~ '-lots-context1') }}"></script>
+<script src="{{ url_for('static', filename='js/supplier_board.js', v=app_version ~ '-history1') }}"></script>
 {% endblock %}

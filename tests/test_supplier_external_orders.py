@@ -128,6 +128,10 @@ class ExternalOrderTests(unittest.TestCase):
         replaced=self.save(dict(remove_attachment_ids=[first['id']]),files=[('nuovo.png',image())],card=card)
         self.assertEqual(replaced.status_code,200);self.assertEqual(len(replaced.json['card']['attachments']),6)
         self.assertEqual(self.client.get(first['url']).status_code,404)
+        from models import SupplierCardEvent
+        event=SupplierCardEvent.query.filter_by(card_id=card['id']).order_by(SupplierCardEvent.id.desc()).first()
+        self.assertIn('Allegati',event.changes)
+        self.assertEqual(event.changes['Allegati']['dopo'][-1]['nome'],'nuovo.png')
         self.client.delete('/supplier-orders/api/board/cards/'+str(card['id']))
         self.assertEqual(SupplierBoardAttachment.query.count(),0)
 

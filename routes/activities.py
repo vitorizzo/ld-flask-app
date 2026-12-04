@@ -229,8 +229,11 @@ def action(activity_id):
                     if not destination:
                         db.session.rollback()
                         return error('Impossibile spostare la scheda: manca la colonna «Da Caricare».',409)
+                    from tools.supplier_card_history import snapshot, record
+                    before = snapshot(card)
                     card.column_id=destination.id
                     card.order_revision+=1
+                    record(card, 'Spostamento automatico dopo completamento lotti', before, user=current_user)
     except PermissionError as exc: return error(str(exc),403)
     except ValueError as exc: return error(str(exc))
     db.session.commit()
@@ -309,6 +312,8 @@ def arrival():
     if type(payload.get('revision')) is not int or payload['revision']!=card.order_revision: return error('La scheda è cambiata. Riapri il nuovo arrivo.',409)
     body=dict(payload,event_key=key,note=note.strip(),partial=partial,_activity_specs=activity_specs)
     try:
+        from tools.supplier_card_history import snapshot, record
+        before = snapshot(card)
         result=create_arrival(card,body,current_user,received)
         selected_kinds={spec['kind'] for spec in activity_specs} if activity_specs is not None else set(('lots',))
         destination_name='inattesadeilotti' if 'lots' in selected_kinds else 'dacaricare'
@@ -319,6 +324,8 @@ def arrival():
             return error('Impossibile spostare la scheda: manca la colonna «{}».'.format('In Attesa dei lotti' if 'lots' in selected_kinds else 'Da Caricare'),409)
         card.column_id=destination.id
         card.order_revision+=1
+        record(card, 'Merce arrivata' + (' · consegna parziale' if partial else ''), before,
+               dict(snapshot(card), Arrivo=dict(data=received.isoformat(), nota=note.strip())), user=current_user)
         db.session.commit()
     except ValueError as exc: db.session.rollback();return error(str(exc),409)
     except IntegrityError:

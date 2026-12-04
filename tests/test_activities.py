@@ -34,7 +34,7 @@ class ActivityTests(unittest.TestCase):
         names=[Role,User,UserRole,AppPreference,SupplierArrival,OperationalActivity,ActivityTargetRole,ActivityTargetUser,ActivityEvent,ActivityPhoto,ActivityResultRole,ActivityResultUser,ActivityAttachment,ActivityResultNotice,SupplierBoardColumn]
         db.metadata.create_all(db.engine,tables=[model.__table__ for model in names])
         db.session.add_all([Role(id=1,name='Staff',weight=30),Role(id=2,name='Ufficio',weight=40),Role(id=3,name='Altro',weight=30),
-                            Role(id=4,name='Admin',weight=900),Role(id=5,name='Dev',weight=1000),Role(id=6,name='Responsabile',weight=50),Role(id=7,name='Altro ufficio',weight=40),Role(id=10,name='office',weight=40)])
+                            Role(id=4,name='Admin',weight=900),Role(id=5,name='Dev',weight=1000),Role(id=6,name='Responsabile',weight=50),Role(id=7,name='Altro ufficio',weight=40)])
         for user_id,role_id in [(1,4),(2,1),(3,1),(4,3),(5,1),(6,2),(7,5),(8,6),(9,7)]:
             db.session.add(User(id=user_id,name=f'User{user_id}',surname='Test',email=f'test{user_id}@example.invalid',password='test'))
             db.session.add(UserRole(user_id=user_id,role_id=role_id,type='period',valid_from=datetime.now()-timedelta(days=10),valid_until=datetime.now()-timedelta(days=1) if user_id==5 else None))
@@ -65,6 +65,24 @@ class ActivityTests(unittest.TestCase):
         return result.json['arrival_id']
 
     def rows(self): return self.client.get('/activities/api?status=all').json['rows']
+
+    def test_supplier_history_tracks_arrival_and_activity_actor_without_retry_duplicates(self):
+        from models import SupplierCardEvent
+        self.arrival()
+        events=SupplierCardEvent.query.filter_by(card_id=self.card['id']).all()
+        self.assertEqual(sum(event.action.startswith('Attività creata') for event in events),3)
+        arrival=next(event for event in events if event.action=='Merce arrivata')
+        self.assertEqual(arrival.actor_id,1)
+        self.assertEqual(arrival.changes['Colonna']['dopo'],'In Attesa dei lotti')
+        count=len(events)
+        replay=self.client.post('/activities/api/supplier-arrivals',json=self.arrival_body())
+        self.assertEqual(replay.status_code,200,replay.json);self.assertTrue(replay.json['replayed'])
+        self.assertEqual(SupplierCardEvent.query.filter_by(card_id=self.card['id']).count(),count)
+        self.login(2);row=self.rows()[0]
+        response=self.act(row,'claim');self.assertEqual(response.status_code,200,response.json)
+        event=SupplierCardEvent.query.order_by(SupplierCardEvent.id.desc()).first()
+        self.assertTrue(event.action.startswith('Presa in carico'))
+        self.assertEqual(event.actor_id,2);self.assertEqual(event.actor_name,'User2 Test')
 
     def act(self,row,action,note=''):
         return self.client.post(f"/activities/api/{row['id']}/actions",json=dict(action=action,note=note,revision=row['revision']))

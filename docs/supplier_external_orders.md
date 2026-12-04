@@ -1,5 +1,19 @@
 # Bacheca e ordini fornitori esterni
 
+## Ricerca fornitore e cronologia (2026-12-04)
+
+Nella scheda della bacheca, il campo fornitore cerca nella Rubrica mentre si scrive (almeno due caratteri), per nome, codice o partita IVA. I risultati appaiono direttamente sotto il campo: selezionare un risultato per collegarlo. Modificare il testo annulla la selezione precedente; **Rimuovi collegamento** svuota il campo. Il collegamento resta facoltativo. La ricerca scarta le risposte obsolete e supporta frecce, Invio ed Escape.
+
+**Cronologia** nella scheda salvata apre una modale con operatore, data/ora Europe/Rome, azione e dettagli prima/dopo. Tornando alla scheda restano conservati campi, sezioni e allegati non ancora salvati. Gli eventi sono caricati su richiesta, 50 alla volta, e comprendono creazione/modifica/eliminazione, collegamento fornitore, spostamenti, archiviazione/ripristino, pagamento, allegati e sezioni; includono salvataggi bozze, conferme/PDF, arrivi, eventi delle attività direttamente collegate e spostamento automatico al completamento lotti. Modifiche alle definizioni delle sezioni sono registrate sulle schede interessate.
+
+`SupplierCardEvent` conserva un identificatore storico della scheda e nome/ID operatore senza cascade: eliminare una scheda o un account non elimina gli eventi. Non viene ricostruita una cronologia precedente all'attivazione. I salvataggi senza differenze non producono un evento generico di modifica; replay idempotenti, validazioni fallite e rollback non producono azioni persistite. Eventi e modifiche sono nella stessa transazione. Non sono registrate semplici aperture, ricerche o download. Non è prevista una lista UI delle schede eliminate: la cronologia conservata resta consultabile tramite API per ID.
+
+GET `/supplier-orders/api/board/cards/<id>/history?page=1`, protetta dalla stessa policy `office` della bacheca: eventi ordinati dal più recente, `has_more`, data ISO UTC esplicita, dettagli e autore fotografato al momento dell'azione; `private, no-store`. Restituisce 404 per ID inesistenti senza eventi. Nessun contenuto binario di allegati/PDF viene duplicato nel registro. Logger funzionale `supplier_orders`, anche in `main.log`.
+
+Attivazione: aggiornare il codice, applicare `flask --app app db upgrade` fino a `zd2e3f4a5b6c` e riavviare web e worker che eseguono il codice aggiornato. La migrazione usa la compatibilità `create_all` già presente e rifiuta una tabella preesistente incompatibile. Nessuna nuova dipendenza. Il downgrade elimina il registro, quindi va usato soltanto accettando la perdita della cronologia. Asset bacheca `history1`.
+
+Verifiche: 59 test Python fornitori e 83 attività/esiti/albero, quattro suite Node (ricerca, cronologia/lifecycle/errori, configurazione prodotti e cache PWA), AST/Jinja, head Alembic singola e diff check. Test di migrazione su DB isolato (nuovo, ripetizione, conservazione dati, incompatibilità, SQL PostgreSQL offline e downgrade). QA visiva su browser/dispositivo non eseguita in questa sessione. Nessuna modifica al database operativo o deploy.
+
 Le schede manuali e gli ordini esterni consentono titolo, testo **Ordine** facoltativo, riferimento, note generali e **Note da trasmettere** separate. Le note sono memorizzate senza invio automatico. Gli ordini generati conservano editor prodotti e PDF; gli esterni si modificano dalla bacheca.
 
 Da ogni gruppo, **Allega ordine** apre una modale con titolo precompilato e colonna obbligatoria. Il fornitore della Rubrica è facoltativo. Il salvataggio mostra il collegamento alla nuova scheda, senza richiedere quantità o prodotti. Il filtro gruppi cerca subito nome e note senza distinzione fra maiuscole e minuscole, mostra conteggi e conserva la ricerca nella stessa scheda browser anche dopo il ricaricamento.

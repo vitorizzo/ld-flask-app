@@ -1,3 +1,11 @@
+## Ricerca e cronologia schede fornitori (2026-12-04)
+
+- `static/js/supplier_card_lookup.js`: ricerca attiva Rubrica supplier/compact, selezione e validazione ID, reset/cancel, risposte obsolete, rimozione e tastiera. Integrato nella scheda da `supplier_board.js` e `templates/supplier_orders/board.html`, stili in `supplier_board.css` (history1).
+- `SupplierCardEvent` in models.py e migrazione `zd2e3f4a5b6c_supplier_card_history.py`: eventi persistenti con ID scheda storico, titolo, nome/ID autore, UTC, azione e cambiamenti JSON; nessuna cascade da scheda/utente e nessun backfill storico. Riusa supplier_migration_compat.
+- `tools/supplier_card_history.py`: snapshot leggibili e registrazione senza commit autonomi, diff/no-op, logger supplier_orders/main. Chiamato da salvataggi/cancellazione/configurazione sezioni in `routes/supplier_orders.py`, editor bozze/conferma/PDF in `tools/supplier_order_workflow.py`, arrivi/spostamenti automatici in `routes/activities.py` e add_event in `tools/activities.py` per attività direttamente collegate.
+- GET `/supplier-orders/api/board/cards/<id>/history?page=`: stessa policy office, 50 eventi/pagina, has_more e no-store; ID storico consultabile anche dopo eliminazione. `supplier_board.js`: modale Cronologia serializzata con scheda e conservazione dei dati non salvati, paginazione, escaping, errore/retry e generazione richieste.
+- Test: `test_supplier_card_history.py`, `test_supplier_card_lookup.mjs`, `test_supplier_history_ui.mjs` e regressioni ordini/allegati/attività; istruzioni, limiti e attivazione in `docs/supplier_external_orders.md` e `status.md`. Nessuna nuova dipendenza; necessario upgrade Alembic prima dell'uso.
+
 ## Quantità per tipo di pacco (2026-12-01)
 
 - tools/holiday_orders.py: composition_type identifica tipi equivalenti e proposal_data espone type_key; adjust_quantity crea versioni coerenti con preparate, budget, destinazioni e stato approvazione. routes/holiday_orders.py aggiunge quantity all'endpoint workflow esistente; nessun nuovo modello/migrazione.

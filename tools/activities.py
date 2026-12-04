@@ -305,6 +305,14 @@ QUIET_ACTIVITY_ACTIONS = frozenset({'photo_added', 'photo_removed', 'files_added
 def add_event(row, user, action, note=''):
     event=ActivityEvent(actor_id=user.id,action=action,note=note)
     row.events.append(event)
+    if row.arrival_id:
+        from models import SupplierBoardCard
+        from tools.supplier_card_history import record
+        arrival = db.session.get(SupplierArrival, row.arrival_id)
+        card = db.session.get(SupplierBoardCard, arrival.card_id) if arrival and arrival.card_id else None
+        if card:
+            record(card, EVENT_LABELS.get(action, action) + ' · ' + row.title, {},
+                   dict(Attivita=dict(id=row.id, tipo=row.kind, nota=note, stato=row.status)), user=user)
     # Added/removed materials stay in history but don't notify on each intermediate upload.
     if action not in QUIET_ACTIVITY_ACTIONS:
         # Notices share the action transaction; do not flush before idempotency checks.
