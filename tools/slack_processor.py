@@ -14,6 +14,7 @@ from models import SlackConnection, SlackOrder, SlackOrderEvent, DeliveryRoute, 
 from tools.log_utils import get_logger
 from tools.slack_api import SlackAPI, SlackAPIConfig
 from extensions import db
+from tools import customer_order_history  # Register order audit in web and worker processes.
 
 logger = get_logger("slack_processor", level=logging.INFO)
 
@@ -812,6 +813,15 @@ class SlackProcessor:
         db.session.commit()
 
     def _orders_side_effect(self, normalized: dict) -> None:
+        from tools.board_card_history import integration_actor
+        data=normalized.get('data') or {}
+        token=integration_actor.set('Slack · '+str(data['user']) if data.get('user') else 'Integrazione Slack')
+        try:
+            return self._orders_side_effect_impl(normalized)
+        finally:
+            integration_actor.reset(token)
+
+    def _orders_side_effect_impl(self, normalized: dict) -> None:
         trigger = normalized.get("trigger")
         data = normalized.get("data") or {}
 
@@ -1325,6 +1335,7 @@ class SlackProcessor:
                     "ts": message.get("ts") or event.get("message_ts"),
                     "text": self._extract_message_text(message),
                     "attachments": self._extract_file_attachments(message),
+                    "user": (message.get('edited') or {}).get('user'),
                     "previous_text": (event.get("previous_message") or {}).get("text") or "",
                 },
             }

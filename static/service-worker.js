@@ -1,4 +1,4 @@
-const CACHE_NAME = "ldapp-cache-v30";
+const CACHE_NAME = "ldapp-cache-v31";
 const MAX_PUSH_AGE_MS = 10 * 60 * 1000;
 
 function supportedNotificationActions(actions) {
@@ -129,7 +129,7 @@ self.addEventListener("fetch", (event) => {
   if (url.protocol !== "http:" && url.protocol !== "https:") return;
 
   // API interne e manifest: sempre rete, mai cache forzata
-  if (url.pathname === '/supplier-orders' || url.pathname.startsWith('/supplier-orders/') || url.pathname === "/activities" || url.pathname.startsWith("/activities/")) {
+  if (url.pathname === '/supplier-orders' || url.pathname.startsWith('/supplier-orders/') || url.pathname === "/activities" || url.pathname.startsWith("/activities/") || url.pathname === '/kiosk/api/order-history' || /^\/holiday-orders\/api\/board\/cards\/\d+\/history$/.test(url.pathname)) {
     // Role-protected work and photos must never be served from another login's
     // offline cache, including when the network is unavailable.
     event.respondWith(fetch(req, { cache: "no-store" }).catch(() => new Response(

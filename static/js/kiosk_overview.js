@@ -11,6 +11,23 @@ window.kioskState = {
 };
 
 (() => {
+  let historyIds=[], customerHistoryOpen=false, orderModalRequest=0;
+  function setupCardHistory(){
+    const parent=$('#orderModal'),modal=$('#customerHistoryModal'),button=$('#customerHistoryOpen');
+    if(!parent||!modal||!button||!window.BoardCardHistory)return;
+    document.body.appendChild(parent);document.body.appendChild(modal);
+    parent.addEventListener('hidden.bs.modal',()=>{if(!customerHistoryOpen){orderModalRequest++;historyIds=[];button.hidden=true;}});
+    const viewer=window.BoardCardHistory.create({prefix:'customerHistory',url:()=>'/kiosk/api/order-history?ids='+historyIds.join(',')});
+    button.onclick=()=>{
+      if(!historyIds.length||customerHistoryOpen||parent.querySelector('[data-detail-order-status]:disabled'))return;
+      customerHistoryOpen=true;
+      parent.addEventListener('hidden.bs.modal',()=>window.bootstrap.Modal.getOrCreateInstance(modal).show(),{once:true});
+      window.bootstrap.Modal.getOrCreateInstance(parent).hide();
+    };
+    modal.addEventListener('show.bs.modal',()=>document.body.classList.add('board-history-open'));
+    modal.addEventListener('shown.bs.modal',()=>viewer.shown());
+    modal.addEventListener('hidden.bs.modal',()=>{viewer.hidden();document.body.classList.remove('board-history-open');customerHistoryOpen=false;window.bootstrap.Modal.getOrCreateInstance(parent).show();});
+  }
   const API_ALL = "/kiosk/api/board/all?only_active=1&show_closed_today=1";
   const API_ORDER = (id) => `/kiosk/api/order/${id}`;
   const API_ORDER_DELIVERY = (id) => `/kiosk/api/order/${id}/delivery`;
@@ -921,6 +938,8 @@ window.kioskState = {
   }
 
   async function openOrderModal(orderId) {
+    const request=++orderModalRequest;
+    historyIds=[];if($('#customerHistoryOpen'))$('#customerHistoryOpen').hidden=true;
     const body = $("#orderModalBody");
     const title = $("#orderModalTitle");
 
@@ -937,6 +956,8 @@ window.kioskState = {
       const res = await fetch(API_ORDER(orderId), { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if(request!==orderModalRequest)return;
+      historyIds=[data.id];if($('#customerHistoryOpen'))$('#customerHistoryOpen').hidden=false;
 
       if (title) title.textContent = `${data.customer_display || "Ordine"} — ${data.route_name || ""} (${data.status || ""})`;
 
@@ -1068,6 +1089,7 @@ window.kioskState = {
         });
       }
     } catch (err) {
+      if(request!==orderModalRequest)return;
       if (body) body.innerHTML = `<div class="alert alert-danger">Errore caricamento ordine: ${escapeHtml(String(err))}</div>`;
     }
   }
@@ -1381,6 +1403,8 @@ window.kioskState = {
   }
 
   function openGroupModal(vm) {
+    orderModalRequest++;
+    historyIds=[...new Set(vm.orders.map(order=>order.id))];if($('#customerHistoryOpen'))$('#customerHistoryOpen').hidden=false;
     const body = $("#orderModalBody");
     const title = $("#orderModalTitle");
 
@@ -2222,6 +2246,7 @@ window.kioskState = {
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    setupCardHistory();
     start();
   });
 })();

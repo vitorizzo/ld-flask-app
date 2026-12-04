@@ -7,7 +7,7 @@ from flask import Flask
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles
 from extensions import db
-from models import OrderStatus, SlackOrder, SlackOrderEvent
+from models import OrderStatus, SlackOrder, SlackOrderEvent, BoardCardEvent, Role, FunctionAccessPolicy
 from routes import kiosk
 from tools.slack_processor import SlackProcessor
 
@@ -29,14 +29,15 @@ class KioskStatusTests(unittest.TestCase):
         db.init_app(self.app)
         self.app.register_blueprint(kiosk.kiosk_bp)
         self.ctx = self.app.app_context(); self.ctx.push()
-        db.metadata.create_all(db.engine, tables=[OrderStatus.__table__, SlackOrder.__table__, SlackOrderEvent.__table__])
+        db.metadata.create_all(db.engine, tables=[OrderStatus.__table__, SlackOrder.__table__, SlackOrderEvent.__table__, BoardCardEvent.__table__,Role.__table__,FunctionAccessPolicy.__table__])
+        db.session.add(Role(id=3,name='staff',weight=30))
         for index, row in enumerate(initial_rows()):
             db.session.add(OrderStatus(**row, order_index=index))
         self.order = SlackOrder(slack_channel_id='C1', slack_message_ts='1.0', slack_thread_ts='1.0',
                                 customer_display='Cliente', customer_key='cliente', order_date=date.today())
         db.session.add(self.order); db.session.commit()
         self.auth = patch('tools.role_required.get_current_user', return_value=SimpleNamespace(
-            active_roles=[SimpleNamespace(name='staff', weight=30)], max_role_weight=30))
+            id=42,name='Mario',surname='Rossi',active_roles=[SimpleNamespace(id=3,name='staff', weight=30)], max_role_weight=30))
         self.auth.start()
         self.client = self.app.test_client()
 
@@ -80,7 +81,7 @@ class KioskStatusTests(unittest.TestCase):
 
     def test_config_permission_is_checked(self):
         with patch('tools.role_required.get_current_user', return_value=SimpleNamespace(
-                active_roles=[SimpleNamespace(name='viewer', weight=1)], max_role_weight=1)):
+                active_roles=[SimpleNamespace(id=9,name='viewer', weight=1)], max_role_weight=1)):
             response = self.client.put('/kiosk/api/status-config', json={'statuses': initial_rows()})
             self.assertEqual(response.status_code, 403)
 

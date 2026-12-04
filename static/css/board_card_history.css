@@ -1,0 +1,6 @@
+.board-history-modal { z-index: 12110 !important; }
+body.board-history-open .modal-backdrop.show { z-index: 12100 !important; }
+.board-history-event { padding: 1em; margin-bottom: 1em; border: 1px solid var(--ld-brand-accent, #0dcaf0); border-radius: .5em; overflow-wrap: anywhere; }
+.board-history-change { border-top: 1px solid color-mix(in srgb,var(--ld-brand-primary) 30%,var(--ld-surface)); padding-top: .5em; margin-top: .6em; }
+.board-history-change pre { white-space: pre-wrap; overflow-wrap: anywhere; color: inherit; font: inherit; margin: .2em 0 .7em; }
+.board-history-error { color: #b02a37; }

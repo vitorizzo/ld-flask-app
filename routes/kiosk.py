@@ -16,6 +16,8 @@ from tools.order_attachments import local_order_attachment_path
 from tools.order_status_config import validate_status_config, PROTECTED_ORDER_STATUSES
 from tools.role_required import role_required
 from models import SlackOrder, SlackOrderEvent, DeliveryRoute, DeliveryScheduleRule, OrderStatus, RouteOrderBoardEntry
+from tools.board_card_history import history_response
+from models import BoardCardEvent
 
 kiosk_bp = Blueprint("kiosk", __name__, url_prefix="/kiosk")
 logger = get_logger("kiosk", level=logging.INFO)
@@ -876,6 +878,19 @@ def kiosk_api_board(route_id: int):
     if payload is None:
         return jsonify({"error": "route_not_found"}), 404
     return jsonify(payload), 200
+
+
+@kiosk_bp.get('/api/order-history')
+@role_required('staff')
+def customer_card_history():
+    raw=request.args.get('ids','').split(',')
+    if not raw or len(raw)>100 or any(not part.isdecimal() or len(part)>10 or not 0<int(part)<=2147483647 for part in raw):
+        return jsonify(ok=False,error='Seleziona ordini validi (massimo 100).'),400
+    ids=sorted({int(part) for part in raw})
+    known={i for i, in db.session.query(SlackOrder.id).filter(SlackOrder.id.in_(ids))}
+    known.update(i for i, in db.session.query(BoardCardEvent.card_id).filter(BoardCardEvent.board=='customer',BoardCardEvent.card_id.in_(ids)).distinct())
+    if known!=set(ids):return jsonify(ok=False,error='Ordine non trovato.'),404
+    return history_response('customer',ids)
 
 
 @kiosk_bp.get("/api/order/<int:order_id>")

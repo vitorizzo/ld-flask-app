@@ -27,7 +27,6 @@
    <div class="supplier-lookup-help"><small id="supplierSearchHint" role="status"></small><button type="button" class="btn btn-outline-secondary btn-sm" id="supplierClear">Rimuovi collegamento</button></div><input id="supplierRegistry" type="hidden">
    <div class="supplier-card-fields"><div><label class="form-label" for="supplierCardColumn">Colonna</label><select id="supplierCardColumn" class="form-select"></select></div><div><label class="form-label" for="supplierCardDate">Arrivo previsto</label><input class="form-control" type="date" id="supplierCardDate"></div></div>
    <label class="form-label mt-3" for="supplierCardReference">Riferimento ordine / documento</label><input class="form-control mb-3" id="supplierCardReference" maxlength="160">
-   <button id="supplierCardHistory" type="button" class="btn btn-outline-secondary mb-3" hidden>Cronologia</button>
    <a id="supplierCardEditOrder" class="btn btn-info mb-3" hidden>Modifica ordine e PDF</a>
    <button id="supplierCardArrival" class="btn btn-info mb-3" type="button" hidden>Merce arrivata · invia attività</button>
    <div id="supplierCardActivityBadges" class="supplier-card-activity-status mb-3"></div>
@@ -61,7 +60,7 @@
     <div id="supplierCardSectionContents"></div>
    </section>
   </div>
-  <div class="modal-footer"><div id="supplierCardError" class="supplier-card-error" role="alert"></div><button class="btn btn-outline-danger" id="supplierCardDelete" type="button" hidden>Elimina scheda</button><button class="btn btn-outline-secondary" id="supplierCardArchive" type="button" hidden>Archivia</button><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button><button id="supplierCardSave" class="btn btn-info" type="button">Salva scheda</button></div>
+  <div class="modal-footer"><div id="supplierCardError" class="supplier-card-error" role="alert"></div><button id="supplierCardHistory" type="button" class="btn btn-outline-secondary" hidden>Cronologia</button><button class="btn btn-outline-danger" id="supplierCardDelete" type="button" hidden>Elimina scheda</button><button class="btn btn-outline-secondary" id="supplierCardArchive" type="button" hidden>Archivia</button><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button><button id="supplierCardSave" class="btn btn-info" type="button">Salva scheda</button></div>
  </div></div>
 </div>
 <div class="modal fade ld-modal ld-modal-standard supplier-arrival-modal" id="supplierArrivalModal" tabindex="-1" aria-labelledby="supplierArrivalTitle" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">

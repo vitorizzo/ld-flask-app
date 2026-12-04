@@ -10,15 +10,41 @@ from tools.holiday_board_config import column_revision, validate_columns, sectio
 from tools.holiday_fulfillment import save_deliveries, delivery_data, supply_data, move_supply, confirm_all_supplies, package_types
 from html import escape
 from decimal import Decimal
+from copy import deepcopy
 from tools.role_required import role_required
 from tools.holiday_orders import (prepared_count, active_proposal, proposal_data, create_proposal,
                                   approve_proposal, record_progress, requirements, adjust_quantity, add_package)
 from tools.holiday_order_sources import find_sources, get_source
+from tools.board_card_history import record as record_history, history_response
+from models import BoardCardEvent
 
 holiday_orders_bp = Blueprint('holiday_orders', __name__)
 
 
-def card_data(card,waiting_category=None,customer_names=None):
+def history_snapshot(card):
+    if not card.id:return {}
+    data=card_data(card,include_routes=False)
+    names={'title':'Titolo','customer':'Cliente','customer_id':'Collegamento cliente','phone':'Recapito',
+           'holiday':'Festività','reference':'Riferimento','order_text':'Testo ordine','notes':'Note',
+           'is_archived':'Archiviata','proposals':'Proposte e composizioni','quantity':'Quantità pacchi',
+           'prepared_count':'Pacchi preparati','delivered_count':'Pacchi consegnati','completed_on':'Completamento',
+           'deliveries':'Destinazioni','supplies':'Disponibilità prodotti'}
+    result={label:data[key] for key,label in names.items()}
+    column=db.session.get(HolidayOrderColumn,card.column_id)
+    result['Colonna']=column.name if column else None
+    result['Sezioni']={row['name']:row['text'] for row in data['sections']}
+    return deepcopy(result)
+
+
+@holiday_orders_bp.get('/api/board/cards/<int:card_id>/history')
+@role_required('office')
+def card_history(card_id):
+    if db.session.query(HolidayOrderCard.id).filter_by(id=card_id).first() is None and not BoardCardEvent.query.filter_by(board='holiday',card_id=card_id).first():
+        return jsonify(ok=False,error='Scheda non trovata.'),404
+    return history_response('holiday',[card_id])
+
+
+def card_data(card,waiting_category=None,customer_names=None,include_routes=True):
     active = active_proposal(card)
     latest = active or (card.proposals[-1] if card.proposals else None)
     supplies=supply_data(card)
@@ -39,7 +65,7 @@ def card_data(card,waiting_category=None,customer_names=None):
         linked=db.session.query(BusinessRegistry.display_name,BusinessRegistry.source_code).filter_by(id=card.customer_id).first() if card.customer_id else None
     else: linked=customer_names.get(card.customer_id)
     delivery_routes=[]
-    if any(d.method=='delivery' and not d.route_board_entry_id for d in card.deliveries):
+    if include_routes and any(d.method=='delivery' and not d.route_board_entry_id for d in card.deliveries):
         associated=set(db.session.query(DeliveryRouteCustomer.route_id)
             .filter(DeliveryRouteCustomer.registry_id==card.customer_id,DeliveryRouteCustomer.is_active.is_(True)).all()) if card.customer_id else set()
         associated={row[0] for row in associated}
@@ -101,6 +127,7 @@ def dispatch_delivery(card_id,delivery_id):
     if not bot_token:
         return jsonify(ok=False,error='SLACK_BOT_TOKEN mancante: la destinazione non è stata pubblicata.'),503
     appended_detail=None
+    before=history_snapshot(card)
     if not entry:
         from routes.route_orders import _next_delivery_dt
         planned=datetime.combine(delivery.requested_date,route.default_time) if delivery.requested_date else _next_delivery_dt(route)
@@ -125,8 +152,10 @@ def dispatch_delivery(card_id,delivery_id):
         entry.order_note='\n\n'.join(part for part in (entry.order_note,appended_detail) if part)
         delivery.route_board_entry_id=entry.id
         card.revision+=1
+        record_history('holiday',card,'Destinazione inserita in Plancia',before,history_snapshot(card))
         db.session.commit()
 
+    before=history_snapshot(card)
     from routes.route_orders import (_add_attachment_event, _ensure_slack_order,
         _format_order_message, _format_slack_message)
     from tools.order_attachments import post_order_message
@@ -155,6 +184,7 @@ def dispatch_delivery(card_id,delivery_id):
     if entry.sent_at and entry.slack_thread_ts!=ts:
         db.session.add(SlackOrderEvent(order_id=order.id,type='append_text',payload={'text':message,'via':'holiday_package_dispatch'}))
     _add_attachment_event(order,entry.order_attachments or [],via='holiday_package_dispatch')
+    record_history('holiday',card,'Consegna pubblicata in Bacheca',before,history_snapshot(card))
     db.session.commit()
     try:
         from tools.push_notifications import send_order_push_to_staff
@@ -192,6 +222,7 @@ def save_card(card_id=None):
     if card_id and card is None: return jsonify(ok=False, error='Scheda non trovata.'), 404
     if card_id and (type(payload.get('revision')) is not int or payload['revision'] != card.revision):
         return jsonify(ok=False, error='La scheda è cambiata. Aggiorna la bacheca e riaprila.'), 409
+    before=history_snapshot(card) if card_id else {}
     try:
         texts = section_texts(payload)
         values = {}
@@ -238,7 +269,9 @@ def save_card(card_id=None):
             else: card.sections.append(HolidayOrderCardSection(section_id=section_id,content_html=content))
     card.column_id = column_id; card.expected_date = expected_date; card.is_archived = archived
     card.revision = card.revision + 1 if card_id else 1
-    db.session.add(card); db.session.commit()
+    db.session.add(card); db.session.flush()
+    record_history('holiday',card,'Scheda modificata' if card_id else 'Scheda creata',before,history_snapshot(card))
+    db.session.commit()
     return jsonify(ok=True, card=card_data(card)), 200 if card_id else 201
 
 
@@ -283,6 +316,11 @@ def configure_columns():
         existing={c.id:c for c in columns}
         for row in rows:
             column=existing[row['id']] if row['id'] is not None else HolidayOrderColumn()
+            if column.id and (column.name!=row['name'] or column.is_terminal!=row['is_terminal'] or column.order_index!=row['order_index']):
+                for card in HolidayOrderCard.query.filter_by(column_id=column.id).all():
+                    record_history('holiday',card,'Configurazione colonna modificata',
+                        {'Colonna':dict(nome=column.name,finale=column.is_terminal,ordine=column.order_index)},
+                        {'Colonna':dict(nome=row['name'],finale=row['is_terminal'],ordine=row['order_index'])})
             column.name=row['name'];column.order_index=row['order_index'];column.is_terminal=row['is_terminal'];db.session.add(column)
         for column_id in deleted: db.session.delete(existing[column_id])
         db.session.commit()
@@ -303,6 +341,7 @@ def workflow(card_id):
     if type(payload.get('revision')) is not int or payload['revision'] != card.revision:
         return jsonify(ok=False,error='La scheda è cambiata. Aggiorna la bacheca e riaprila.'),409
     if card.is_archived: return jsonify(ok=False,error='Ripristina la scheda prima di procedere.'),409
+    before=history_snapshot(card)
     try:
         action = payload.get('action')
         if action == 'proposal': create_proposal(card, payload)
@@ -316,6 +355,15 @@ def workflow(card_id):
         elif action == 'add_package': add_package(card,payload)
         else: raise ValueError('Operazione non valida.')
         card.revision += 1
+        db.session.flush()
+        labels={'proposal':'Versione proposta creata','approve':'Proposta approvata',
+                'progress':'Preparazione registrata' if payload.get('kind')=='prepared' else 'Consegna registrata','supply':'Passaggio prodotti registrato',
+                'confirm_supplies':'Disponibilità prodotti confermata','quantity':'Quantità pacchi modificata',
+                'add_package':'Pacco aggiunto'}
+        after=history_snapshot(card)
+        note=payload.get('note')
+        if action=='progress' and isinstance(note,str) and note.strip():after['Nota avanzamento']=note.strip()
+        record_history('holiday',card,labels[action],before,after)
         db.session.commit()
     except ValueError as exc:
         db.session.rollback()

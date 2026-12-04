@@ -8,10 +8,11 @@ from sqlalchemy import create_engine, text
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from extensions import db
-from models import (HolidayOrderColumn, HolidayOrderCard, HolidayOrderProposal, HolidayOrderProgress,
+from models import (BoardCardEvent, HolidayOrderColumn, HolidayOrderCard, HolidayOrderProposal, HolidayOrderProgress,
                     HolidayOrderSection, HolidayOrderCardSection, HolidayOrderDelivery,
                     HolidayOrderSupply, HolidayOrderSupplyEvent, BusinessRegistry, Role, FunctionAccessPolicy)
 from routes.holiday_orders import holiday_orders_bp
+from models import DeliveryRoute, DeliveryRouteCustomer, RouteOrderBoardEntry
 import test_supplier_board  # SQLite compiler for the project's JSONB types.
 
 
@@ -21,14 +22,14 @@ class HolidayOrderTests(unittest.TestCase):
         self.app.config.update(TESTING=True,SQLALCHEMY_DATABASE_URI='sqlite://')
         db.init_app(self.app);self.app.register_blueprint(holiday_orders_bp,url_prefix='/holiday-orders')
         self.ctx=self.app.app_context();self.ctx.push()
-        db.metadata.create_all(db.engine,tables=[m.__table__ for m in [Role,FunctionAccessPolicy,BusinessRegistry,HolidayOrderColumn,HolidayOrderCard,HolidayOrderProposal,HolidayOrderProgress,HolidayOrderSection,HolidayOrderCardSection,HolidayOrderDelivery,HolidayOrderSupply,HolidayOrderSupplyEvent]])
+        db.metadata.create_all(db.engine,tables=[m.__table__ for m in [DeliveryRoute,DeliveryRouteCustomer,RouteOrderBoardEntry,BoardCardEvent,Role,FunctionAccessPolicy,BusinessRegistry,HolidayOrderColumn,HolidayOrderCard,HolidayOrderProposal,HolidayOrderProgress,HolidayOrderSection,HolidayOrderCardSection,HolidayOrderDelivery,HolidayOrderSupply,HolidayOrderSupplyEvent]])
         codes=['waiting_products','completed','processing','billing','delivery']
         db.session.add_all([HolidayOrderSection(id=i+1,name=name,code=codes[i],order_index=i) for i,name in enumerate(
             ['In attesa di prodotti','Completati','In lavorazione','Fatturazione','Consegna'])])
         db.session.add(Role(id=1,name='office',weight=40))
         db.session.add_all([HolidayOrderColumn(id=1,name='Da preparare',order_index=0),HolidayOrderColumn(id=2,name='Pronti',order_index=1)])
         db.session.commit()
-        self.user=SimpleNamespace(active_roles=[SimpleNamespace(id=1,name='office',weight=40)],max_role_weight=40)
+        self.user=SimpleNamespace(id=42,name='Mario',surname='Rossi',active_roles=[SimpleNamespace(id=1,name='office',weight=40)],max_role_weight=40)
         self.auth=patch('tools.role_required.get_current_user',return_value=self.user);self.auth.start()
         self.client=self.app.test_client()
 
@@ -438,7 +439,7 @@ class HolidayOrderTests(unittest.TestCase):
         card=self.create().json['card']
         card=self.proposal(card,quantity=60).json['card']
         card=self.workflow(card,'approve',proposal_id=card['proposals'][-1]['id']).json['card']
-        plans=[dict(quantity=20,place=place,method=method,requested_date=day) for place,method,day in
+        plans=[dict(quantity=20,package_type_key=card['package_types'][0]['key'],place=place,method=method,requested_date=day) for place,method,day in
                [('Magazzino','pickup','2026-12-18'),('Sede centrale','delivery','2026-12-20'),('Succursale','delivery','2026-12-21')]]
         response=self.client.put(f"/holiday-orders/api/board/cards/{card['id']}",json=dict(revision=card['revision'],deliveries=plans));self.assertEqual(response.status_code,200,response.json);card=response.json['card']
         self.assertEqual(card['unassigned_count'],0);self.assertEqual(card['expected_date'],'2026-12-18')
@@ -593,7 +594,8 @@ class HolidayOrderTests(unittest.TestCase):
                 self.assertEqual(conn.execute(text('SELECT delivered_count FROM holiday_order_cards')).scalar(),7)
                 from sqlalchemy import inspect
                 for model in [HolidayOrderSupply,HolidayOrderSupplyEvent,HolidayOrderDelivery]:
-                    self.assertEqual({c['name'] for c in inspect(conn).get_columns(model.__tablename__)},set(model.__table__.columns.keys()))
+                    later={'package_type_key','route_board_entry_id'} if model is HolidayOrderDelivery else set()
+                    self.assertEqual({c['name'] for c in inspect(conn).get_columns(model.__tablename__)},set(model.__table__.columns.keys())-later)
                 modules[3].downgrade()
                 self.assertEqual(conn.execute(text('SELECT quantity FROM holiday_order_progress')).scalar(),7)
                 self.assertEqual(conn.execute(text('SELECT expected_date FROM holiday_order_cards')).scalar(),'2026-12-20')

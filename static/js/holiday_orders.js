@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id), esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fields={title:'holidayTitle',phone:'holidayPhone',holiday:'holidayOccasion',reference:'holidayReference',order_text:'holidayText',notes:'holidayNotes'};
  let data={cards:[],columns:[],sections:[]}, editing=null, busy=false, generation=0, dragId=null, workflow, sectionUi, deliveryUi, customerUi, dialogs, generalBaseline;
- let formLocks=[];
+ let formLocks=[],auditUi,auditOpening=false;
  function setFormBusy(value){
   if(value&&!formLocks.length){formLocks=['holidayModal','holidayGeneralModal','holidayProposalModal','holidayHistoryModal','holidayQuantityModal','holidayAddOrderModal','holidayProcurementModal'].flatMap(id=>[...$(id).querySelectorAll('input,textarea,select,button')]).map(el=>[el,el.disabled]);formLocks.forEach(([el])=>el.disabled=true);}
   if(!value){formLocks.forEach(([el,disabled])=>{if(el.isConnected)el.disabled=disabled;});formLocks=[];}
@@ -101,26 +101,31 @@
   finally{busy=false;}
  }
  document.addEventListener('DOMContentLoaded',()=>{
+  auditUi=BoardCardHistory.create({prefix:'holidayAudit',url:()=>'/holiday-orders/api/board/cards/'+editing.id+'/history'});
   customerUi=HolidayCustomer.create({api});
   deliveryUi=HolidayFulfillment.deliveriesEditor({getCard:()=>editing});
   sectionUi=SupplierBoardSections.create({api,getData:()=>data,reload,configure:false,
    cardIds:{supplierCardModal:'holidayModal',supplierCardSave:'holidaySave',supplierCardArchive:'holidayArchive'}});
-  dialogs=HolidayDialogs.create({ids:{detail:'holidayModal',general:'holidayGeneralModal',history:'holidayHistoryModal',proposal:'holidayProposalModal',quantity:'holidayQuantityModal',addOrder:'holidayAddOrderModal',procurement:'holidayProcurementModal'},
+  dialogs=HolidayDialogs.create({ids:{detail:'holidayModal',general:'holidayGeneralModal',history:'holidayHistoryModal',proposal:'holidayProposalModal',quantity:'holidayQuantityModal',addOrder:'holidayAddOrderModal',procurement:'holidayProcurementModal',audit:'holidayAuditModal'},
    canHide(name){
     if(busy)return false;
     if(name==='proposal'&&workflow.isEditing()){if(!window.confirm('Scartare la versione non salvata?'))return false;workflow.cancelDraft();}
     if(name==='addOrder'&&workflow.addOrderDirty()&&!window.confirm('Scartare il nuovo pacco non salvato?'))return false;
     if(name==='quantity'&&workflow.quantityDirty()&&!window.confirm('Scartare la modifica di quantità non salvata?'))return false;
     if(name==='general'&&generalDirty()&&!window.confirm('Scartare le modifiche alla scheda?'))return false;
-    if(name==='detail'&&sectionUi.dirty()){if(!window.confirm('Scartare le modifiche alle sezioni?'))return false;sectionUi.reset(editing);}
+    if(name==='detail'&&sectionUi.dirty()&&!auditOpening){if(!window.confirm('Scartare le modifiche alle sezioni?'))return false;sectionUi.reset(editing);}
     return true;
    },
    onShown(name){
+    if(name==='audit'){auditOpening=false;auditUi.shown();}
+    if(name==='detail')$('holidayAuditOpen').onclick=()=>{if(!busy&&editing){auditOpening=true;dialogs.open('audit');}};
     if(name==='detail'){$('holidaySave').disabled=sectionUi.editing();$('holidaySave').textContent='Salva sezioni';$('holidaySave').onclick=saveSections;$('holidayArchive').disabled=false;$('holidayArchive').onclick=archive;$('holidayEditCard').onclick=()=>{if(canNavigate()){resetGeneral(editing);dialogs.open('general');}};}
     if(name==='general'){$('holidayGeneralSave').disabled=false;$('holidayGeneralSave').textContent=editing?'Salva scheda':'Crea scheda';$('holidayGeneralSave').onclick=saveGeneral;}
     if(['history','proposal','quantity','addOrder'].includes(name))workflow.shown(name);
    },
    onHidden(name){
+    if(name==='audit')auditUi.hidden();
+    if(name==='detail')$('holidayAuditOpen').onclick=null;
     if(name==='detail'){$('holidaySave').onclick=null;$('holidayArchive').onclick=null;$('holidayEditCard').onclick=null;}
     if(name==='general'){customerUi.cancel();$('holidayGeneralSave').onclick=null;resetGeneral(editing);}
     if(['history','proposal','quantity','addOrder'].includes(name))workflow.hidden(name);

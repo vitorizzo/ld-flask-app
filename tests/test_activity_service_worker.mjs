@@ -8,13 +8,13 @@ const context={URL,Response,Request,console,Promise,
  fetch:async(request,options)=>{counts.fetch++;assert.equal(options.cache,'no-store');return new Response('current authorized data')},
 };
 vm.createContext(context);vm.runInContext(fs.readFileSync('static/service-worker.js','utf8'),context);
-for(const path of ['/activities','/activities?activity=1','/activities/api/summary','/activities/api/photos/1','/supplier-orders','/supplier-orders/board','/supplier-orders/api/board','/supplier-orders/api/board/cards/7/attachments/11','/supplier-orders/api/board/cards/7/order-pdf']){
+for(const path of ['/kiosk/api/order-history?ids=1,2','/holiday-orders/api/board/cards/7/history?page=2','/activities','/activities?activity=1','/activities/api/summary','/activities/api/photos/1','/supplier-orders','/supplier-orders/board','/supplier-orders/api/board','/supplier-orders/api/board/cards/7/attachments/11','/supplier-orders/api/board/cards/7/order-pdf']){
  let result;handlers.fetch({request:new Request('https://example.invalid'+path),respondWith:value=>result=value});
  assert.equal(await (await result).text(),'current authorized data');
 }
 assert.equal(counts.cache,0,'Sensitive pages, JSON and photos must not enter Cache Storage');
 context.fetch=async()=>{throw Error('offline')};
-for(const path of ['/activities','/activities/api/photos/1','/supplier-orders/api/board/cards/7/attachments/11','/supplier-orders/board']){
+for(const path of ['/kiosk/api/order-history?ids=1','/holiday-orders/api/board/cards/7/history','/activities','/activities/api/photos/1','/supplier-orders/api/board/cards/7/attachments/11','/supplier-orders/board']){
  let result;handlers.fetch({request:new Request('https://example.invalid'+path),respondWith:value=>result=value});
  const response=await result;assert.equal(response.status,503);assert.match(response.headers.get('Cache-Control'),/no-store/);
  assert.doesNotMatch(await response.text(),/stale/);

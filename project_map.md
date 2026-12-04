@@ -1,3 +1,11 @@
+## Cronologia comune alle tre bacheche (2026-12-04)
+
+- `SupplierCardEvent` esistente conservato; pulsante spostato nel footer di `templates/supplier_orders/board.html`. `BoardCardEvent` in models.py e migrazione `ze3f4a5b6c7d_board_card_history.py`: registro customer/holiday con indice ambito/scheda/id, autore fotografato, UTC, diff JSON e nessuna cascade dalla scheda/utente.
+- `tools/board_card_history.py`: serializzazione, autore LDApp/integrazione e record transazionale. `tools/customer_order_history.py`: mapper listener insert/update/delete SlackOrder e materiali SlackOrderEvent, registrati importando SlackProcessor; contesto autore Slack isolato/reset in tools/slack_processor.py. Copre scritture ORM dei flussi collegati, non SQL diretto.
+- `routes/kiosk.py`: GET `/api/order-history?ids=...&page=...` protetta staff, gruppo fino a 100 ID, retention dopo delete. `routes/holiday_orders.py`: GET `/api/board/cards/<id>/history` office, snapshot indipendenti e log salvataggi/workflow/colonne/dispatch; distinzione Plancia/pubblicazione Bacheca. Nessun backfill storico.
+- `static/js/board_card_history.js`, `static/css/board_card_history.css` e `templates/partials/board_history_modal.html`: viewer condiviso, escaping, paginazione/retry/generazioni. `kiosk_overview.js` gestisce transizione dettaglio/gruppo -> cronologia -> ritorno; `holiday_orders.js` usa HolidayDialogs con vista audit separata da history proposte, preservando sezioni non salvate. Pulsanti nei footer. Asset history2, service-worker v31 esclude le nuove API dalla cache.
+- Test nuovi `test_board_card_history.py/.mjs`, `test_kiosk_history_ui.mjs`, controller pacchi/cache estesi e regressioni esistenti. Deploy, limiti ed esiti in `docs/board_card_history.md` e status.md; necessario upgrade Alembic e riavvio web/worker.
+
 ## Ricerca e cronologia schede fornitori (2026-12-04)
 
 - `static/js/supplier_card_lookup.js`: ricerca attiva Rubrica supplier/compact, selezione e validazione ID, reset/cancel, risposte obsolete, rimozione e tastiera. Integrato nella scheda da `supplier_board.js` e `templates/supplier_orders/board.html`, stili in `supplier_board.css` (history1).
