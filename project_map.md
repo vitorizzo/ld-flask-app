@@ -1,4 +1,5 @@
 ## Etichette — bozza Developer (2026-12-05)
+- La modale di stampa da Prezzi rapidi in `static/css/quick_prices.css` usa z-index 12050, sopra il fondale globale z-index 12040; `templates/search/quick_prices.html` assegna un cache-buster CSS dedicato per rendere immediata la correzione.
 - `tools/product_label_raster.py` prepara il raster 320 dpi ruotato per IPP, con fascia prezzo/pannello riga 4 separati e allineati, bordati 0,5 mm; margine finale 3 mm e testo rientrato 1 mm. Verificato invio diretto IPP; taglio manuale richiede Swipe-To-Cut e conferma prima del job successivo.
 - Modelli Brother P-touch VC-500W inclusi in `config/product_label_templates`, scaricabili tramite route Developer. Anteprima con proporzioni 70 x 25,4 mm e differenza Catalogo/Standard; gli export BIFF8 sono le sorgenti dati gia collegate nei `.lbx` e mantengono i nomi attesi sul NAS.
 

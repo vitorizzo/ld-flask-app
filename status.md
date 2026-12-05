@@ -4107,3 +4107,8 @@ Performance apertura giornata Agenda 2026-06-13:
 - Nei risultati Prezzi rapidi e disponibile Stampa Etichetta. La modale carica i 5 campi della scheda associata alla famiglia; se assente lascia i campi vuoti. Suggerisce Standard/Catalogo tramite le parole chiave e consente di cambiare modello e scegliere 1 o 2 copie.
 - Il submit salva o aggiorna ProductLabel e ProductLabelArticle, poi invia un PNG diretto alla Brother via CUPS lp; errore di stampa mostra che la scheda e stata salvata. Accesso staff/agenti come Prezzi rapidi. Nessuna nuova migrazione.
 - Host e queue stampante configurabili con LABEL_PRINTER_HOST e LABEL_PRINTER_QUEUE (default 192.168.1.125:631 e print). Il taglio resta manuale; 2 copie sono un unico job. Suite di test non eseguite. Deploy non eseguito. git diff check superato.
+
+## Correzione modale stampa etichette (2026-12-05)
+
+- La modale quick-label restava dietro il backdrop Bootstrap: `style.css` imposta il backdrop globale a z-index 12040, mentre la modale non standard rimaneva a 1055. Assegnato z-index 12050 a `.quick-label-modal.modal` e aggiornato il cache-buster del CSS a `prices-label-modal1`.
+- Verifica statica dei livelli CSS e aggiornamento docs; nessun invio di stampa o deploy eseguito.
