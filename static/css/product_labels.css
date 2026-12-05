@@ -13,16 +13,14 @@
 .label-result,.label-queue-row,.label-catalog-row { padding: .8rem 0; border-bottom: 1px solid color-mix(in srgb,var(--ld-text) 25%,transparent); overflow-wrap: anywhere; }
 .label-result button { width: 100%; text-align: left; }
 .label-queue-row input { max-width: 100px; }
-.label-preview { position: relative; width: min(100%,560px); aspect-ratio: 198.5 / 72; overflow: hidden; border: 1px solid #687582; background: #fff; color: #000; font-family: Arial,sans-serif; }
-.label-preview::before { content: ""; position: absolute; left: 1%; top: 0; width: 86.6%; height: 66.7%; background: #ce1720; }
+.label-preview { position: relative; container-type: inline-size; width: min(100%,560px); aspect-ratio: 198.5 / 72; overflow: hidden; background: #fff; color: #000; font-family: Arial,sans-serif; }
 .label-preview-line { position: absolute; z-index: 1; left: 2%; width: 84%; height: 27.8%; display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: "Gill Sans Ultra Bold Condensed", "Arial Narrow", sans-serif; font-size: clamp(.55rem,2.1vw,12pt); line-height: 1; }
-.label-preview--catalogo .label-preview-line:not(.label-preview-line--4) { color: #fff; }
-.label-preview--normale .label-preview-line:not(.label-preview-line--4) { color: #000; }
+.label-preview-line:not(.label-preview-line--4) { color: #000; }
 .label-preview-line--1 { top: 0; left: 3%; }
 .label-preview-line--2 { top: 19.45%; }
 .label-preview-line--3 { top: 38.9%; }
-.label-preview-line--4 { z-index: 2; top: 2.8%; right: 1%; left: auto; width: 11.1%; height: 94.4%; justify-content: center; writing-mode: vertical-rl; text-orientation: mixed; font-family: "Berlin Sans FB Demi", Arial, sans-serif; font-size: clamp(.58rem,2.5vw,20pt); }
-.label-preview-price { position: absolute; z-index: 1; left: 1%; top: 66.7%; width: 85.6%; height: 30.5%; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-family: "Rockwell Extra Bold", Rockwell, Georgia, serif; font-size: clamp(.8rem,3vw,22pt); }
+.label-preview-line--4 { z-index: 2; top: 2.8%; right: 2.86%; left: auto; box-sizing: border-box; width: 13.36%; height: 94.4%; justify-content: center; background: #ce1720; border: max(1px,1.43cqw) solid #000; writing-mode: vertical-rl; text-orientation: mixed; font-family: "Berlin Sans FB Demi", Arial, sans-serif; font-size: clamp(.58rem,2.5vw,20pt); }
+.label-preview-price { position: absolute; z-index: 1; left: 1%; top: 66.7%; box-sizing: border-box; width: 82.7%; height: 30.5%; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; background: #ce1720; border: max(1px,1.43cqw) solid #000; color: #000; font-family: "Rockwell Extra Bold", Rockwell, Georgia, serif; font-size: clamp(.8rem,3vw,22pt); }
 .labels-help { font-size: .85em; margin-top: .75rem; }
 .labels-catalog { margin-top: 2rem; }
 .labels-catalog summary { padding: .75rem 0; cursor: pointer; }

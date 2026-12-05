@@ -42,6 +42,12 @@ I due `.lbx.zip` in `docs/transport` sono archivi ZIP contenenti i modelli nativ
 
 I modelli mantengono la sorgente dati gia configurata: `\\NAS-GALASSIA\discorete\Etichette\XLS_Export\Layout_Catalogo.xls` e `...\Layout_Normale.xls`, foglio `Foglio1$`. Gli export dell'app usano quegli stessi nomi, foglio e intestazioni, e ripetono ogni record per il numero copie. Per usare l'unione preimpostata, salva il download `.xls` nella cartella di rete indicata; in alternativa apri il `.lbx` e collega manualmente l'export scaricato in P-touch Editor. L'anteprima web riproduce proporzioni, blocchi colore, orientamento della riga 4 e contrasto delle due varianti, ma i font locali e il driver possono modificare la resa. Non e stata certificata una stampa fisica.
 
+## Prova raster e correzione layout
+
+`tools/product_label_raster.py` disegna i campi su una pagina PNG a 320 dpi per la VC-500W, poi ruota il raster in coordinate IPP portrait: la prova ha mostrato che cambiare `orientation-requested` da 4 a 5 non cambia il risultato, mentre ruotare i pixel come reverse-landscape produce l'orientamento corretto. La variante grafica richiesta ha area superiore bianca, fascia prezzo inferiore rossa, pannello laterale riga 4 rosso, testo nero e bordo nero da 1 mm sulle due aree rosse. La grafica termina 2 mm prima del bordo di taglio; il supporto fisico resta lungo 70 mm.
+
+La stampante IPP espone `finishings-supported=none`. Brother documenta il taglio manuale tramite Swipe-To-Cut per la stampa da computer; il taglio automatico e' disponibile soltanto nell'app mobile Color Label Editor. La stampa diretta da LDApp non e' ancora integrata. Per evitare invii mentre l'operatore taglia, il futuro flusso deve inviare una copia per volta e attendere la conferma manuale prima della successiva.
+
 ## Implementazione e verifiche
 
 - Sei modelli in models.py; migrazione `zg5b6c7d8e9f_product_labels_draft.py` dopo zf4a5b6c7d8e, compatibile con tabelle create da create_all e seed idempotente. Downgrade elimina le nuove tabelle e i relativi dati: usarlo solo prima dell'uso operativo o dopo backup.

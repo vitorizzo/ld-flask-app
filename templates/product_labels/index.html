@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Etichette — bozza{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static',filename='css/product_labels.css',v=app_version ~ '-labels2') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static',filename='css/product_labels.css',v=app_version ~ '-labels3') }}">{% endblock %}
 {% block content %}
 <section class="product-labels ld-page-standard" data-labels data-url="{{ url_for('product_labels.index') }}" data-search="{{ url_for('developer.quick_prices_data') }}">
  <header><span>Developer · Bozza</span><h1>Etichette</h1><p>Prepara le etichette e scarica i file per il programma di stampa.</p></header>
@@ -17,7 +17,7 @@
     <label for="labelCopies">Copie</label><input id="labelCopies" name="copies" class="form-control" type="number" min="1" max="999" step="1" value="1" required>
     <label for="labelLayout">Layout</label><select id="labelLayout" name="layout" class="form-select"><option value="auto">Automatico dalle parole chiave</option><option value="catalogo">Catalogo LD</option><option value="normale">Standard</option></select>
     <button class="btn btn-outline-secondary" type="button" data-label-classify>Verifica layout</button><p data-label-classification></p>
-    <h3>Anteprima layout 25 mm</h3><div data-label-preview></div><p class="labels-help">Anteprima proporzionata ai modelli Brother VC-500W; i caratteri installati e il driver possono cambiare gli spazi effettivi.</p>
+    <h3>Anteprima layout 25 mm</h3><div data-label-preview></div><p class="labels-help">Prova grafica: parte alta bianca, fascia inferiore e misura laterale rosse con bordo nero da 1 mm. Grafica rientrata di 2 mm dal lato del taglio.</p>
     <button class="btn btn-info" type="submit" data-label-save>Salva etichetta e aggiungi alla lista</button>
     </fieldset>
    </form>
@@ -37,4 +37,4 @@
  </details>
 </section>
 {% endblock %}
-{% block extra_js %}<script src="{{ url_for('static',filename='js/product_labels.js',v=app_version ~ '-labels2') }}"></script>{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static',filename='js/product_labels.js',v=app_version ~ '-labels3') }}"></script>{% endblock %}
