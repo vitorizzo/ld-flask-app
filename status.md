@@ -1,3 +1,8 @@
+## 2026-12-05 - Contrasto input Prezzi rapidi
+
+- Corretto testo bianco sul campo bianco: i token globali usano superficie bianca e testo bianco per superfici diverse, quindi non erano una coppia adatta all'input. Campo e stato focus ora hanno testo/cursore scuri, sfondo bianco e placeholder leggibile. CSS limitato alla pagina prezzi e cache key prices-contrast2.
+- Verifica della cascata CSS e diff check. Modifica isolata per deploy immediato con aggiornamento codice/riavvio web, nessuna migrazione o modifica dati. Commit/push separato prima della bozza etichette richiesta dall'utente.
+
 ## 2026-12-05 - Diagnosi operativa listino 3 assente da MatrixWS
 
 - Controlli read-only su produzione e risposta nuova Matrix 500004/1 versione 20260001 ditta1. DB: 12.404 articoli, zero prezzo_3 valorizzati, 12.194 prezzi legacy presenti e 210 privi di entrambi. Codice operativo e064e7b. Il widget legge gli stessi valori del resolver centrale, senza causarne l'assenza.

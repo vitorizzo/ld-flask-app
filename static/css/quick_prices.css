@@ -1,6 +1,7 @@
 .quick-prices { max-width: 860px; margin: 0 auto; color: var(--ld-text); background: var(--ld-surface-muted); border-radius: var(--ld-radius); font-size: calc(var(--ld-base-font-size) * var(--ld-ui-scale, 1)); }
-.quick-prices .form-control { background: var(--ld-surface); color: var(--ld-text); border-color: color-mix(in srgb, var(--ld-text) 45%, transparent); }
-.quick-prices .form-control::placeholder { color: var(--ld-text-muted); }
+.quick-prices .form-control,
+.quick-prices .form-control:focus { background: #fff; color: #212529; caret-color: #212529; border-color: #687582; }
+.quick-prices .form-control::placeholder { color: #59636d; opacity: 1; }
 .quick-prices .btn { --bs-btn-color: var(--ld-text); --bs-btn-border-color: var(--ld-text-muted); --bs-btn-hover-bg: var(--ld-brand-accent); --bs-btn-hover-color: var(--ld-brand-primary); --bs-btn-hover-border-color: var(--ld-brand-accent); }
 .quick-prices__detail, .quick-prices__code, .quick-prices__note, .quick-prices__price small { color: var(--ld-text-muted); }
 .quick-prices__header, .quick-prices__search, .quick-prices__meta, .quick-prices__pagination { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }

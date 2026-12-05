@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Prezzi rapidi{% endblock %}
 {% block manifest %}{% if not trial %}<link rel="manifest" href="{{ url_for('static', filename='quick-prices-manifest.json') }}"><meta name="apple-mobile-web-app-title" content="Prezzi LD">{% else %}{{ super() }}{% endif %}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/quick_prices.css', v=app_version ~ '-prices1') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/quick_prices.css', v=app_version ~ '-prices-contrast2') }}">{% endblock %}
 {% block content %}
 <section class="quick-prices ld-page-standard" data-quick-prices data-url="{{ url_for('developer.quick_prices_data' if trial else 'search.quick_prices_data') }}">
   <header class="quick-prices__header">{% if trial %}<span class="badge text-bg-secondary">Developer · Prova</span><a href="{{ url_for('developer.dashboard') }}">Dashboard Developer</a>{% else %}<span>Prezzi rapidi</span><a href="{{ url_for('home') }}">Home LDApp</a>{% endif %}</header>
