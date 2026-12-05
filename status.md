@@ -4099,4 +4099,11 @@ Performance apertura giornata Agenda 2026-06-13:
 
 ## Etichetta ridotta per tolleranza taglio (2026-12-05)
 - Renderer e anteprima scalano uniformemente al 95% e centrano la grafica sul formato nastro invariato (70 x 25,4 mm), aumentando il margine su tutti i lati senza deformare il layout.
-- Campione inviato alla Brother: richiesta IPP print-8; verifica fisica in attesa. Cache asset etichette aggiornata a labels6.
+- Campione inviato alla Brother: richiesta IPP print-8; utente riferisce che la riduzione non si nota; verifica fisica non superata. Cache asset etichette aggiornata a labels7.
+
+
+## Stampa etichette da Prezzi rapidi (2026-12-05)
+- Prezzo ridotto da 22 a 21 pt nel renderer e nell anteprima.
+- Nei risultati Prezzi rapidi e disponibile Stampa Etichetta. La modale carica i 5 campi della scheda associata alla famiglia; se assente lascia i campi vuoti. Suggerisce Standard/Catalogo tramite le parole chiave e consente di cambiare modello e scegliere 1 o 2 copie.
+- Il submit salva o aggiorna ProductLabel e ProductLabelArticle, poi invia un PNG diretto alla Brother via CUPS lp; errore di stampa mostra che la scheda e stata salvata. Accesso staff/agenti come Prezzi rapidi. Nessuna nuova migrazione.
+- Host e queue stampante configurabili con LABEL_PRINTER_HOST e LABEL_PRINTER_QUEUE (default 192.168.1.125:631 e print). Il taglio resta manuale; 2 copie sono un unico job. Suite di test non eseguite. Deploy non eseguito. git diff check superato.

@@ -110,12 +110,18 @@ def render_label_png(label, layout='normale'):
         text = str(label.get(key) or '')
         if not text:
             continue
+        if layout == 'catalogo':
+            draw.rectangle((text_left, y, text_right - px(0.5), y + px(4.55)),
+                           fill=RED, outline=BLACK, width=border)
         font = _fit_font(draw, text, px(12 * 25.4 / 72), text_right - px(1.5), 'gill', px(7 * 25.4 / 72))
-        draw.text((text_left, y), text, font=font, fill=BLACK)
+        if layout == 'catalogo':
+            _draw_shadowed(draw, (text_left + px(0.35), y), text, font, max(1, px(0.2)))
+        else:
+            draw.text((text_left + px(0.35), y), text, font=font, fill=BLACK)
 
     price = _price_text(label.get('prezzo', ''))
     price_draw = ImageDraw.Draw(page)
-    price_font = _fit_font(price_draw, price, px(22 * 25.4 / 72), price_right - price_left - 2 * border - px(2), 'rockwell', px(14 * 25.4 / 72))
+    price_font = _fit_font(price_draw, price, px(21 * 25.4 / 72), price_right - price_left - 2 * border - px(2), 'rockwell', px(14 * 25.4 / 72))
     bbox = price_draw.textbbox((0, 0), price, font=price_font)
     text_width, text_height = bbox[2] - bbox[0], bbox[3] - bbox[1]
     price_x = price_left + (price_right - price_left - text_width) // 2

@@ -25,3 +25,9 @@ GET `/developer/prezzi-rapidi/dati?q=...&page=...`: risposte `no-store`; service
 Attivazione: aggiornare il codice, eseguire `flask --app app db upgrade` fino a `zf4a5b6c7d8e` e riavviare il web. La migrazione aggiunge soltanto la voce al menu Developer tramite il ruolo DB, è idempotente e non modifica i prezzi. Nessun deploy o upgrade del DB operativo eseguito da Codex.
 
 Verifiche: 7 test Python dedicati più 5 regressioni listini, suite Node ricerca e service worker, sintassi e parsing template. Il tentativo di QA visiva con template/base/CSS/JS reali a 320/430/1440 px è rimasto bloccato dall'avvio di Edge headless (GPU process unusable); nessun risultato visivo certificato. Da verificare sui terminali reali: resa Windows/Android/iPhone, permessi/selezione fotocamera, lettura barcode e tempi di risposta sul catalogo operativo.
+
+
+## Stampa etichette dalla ricerca
+- Ogni risultato della pagina operativa ha Stampa Etichetta. La modale recupera le righe salvate per famiglia articolo; se non trova una scheda, lascia vuote le righe per la compilazione. Il modello predefinito usa le parole chiave del catalogo, ma l'operatore puo scegliere Standard o Catalogo.
+- Il submit aggiorna la scheda condivisa, associa l'articolo selezionato e invia 1 o 2 copie alla Brother tramite CUPS/IPP. I campi sono validati prima del salvataggio; se la stampante rifiuta il job, l'etichetta rimane comunque salvata e la modale mostra l'errore.
+- Accesso con la stessa policy staff/agenti dei Prezzi rapidi. La stampa usa LABEL_PRINTER_HOST e LABEL_PRINTER_QUEUE; il taglio resta manuale.

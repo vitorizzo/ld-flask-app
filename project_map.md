@@ -2354,3 +2354,9 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 ## Stampa diretta etichette VC-500W
 - tools/product_label_raster.py crea il PNG a 320 dpi e lo ruota per IPP. Layout corrente: grafica completa scalata uniformemente al 95% e centrata nel formato nastro 70 x 25,4 mm; bordi condivisi una sola volta da 0,5 mm, testo bianco con ombra nera sulle aree rosse; font impostati come nel modello P-touch con fallback se non presenti sul server.
 - I font Gill Sans Ultra Bold Condensed, Berlin Sans FB Demi e Rockwell Extra Bold non risultano installati sul server Ubuntu; al momento il raster diretto usa DejaVu equivalenti approssimativi. Dettagli e limiti in docs/product_labels.md.
+
+
+## Stampa etichetta da Prezzi rapidi
+- routes/search.py espone GET/POST etichette ai ruoli staff/agenti; tools/quick_price_labels.py riusa ProductLabel, ProductLabelArticle e le parole chiave, salva la scheda al submit e invia il raster a CUPS tramite lp.
+- templates/search/quick_prices.html, static/js/quick_prices.js e static/css/quick_prices.css aggiungono pulsante, modale modificabile, anteprima, copie 1/2 e modello Standard/Catalogo. Prezzo renderer/preview 21 pt.
+- Configurazione stampante via LABEL_PRINTER_HOST e LABEL_PRINTER_QUEUE, con default corrispondenti alla Brother VC-500W verificata. Il taglio resta manuale.

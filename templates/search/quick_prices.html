@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
 {% block title %}Prezzi rapidi{% endblock %}
 {% block manifest %}{% if not trial %}<link rel="manifest" href="{{ url_for('static', filename='quick-prices-manifest.json') }}"><meta name="apple-mobile-web-app-title" content="Prezzi LD">{% else %}{{ super() }}{% endif %}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/quick_prices.css', v=app_version ~ '-prices-contrast2') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/quick_prices.css', v=app_version ~ '-prices-contrast3') }}">{% if not trial %}<link rel="stylesheet" href="{{ url_for('static', filename='css/product_labels.css', v=app_version ~ '-labels7') }}">{% endif %}{% endblock %}
 {% block content %}
-<section class="quick-prices ld-page-standard" data-quick-prices data-url="{{ url_for('developer.quick_prices_data' if trial else 'search.quick_prices_data') }}">
+<section class="quick-prices ld-page-standard" data-quick-prices data-url="{{ url_for('developer.quick_prices_data' if trial else 'search.quick_prices_data') }}"{% if not trial %} data-label-url="{{ url_for('search.quick_price_label', code='__CODE__') }}"{% endif %}>
   <header class="quick-prices__header">{% if trial %}<span class="badge text-bg-secondary">Developer · Prova</span><a href="{{ url_for('developer.dashboard') }}">Dashboard Developer</a>{% else %}<span>Prezzi rapidi</span><a href="{{ url_for('home') }}">Home LDApp</a>{% endif %}</header>
   {% if not trial %}{% include 'search/_quick_prices_install.html' %}{% endif %}
   <h1>Che prezzo cerchi?</h1><p>Nome, codice articolo o barcode.</p>
@@ -20,10 +20,32 @@
   <div class="quick-prices__pagination"><button type="button" class="btn btn-outline-secondary" data-price-prev hidden>Precedenti</button><span data-price-page></span><button type="button" class="btn btn-outline-secondary" data-price-next hidden>Successivi</button><button type="button" class="btn btn-outline-secondary" data-price-retry hidden>Riprova</button></div>
   <p class="quick-prices__note">Prezzi del listino associato al tuo profilo. La ricerca comprende anche gli articoli senza giacenza.</p>
 </section>
+{% if not trial %}
+<div class="modal fade quick-label-modal" id="quickLabelModal" tabindex="-1" aria-labelledby="quickLabelTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><div><h2 class="modal-title fs-5" id="quickLabelTitle">Stampa etichetta</h2><p class="mb-0" data-quick-label-article></p></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+      <form id="quick-label-form" novalidate>
+        <div class="modal-body">
+          <div class="quick-label-preview-wrap"><div data-quick-label-preview></div></div>
+          <div class="quick-label-fields">
+            {% for i in range(1,5) %}<div><label for="quickLabelLine{{ i }}">Riga {{ i }}</label><input id="quickLabelLine{{ i }}" name="riga_{{ i }}" class="form-control" maxlength="255"></div>{% endfor %}
+            <div><label for="quickLabelPrice">Prezzo</label><input id="quickLabelPrice" name="prezzo" class="form-control" inputmode="decimal" required></div>
+            <div><label for="quickLabelCopies">Copie</label><select id="quickLabelCopies" name="copies" class="form-select"><option value="1">1 copia</option><option value="2">2 copie</option></select></div>
+            <div><label for="quickLabelLayout">Modello</label><select id="quickLabelLayout" name="layout" class="form-select"><option value="normale">Standard</option><option value="catalogo">Catalogo</option></select></div>
+          </div>
+          <div class="quick-label-status" data-quick-label-status role="status" aria-live="polite"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button><button type="submit" class="btn btn-info" data-quick-label-submit disabled>Stampa</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 {% block extra_js %}
 {% if not trial %}<script src="{{ url_for('static', filename='js/quick_prices_install.js', v=app_version ~ '-prices-home1') }}"></script>{% endif %}
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="{{ url_for('static', filename='js/scanner.js', v=app_version ~ '-barcode-choice2') }}"></script>
-<script src="{{ url_for('static', filename='js/quick_prices.js', v=app_version ~ '-prices1') }}"></script>
+<script src="{{ url_for('static', filename='js/quick_prices.js', v=app_version ~ '-prices2') }}"></script>
 {% endblock %}

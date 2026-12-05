@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 import re
 
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from flask import Blueprint, current_app, render_template, jsonify, request, abort, url_for, redirect, Response
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
@@ -67,6 +67,42 @@ def quick_prices():
 def quick_prices_data():
     from tools.quick_prices import quick_prices_response
     return quick_prices_response()
+
+
+@search_bp.route('/prezzi-rapidi/etichette/<path:code>', methods=['GET', 'POST'])
+@login_required
+@role_required('staff', roles=['agente', 'agent'])
+def quick_price_label(code):
+    from tools.quick_price_labels import (
+        LabelConflict, LabelPrinterError, print_label, quick_label_data, save_label,
+    )
+    if request.method == 'GET':
+        return jsonify(quick_label_data(code))
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error='Dati etichetta non validi.'), 400
+    try:
+        saved = save_label(code, data)
+    except LabelConflict as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)), 409
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)), 400
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify(error='La scheda è stata aggiornata da un altro operatore. Riaprila e riprova.'), 409
+    logger.info('Stampa etichetta richiesta user=%s code=%s layout=%s copie=%s',
+                current_user.id, code, saved['layout'], saved['copies'])
+    try:
+        job = print_label(saved['values'], saved['layout'], saved['copies'], code)
+    except LabelPrinterError as exc:
+        logger.error('Etichetta salvata ma stampa fallita user=%s code=%s error=%s',
+                     current_user.id, code, exc)
+        return jsonify(error=f'Etichetta salvata, ma la stampa non è partita: {exc}',
+                       saved=True, revision=saved['revision']), 502
+    return jsonify(ok=True, saved=True, revision=saved['revision'], layout=saved['layout'],
+                   copies=saved['copies'], matches=saved['matches'], job=job)
 
 
 @search_bp.get('/prezzi-rapidi/collegamento.url')
