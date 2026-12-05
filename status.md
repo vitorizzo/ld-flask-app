@@ -4095,3 +4095,8 @@ Performance apertura giornata Agenda 2026-06-13:
 - Margine finale portato a 4 mm; il testo parte a 3,4 mm dal bordo iniziale, 2 mm più avanti rispetto al primo campione. Prezzo e pannello riga 4 condividono una singola linea nera da 0,5 mm.
 - Testi nelle aree rosse bianchi con ombreggiatura nera; font/dimensioni richiesti in anteprima e raster: Gill Sans Ultra Bold Condensed 12 pt, Berlin Sans FB Demi 20 pt, Rockwell Extra Bold 22 pt.
 - Verifica font server: i tre font commerciali non sono installati su Ubuntu. Il raster diretto usa fallback DejaVu Sans Condensed Bold / DejaVu Sans Bold / DejaVu Serif Bold; per una resa identica servono i font con licenza sul server. Campione corretto inviato alla Brother: richiesta IPP print-7; verifica fisica in attesa.
+
+
+## Etichetta ridotta per tolleranza taglio (2026-12-05)
+- Renderer e anteprima scalano uniformemente al 95% e centrano la grafica sul formato nastro invariato (70 x 25,4 mm), aumentando il margine su tutti i lati senza deformare il layout.
+- Campione inviato alla Brother: richiesta IPP print-8; verifica fisica in attesa. Cache asset etichette aggiornata a labels6.

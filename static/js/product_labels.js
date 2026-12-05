@@ -39,8 +39,10 @@
     sample.className = `label-preview label-preview--${layout === 'catalogo' ? 'catalogo' : 'normale'}`;
     sample.setAttribute('role', 'img');
     sample.setAttribute('aria-label', `Etichetta Brother 25 mm, layout ${layout === 'catalogo' ? 'Catalogo LD' : 'Standard'}`);
-    fields.slice(0, 4).forEach((key, index) => sample.append(node('div', data[key] || '\u00a0', `label-preview-line label-preview-line--${index + 1}`)));
-    sample.append(node('strong', data.prezzo ? `€ ${data.prezzo}` : 'Prezzo da inserire', 'label-preview-price'));
+    const artwork = node('div', '', 'label-preview-artwork');
+    fields.slice(0, 4).forEach((key, index) => artwork.append(node('div', data[key] || '\u00a0', `label-preview-line label-preview-line--${index + 1}`)));
+    artwork.append(node('strong', data.prezzo ? `€ ${data.prezzo}` : 'Prezzo da inserire', 'label-preview-price'));
+    sample.append(artwork);
   }
   function fill(data) {
     fields.forEach(key => { editor.elements.namedItem(key).value = data[key] ?? ''; });

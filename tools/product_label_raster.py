@@ -136,6 +136,15 @@ def render_label_png(label, layout='normale'):
         page.paste(text_layer, (rail_left + border,
                                 border + (rail_height - text_layer.height) // 2), text_layer)
 
+    # Keep the artwork inside the stock by scaling it uniformly and centering
+    # it on the unchanged 70 x 25.4 mm page.
+    artwork_size = (round(width * 0.95), round(height * 0.95))
+    artwork = page.resize(artwork_size, Image.Resampling.LANCZOS)
+    inset_page = Image.new('RGB', (width, height), WHITE)
+    inset_page.paste(artwork, ((width - artwork.width) // 2,
+                               (height - artwork.height) // 2))
+    page = inset_page
+
     # The printer's roll is portrait in IPP coordinates; rotate the raster so
     # the 70 mm artwork reads left-to-right after it exits the printer.
     portrait = page.transpose(Image.Transpose.ROTATE_270)

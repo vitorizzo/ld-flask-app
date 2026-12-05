@@ -14,6 +14,7 @@
 .label-result button { width: 100%; text-align: left; }
 .label-queue-row input { max-width: 100px; }
 .label-preview { position: relative; container-type: inline-size; width: min(100%,560px); aspect-ratio: 198.5 / 72; overflow: hidden; background: #fff; color: #000; font-family: Arial,sans-serif; }
+.label-preview-artwork { position: absolute; inset: 0; transform: scale(.95); transform-origin: center; }
 .label-preview-line { position: absolute; z-index: 1; left: 4.9%; width: 77.45%; height: 27.8%; display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: "Gill Sans Ultra Bold Condensed", "Arial Narrow", sans-serif; font-size: 12pt; font-weight: 900; line-height: 1; }
 .label-preview-line:not(.label-preview-line--4) { color: #000; }
 .label-preview-line--1 { top: 0; }
