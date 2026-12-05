@@ -53,6 +53,7 @@ def _compute_app_version(base_path):
         os.path.join("static", "js"),
         os.path.join("static", "service-worker.js"),
         os.path.join("static", "manifest.json"),
+        os.path.join("static", "quick-prices-manifest.json"),
     ]
     ignored_dirs = {"__pycache__", ".git", ".pytest_cache", "venv", ".venv"}
 
@@ -150,7 +151,7 @@ def create_app():
     @app.after_request
     def configure_response_cache(response):
         if request.endpoint == "static":
-            if request.path.endswith("/manifest.json"):
+            if request.path.endswith("/manifest.json") or request.path.endswith("/quick-prices-manifest.json"):
                 # Il manifest mantiene intenzionalmente un URL stabile per
                 # consentire l'aggiornamento automatico dei WebAPK installati.
                 # Deve quindi essere sempre rivalidato, anche se l'URL storico

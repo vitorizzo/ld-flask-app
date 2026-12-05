@@ -52,6 +52,35 @@ logger = get_logger('search')
 
 search_bp = Blueprint('search', __name__, template_folder='../templates')
 
+
+@search_bp.get('/prezzi-rapidi')
+@login_required
+@role_required('staff', roles=['agente', 'agent'])
+def quick_prices():
+    from tools.quick_prices import render_quick_prices
+    return render_quick_prices()
+
+
+@search_bp.get('/prezzi-rapidi/dati')
+@login_required
+@role_required('staff', roles=['agente', 'agent'])
+def quick_prices_data():
+    from tools.quick_prices import quick_prices_response
+    return quick_prices_response()
+
+
+@search_bp.get('/prezzi-rapidi/collegamento.url')
+@login_required
+@role_required('staff', roles=['agente', 'agent'])
+def quick_prices_shortcut():
+    target = url_for('search.quick_prices', _external=True)
+    response = Response('[InternetShortcut]\r\nURL=' + target + '\r\n',
+                        content_type='application/octet-stream')
+    response.headers['Content-Disposition'] = 'attachment; filename="Prezzi LD.url"'
+    response.headers['Cache-Control'] = 'no-store'
+    logger.info('Download collegamento prezzi rapidi user=%s', current_user.id)
+    return response
+
 PRODUCT_IMAGE_PLATFORMS = {
     "prestashop": {"label": "Prestashop", "enabled": True, "icon": "fa-solid fa-store"},
     "poleepo": {"label": "Poleepo", "enabled": True, "icon": "fa-solid fa-cloud-arrow-up"},

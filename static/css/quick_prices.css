@@ -5,6 +5,11 @@
 .quick-prices__detail, .quick-prices__code, .quick-prices__note, .quick-prices__price small { color: var(--ld-text-muted); }
 .quick-prices__header, .quick-prices__search, .quick-prices__meta, .quick-prices__pagination { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .quick-prices__header { justify-content: space-between; margin-bottom: 1.5rem; }
+.quick-prices__install { margin-bottom: 1.5rem; overflow-wrap: anywhere; }
+.quick-prices__install summary { cursor: pointer; padding: .5em 0; }
+.quick-prices__install-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.quick-prices__install ul { padding-left: 1.25rem; }
+.quick-prices__install li { margin: .5rem 0; }
 .quick-prices h1 { font-size: 1.7rem; }
 .quick-prices__search { flex-wrap: nowrap; }
 .quick-prices__search input { min-width: 0; flex: 1; font-size: 1rem; min-height: 48px; }

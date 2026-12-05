@@ -1,3 +1,10 @@
+## 2026-12-05 - Prezzi rapidi dalla Home e da desktop/telefono
+
+- Promossa la funzione su `/search/prezzi-rapidi` con API e autorizzazione staff/agenti; pulsante Home dedicato. Clienti esclusi per default, listini/IVA/formattazione/ricerca invariati. Servizio comune tools/quick_prices.py con logger quick_prices/main e template search/quick_prices.html; vista Developer mantenuta sul medesimo servizio con controllo dev.
+- Aggiungi a Home o desktop: link Windows .url scaricabile e da spostare sul desktop, copia URL stabile, istruzioni Android/iPhone e prompt installazione quando supportato. Manifest dedicato Prezzi LD con start_url della ricerca; identità, start_url e share_target della PWA LDApp invariati. Aggiunta azione rapida Prezzi nel manifest principale. Dopo richiesta login viene conservato next della ricerca.
+- Service worker v33 esclude pagine/API/collegamento prezzi dalle cache anche offline; entrambi i manifest rivalidati e nuovo manifest nel calcolo versione. Nessuna nuova migrazione DB; nessun deploy o installazione sui dispositivi eseguiti. Dettagli e limiti dei prompt con LDApp già installata in docs/quick_prices.md.
+- Verifiche: 17 test Python e 3 suite Node passati, AST/Jinja/JSON e diff check. Copertura ruoli Home/API, link Windows, ritorno login, manifest dedicato senza alterare identità principale, prompt/clipboard, ricerca e cache. QA reale Windows/Android/iPhone da completare sui terminali; precedente Edge headless bloccato dall'ambiente. Attivazione: codice aggiornato e riavvio web; aggiunta icona manuale una volta per dispositivo. Commit/push secondo procedura concordata.
+
 ## 2026-12-05 - Prova Prezzi rapidi nel menu Developer
 
 - Implementata `/developer/prezzi-rapidi` con ricerca attiva e prezzi reali direttamente nei risultati; descrizione/codice/barcode, input/lettore e scanner condiviso, paginazione, svuotamento, retry e protezione da risposte obsolete. Layout responsive e tema comuni. Accesso pagina/API solo dev non configurabile, nessuna distribuzione definitiva agli operatori o modifica del manifest.

@@ -48,6 +48,9 @@
             <a class="quick-action" href="{{ url_for('agent_portal.customer_credit_index') }}" data-tutorial-description="Consulta i saldi e le schede contabili dei clienti assegnati."><i class="fa-solid fa-file-invoice-dollar"></i><span>Situazione clienti agente</span></a>
             <a class="quick-action" href="{{ url_for('agent_portal.customer_contacts') }}" data-tutorial-description="Consulta la rubrica dei clienti assegnati."><i class="fa-regular fa-address-book"></i><span>Rubrica clienti agente</span></a>
         {% endif %}
+        {% if current_user.is_authenticated and (current_user.max_role_weight >= role_weight('staff') or current_user.has_active_role('agente', 'agent')) %}
+            <a class="quick-action" href="{{ url_for('search.quick_prices') }}" data-tutorial-description="Cerca per nome, codice o barcode e leggi subito il prezzo del tuo listino. Puoi aggiungere un collegamento sul desktop o sulla Home del telefono."><i class="fa-solid fa-barcode"></i><span>Prezzi rapidi</span></a>
+        {% endif %}
         {% if customer_can_manage %}
             <a class="quick-action" href="{{ url_for('customer_orders.index') }}" data-tutorial-description="Componi e invia un nuovo ordine per la tua attività."><i class="fa-solid fa-basket-shopping"></i><span>Fai un ordine</span></a>
             <a class="quick-action" href="{{ url_for('customer_orders.status') }}" data-tutorial-description="Segui lo stato e consulta lo storico dei tuoi ordini."><i class="fa-solid fa-clock-rotate-left"></i><span>I miei ordini</span></a>

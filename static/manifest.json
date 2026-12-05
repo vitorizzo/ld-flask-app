@@ -8,6 +8,15 @@
   "background_color": "#ffffff",
   "theme_color": "#2c3e51",
   "orientation": "portrait",
+  "shortcuts": [
+    {
+      "name": "Prezzi rapidi",
+      "short_name": "Prezzi",
+      "description": "Cerca un prodotto e consulta subito il prezzo",
+      "url": "/search/prezzi-rapidi",
+      "icons": [{"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"}]
+    }
+  ],
   "share_target": {
     "action": "/pwa/share",
     "method": "POST",

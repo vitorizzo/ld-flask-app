@@ -1,4 +1,4 @@
-const CACHE_NAME = "ldapp-cache-v32";
+const CACHE_NAME = "ldapp-cache-v33";
 const MAX_PUSH_AGE_MS = 10 * 60 * 1000;
 
 function supportedNotificationActions(actions) {
@@ -129,7 +129,7 @@ self.addEventListener("fetch", (event) => {
   if (url.protocol !== "http:" && url.protocol !== "https:") return;
 
   // API interne e manifest: sempre rete, mai cache forzata
-  if (url.pathname === '/developer/prezzi-rapidi' || url.pathname.startsWith('/developer/prezzi-rapidi/')) {
+  if (url.pathname === '/developer/prezzi-rapidi' || url.pathname.startsWith('/developer/prezzi-rapidi/') || url.pathname === '/search/prezzi-rapidi' || url.pathname.startsWith('/search/prezzi-rapidi/')) {
     event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response(
       'Connessione necessaria per consultare i prezzi aggiornati.',
       { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }
@@ -145,7 +145,7 @@ self.addEventListener("fetch", (event) => {
     )));
     return;
   }
-  if (url.pathname.startsWith("/trello/") || url.pathname.startsWith("/pwa/") || url.pathname.endsWith("/manifest.json") || url.pathname.endsWith("/app-version.json")) {
+  if (url.pathname.startsWith("/trello/") || url.pathname.startsWith("/pwa/") || url.pathname.endsWith("/manifest.json") || url.pathname.endsWith("/quick-prices-manifest.json") || url.pathname.endsWith("/app-version.json")) {
     event.respondWith(
       fetch(req, { cache: "no-store" }).catch(() => caches.match(req))
     );

@@ -1,3 +1,10 @@
+## Prezzi rapidi operativi e collegamenti dispositivo (2026-12-05)
+
+- `routes/search.py`: `/prezzi-rapidi`, `/prezzi-rapidi/dati`, `/prezzi-rapidi/collegamento.url` staff/agenti. `templates/home.html` espone l'azione per gli stessi ruoli. `tools/quick_prices.py`: servizio ricerca/prezzi condiviso e logger dedicato/main; `routes/developer.py` delega mantenendo le protezioni della prova.
+- `templates/search/quick_prices.html` sostituisce developer/quick_prices.html, con header operativo/prova e partial `_quick_prices_install.html`. `static/js/quick_prices_install.js` gestisce copia e prompt opzionale; download Windows autenticato, guide Android/iPhone. Il motore ricerca/scanner esistente è riusato.
+- `static/quick-prices-manifest.json`: identità/avvio Prezzi LD direttamente sulla ricerca; `base.html` aggiunge blocco manifest sovrascrivibile. Manifest LDApp principale conserva identità/avvio/scope/share e aggiunge soltanto shortcut Prezzi. `tools/app_factory.py` rivalida i due manifest e include quello prezzi nel versionamento. Worker v33 esclude le due famiglie prezzi dalla cache anche offline.
+- Nessuna nuova migrazione; test quick_prices estesi e nuova suite quick_prices_install.mjs; ruoli Home/API, collegamento Windows, login next, manifest e cache. Stato operativo/limiti dei dispositivi in docs/quick_prices.md e status.md.
+
 ## Prova Prezzi rapidi Developer (2026-12-05)
 
 - `routes/developer.py`: GET `/prezzi-rapidi` e `/prezzi-rapidi/dati`, autorizzazione dev non configurabile, catalogo/associazioni barcode, listino del profilo e no-store; logger developer/main. `tools/product_pricing.py`: helper product_price_value per leggere un listino già autorizzato senza ripetere query permessi per ciascun articolo, riusato da visible_product_price.

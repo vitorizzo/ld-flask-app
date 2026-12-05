@@ -1,8 +1,11 @@
 """Developer trial: authorization, real prices and barcode associations."""
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from types import SimpleNamespace
+from jinja2 import Environment, FileSystemLoader, DictLoader, ChoiceLoader
 
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -93,10 +96,85 @@ class QuickPricesTests(unittest.TestCase):
         self.assertNotEqual(self.get(q='Caffe').status_code,200)
 
     def test_page_uses_trial_template_and_no_store(self):
-        with patch('routes.developer.render_template', return_value='trial') as render:
+        with patch('tools.quick_prices.render_template', return_value='trial') as render:
             response = self.client.get('/developer/prezzi-rapidi')
-        render.assert_called_once_with('developer/quick_prices.html')
+        render.assert_called_once_with('search/quick_prices.html', trial=True)
         self.assertEqual(response.headers['Cache-Control'],'no-store')
+
+    def test_operational_staff_agent_and_customer_access(self):
+        def public():
+            return self.client.get('/search/prezzi-rapidi/dati?q=Caffe', headers={'Content-Type':'application/json'})
+        self.user.max_role_weight=40
+        self.user.active_roles=[Role.query.filter_by(name='staff').one()]
+        self.assertEqual(public().status_code,200)
+        self.user.max_role_weight=30
+        self.user.active_roles=[Role.query.filter_by(name='agente').one()]
+        self.user.has_active_role=lambda *roles: 'agente' in roles
+        self.user.listino_prezzo='costo'
+        response=public()
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json['price_list'],'prezzo3')
+        self.user.max_role_weight=20
+        self.user.active_roles=[SimpleNamespace(id=20,name='customer',weight=20)]
+        self.user.has_active_role=lambda *roles: 'customer' in roles
+        self.assertEqual(public().status_code,403)
+        for path in ['/search/prezzi-rapidi','/search/prezzi-rapidi/collegamento.url']:
+            self.assertEqual(self.client.get(path,headers={'Content-Type':'application/json'}).status_code,403)
+
+    def test_public_page_and_windows_shortcut_use_canonical_url(self):
+        with patch('tools.quick_prices.render_template',return_value='prices') as render:
+            response=self.client.get('/search/prezzi-rapidi')
+        render.assert_called_once_with('search/quick_prices.html',trial=False)
+        self.assertEqual(response.headers['Cache-Control'],'no-store')
+        response=self.client.get('/search/prezzi-rapidi/collegamento.url',base_url='https://ldapp.example')
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.data,b'[InternetShortcut]\r\nURL=https://ldapp.example/search/prezzi-rapidi\r\n')
+        self.assertIn('Prezzi LD.url',response.headers['Content-Disposition'])
+        self.assertEqual(response.headers['Cache-Control'],'no-store')
+
+    def test_login_redirect_retains_direct_destination(self):
+        app=self.client.application
+        app.add_url_rule('/login',endpoint='auth.login',view_func=lambda:'login')
+        app.login_manager.login_view='auth.login'
+        with self.client.session_transaction() as session: session.clear()
+        response=self.client.get('/search/prezzi-rapidi')
+        self.assertEqual(response.status_code,302)
+        self.assertIn('next=%2Fsearch%2Fprezzi-rapidi',response.headers['Location'])
+
+    def test_manifest_and_home_destinations(self):
+        root=Path(__file__).parents[1]
+        main=json.loads((root/'static/manifest.json').read_text(encoding='utf8'))
+        prices=json.loads((root/'static/quick-prices-manifest.json').read_text(encoding='utf8'))
+        self.assertEqual((main['id'],main['start_url'],main['scope']),('/','/','/'))
+        self.assertEqual(prices['start_url'],'/search/prezzi-rapidi')
+        self.assertNotEqual(prices['id'],main['id'])
+        self.assertTrue(prices['start_url'].startswith(prices['scope']))
+        self.assertEqual(main['shortcuts'][0]['url'],prices['start_url'])
+        stubs={'base.html':'{% block content %}{% endblock %}',**{name:'' for name in ['partials/install_banner.html','partials/home_tutorial_dialog.html','partials/manual_order_modal.html']}}
+        env=Environment(loader=ChoiceLoader([DictLoader(stubs),FileSystemLoader(root/'templates')]))
+        template=env.get_template('home.html')
+        for weight,role,expected in [(40,'staff',True),(30,'agente',True),(20,'customer',False),(0,'visitor',False)]:
+            user=SimpleNamespace(is_authenticated=weight>0,max_role_weight=weight,active_roles=[],has_active_role=lambda *names:role in names)
+            page=template.render(current_user=user,role_weight=lambda name:{'staff':40,'office':40,'dev':500,'customer':20}[name],url_for=lambda endpoint,**kw:'/'+endpoint,request=SimpleNamespace(endpoint='home',args={}))
+            self.assertEqual('href="/search.quick_prices"' in page,expected,role)
+
+    def test_operational_template_uses_only_dedicated_manifest(self):
+        root=Path(__file__).parents[1]
+        env=Environment(loader=ChoiceLoader([
+            DictLoader({'base.html':'{% block manifest %}<link rel="manifest" href="main-manifest">{% endblock %}{% block content %}{% endblock %}{% block extra_js %}{% endblock %}'}),
+            FileSystemLoader(root/'templates')]))
+        template=env.get_template('search/quick_prices.html')
+        link=lambda endpoint,filename=None,**kw:'/static/'+filename if filename else '/'+endpoint
+        live=template.render(trial=False,url_for=link,app_version='test')
+        self.assertIn('quick-prices-manifest.json',live)
+        self.assertEqual(live.count('rel="manifest"'),1)
+        self.assertIn('data-url="/search.quick_prices_data"',live)
+        self.assertIn('Collegamento Windows',live)
+        self.assertIn('iPhone',live)
+        trial=template.render(trial=True,url_for=link,app_version='test')
+        self.assertIn('main-manifest',trial)
+        self.assertNotIn('quick-prices-manifest.json',trial)
+        self.assertNotIn('data-price-install>',trial)
 
     def test_menu_migration_idempotence_and_downgrade(self):
         path=Path(__file__).parents[1]/'migrations/versions/zf4a5b6c7d8e_quick_prices_developer_menu.py'
