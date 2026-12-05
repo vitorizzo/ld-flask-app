@@ -9,32 +9,50 @@ from PIL import Image, ImageDraw, ImageFont
 DPI = 320
 LABEL_LENGTH_MM = 70.0
 LABEL_WIDTH_MM = 25.4
-TRAILING_SAFE_MM = 3.0
+TRAILING_SAFE_MM = 4.0
 RED = '#CE1720'
 BLACK = '#000000'
 WHITE = '#FFFFFF'
 
 
-def _font(size, bold=True):
-    candidates = (
-        Path('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf' if bold else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'),
-        Path('/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf' if bold else '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf'),
-        Path('C:/Windows/Fonts/arialbd.ttf' if bold else 'C:/Windows/Fonts/arial.ttf'),
-    )
+def _font(size, family='gill'):
+    candidates = {
+        'gill': (
+            Path('/usr/share/fonts/truetype/msttcorefonts/GillSansUltraBoldCondensed.ttf'),
+            Path('/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf'),
+            Path('C:/Windows/Fonts/GILLUBCD.TTF'),
+        ),
+        'berlin': (
+            Path('/usr/share/fonts/truetype/msttcorefonts/BerlinSansFBDemi.ttf'),
+            Path('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'),
+            Path('C:/Windows/Fonts/BRLNSDB.TTF'),
+        ),
+        'rockwell': (
+            Path('/usr/share/fonts/truetype/msttcorefonts/RockwellExtraBold.ttf'),
+            Path('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'),
+            Path('C:/Windows/Fonts/ROCKEB.TTF'),
+        ),
+    }[family]
     for candidate in candidates:
         if candidate.is_file():
             return ImageFont.truetype(str(candidate), size)
     return ImageFont.load_default(size=size)
 
 
-def _fit_font(draw, text, maximum, max_width):
+def _fit_font(draw, text, maximum, max_width, family='gill', minimum=12):
     size = maximum
-    while size > 12:
-        font = _font(size)
+    while size > minimum:
+        font = _font(size, family)
         if draw.textbbox((0, 0), text, font=font)[2] <= max_width:
             return font
-        size -= 2
-    return _font(12)
+        size -= 1
+    return _font(minimum, family)
+
+
+def _draw_shadowed(draw, xy, text, font, shadow_offset):
+    x, y = xy
+    draw.text((x + shadow_offset, y + shadow_offset), text, font=font, fill=BLACK)
+    draw.text((x, y), text, font=font, fill=WHITE)
 
 
 def _price_text(value):
@@ -43,14 +61,14 @@ def _price_text(value):
         amount = Decimal(raw)
     except (InvalidOperation, ValueError):
         return str(value)
-    return f'€ {amount:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+    return chr(0x20ac) + f'{amount:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
 def render_label_png(label, layout='normale'):
     """Return a portrait PNG whose artwork reads landscape on a 70 x 25 mm roll.
 
-    The printed artwork ends 3 mm before the cut edge. Red fields have a
-    0.5 mm black outline and text has a 1 mm safety inset. The page remains
+    The printed artwork ends 4 mm before the cut edge. Red fields have a
+    0.5 mm black outline and text has a 2 mm safety inset. The page remains
     70 mm long for the VC-500W roll.
     """
     if layout not in ('catalogo', 'normale'):
@@ -63,49 +81,57 @@ def render_label_png(label, layout='normale'):
     page = Image.new('RGB', (width, height), WHITE)
     draw = ImageDraw.Draw(page)
 
-    # Keep the right-hand size panel 2 mm inside the physical cut edge.
+    # Keep the right-hand size panel 4 mm inside the physical cut edge.
     rail_width = px(9.35)
     rail_right = width - safe_tail
     rail_left = rail_right - rail_width
     rail_rect = (rail_left, border, rail_right - 1, height - border - 1)
-    draw.rectangle(rail_rect, fill=RED, outline=BLACK, width=border)
+    draw.rectangle(rail_rect, fill=RED)
+    draw.line((rail_left, border, rail_right - 1, border), fill=BLACK, width=border)
+    draw.line((rail_right - 1, border, rail_right - 1, height - border - 1), fill=BLACK, width=border)
+    draw.line((rail_left, height - border - 1, rail_right - 1, height - border - 1), fill=BLACK, width=border)
 
     # Top rows stay white; price sits in the red lower panel.
     price_left, price_top = px(0.7), px(16.2)
     price_right = rail_left
     price_bottom = height - px(0.7)
     price_rect = (price_left, price_top, price_right - 1, price_bottom - 1)
-    draw.rectangle(price_rect, fill=RED, outline=BLACK, width=border)
+    draw.rectangle(price_rect, fill=RED)
+    draw.line((price_left, price_top, price_right - 1, price_top), fill=BLACK, width=border)
+    draw.line((price_left, price_bottom - 1, price_right - 1, price_bottom - 1), fill=BLACK, width=border)
+    draw.line((price_left, price_top, price_left, price_bottom - 1), fill=BLACK, width=border)
+    # One shared divider: both red fields meet on the same 0.5 mm stroke.
+    draw.line((price_right - 1, price_top, price_right - 1, price_bottom - 1), fill=BLACK, width=border)
 
-    text_left = px(2.4)
+    text_left = px(3.4)
     text_right = price_right - px(1.0)
     row_positions = (px(0.1), px(4.9), px(9.8))
     for key, y in zip(('riga_1', 'riga_2', 'riga_3'), row_positions):
         text = str(label.get(key) or '')
         if not text:
             continue
-        font = _fit_font(draw, text, px(4.25), text_right - px(1.5))
+        font = _fit_font(draw, text, px(12 * 25.4 / 72), text_right - px(1.5), 'gill', px(7 * 25.4 / 72))
         draw.text((text_left, y), text, font=font, fill=BLACK)
 
     price = _price_text(label.get('prezzo', ''))
     price_draw = ImageDraw.Draw(page)
-    price_font = _fit_font(price_draw, price, px(7.5), price_right - price_left - 2 * border - px(2))
+    price_font = _fit_font(price_draw, price, px(22 * 25.4 / 72), price_right - price_left - 2 * border - px(2), 'rockwell', px(14 * 25.4 / 72))
     bbox = price_draw.textbbox((0, 0), price, font=price_font)
     text_width, text_height = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    price_draw.text((price_left + (price_right - price_left - text_width) // 2,
-                     price_top + (price_bottom - price_top - text_height) // 2 - bbox[1]),
-                    price, font=price_font, fill=BLACK)
+    price_x = price_left + (price_right - price_left - text_width) // 2
+    price_y = price_top + (price_bottom - price_top - text_height) // 2 - bbox[1]
+    _draw_shadowed(price_draw, (price_x, price_y), price, price_font, max(1, px(0.2)))
 
     size_text = str(label.get('riga_4') or '')
     if size_text:
         rail_height = height - 2 * border
-        text_font = _fit_font(draw, size_text, px(4.8), rail_height - 2 * border)
+        text_font = _fit_font(draw, size_text, px(20 * 25.4 / 72), rail_height - 2 * border, 'berlin', px(12 * 25.4 / 72))
         text_layer = Image.new('RGBA', (rail_height, rail_width - 2 * border), (255, 255, 255, 0))
         text_draw = ImageDraw.Draw(text_layer)
         text_box = text_draw.textbbox((0, 0), size_text, font=text_font)
-        text_draw.text(((text_layer.width - (text_box[2] - text_box[0])) // 2,
-                        (text_layer.height - (text_box[3] - text_box[1])) // 2 - text_box[1]),
-                       size_text, font=text_font, fill=BLACK)
+        text_x = (text_layer.width - (text_box[2] - text_box[0])) // 2
+        text_y = (text_layer.height - (text_box[3] - text_box[1])) // 2 - text_box[1]
+        _draw_shadowed(text_draw, (text_x, text_y), size_text, text_font, max(1, px(0.2)))
         text_layer = text_layer.rotate(90, expand=True, resample=Image.Resampling.BICUBIC)
         page.paste(text_layer, (rail_left + border,
                                 border + (rail_height - text_layer.height) // 2), text_layer)

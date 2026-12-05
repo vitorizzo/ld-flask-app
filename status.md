@@ -4089,3 +4089,9 @@ Performance apertura giornata Agenda 2026-06-13:
 - Il pulsante Metti in consegna apre la scelta del giro: preseleziona un giro associato al cliente quando presente e mostra comunque tutti i giri attivi, marcando quelli estemporanei. Non cambia l'appartenenza permanente ai giri.
 - La plancia Ordini include le schede di consegna estemporanea per clienti non associati al giro selezionato; restano incluse anche con il filtro Solo clienti con ordine.
 - Aggiornata docs/holiday_orders.md. Sintassi Python/JS, mapping SQLAlchemy e `git diff --check` superati; suite test non eseguite. Nessun nuovo schema o modifica DB.
+
+
+## Layout etichette: secondo campione fisico (2026-12-05)
+- Margine finale portato da 3 a 4 mm e rientro iniziale del testo da 1 a 2 mm. Prezzo e pannello riga 4 condividono una singola linea nera da 0,5 mm.
+- Testi nelle aree rosse bianchi con ombreggiatura nera; font/dimensioni richiesti in anteprima e raster: Gill Sans Ultra Bold Condensed 12 pt, Berlin Sans FB Demi 20 pt, Rockwell Extra Bold 22 pt.
+- Verifica font server: i tre font commerciali non sono installati su Ubuntu. Il raster diretto usa fallback DejaVu Sans Condensed Bold / DejaVu Sans Bold / DejaVu Serif Bold; per una resa identica servono i font con licenza sul server. Campione corretto inviato alla Brother: richiesta IPP print-7; verifica fisica in attesa.
