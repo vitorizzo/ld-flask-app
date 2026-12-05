@@ -1,3 +1,7 @@
+## Diagnosi flusso prezzo3 MatrixWS (2026-12-05)
+
+- `docs/matrixws_price3_diagnostic.md`: riscontro live read-only servizio 500004/1, prezzo3 assente dall'output e DB operativo senza prezzo_3 valorizzati. `config/tasks.py` usa effettivamente import_articoli_matrixws; parser pronto per M-PREZZO(3), ma campo non trasmesso. I conflitti di descrizione causano inoltre lo skip degli aggiornamenti prezzi. Nessuna correzione runtime o dato gestionale modificato; riavvio dal tracciato Matrix e dalla separazione conflitti/prezzi, come dettagliato in status.md.
+
 ## Prezzi rapidi operativi e collegamenti dispositivo (2026-12-05)
 
 - `routes/search.py`: `/prezzi-rapidi`, `/prezzi-rapidi/dati`, `/prezzi-rapidi/collegamento.url` staff/agenti. `templates/home.html` espone l'azione per gli stessi ruoli. `tools/quick_prices.py`: servizio ricerca/prezzi condiviso e logger dedicato/main; `routes/developer.py` delega mantenendo le protezioni della prova.

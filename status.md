@@ -1,3 +1,10 @@
+## 2026-12-05 - Diagnosi operativa listino 3 assente da MatrixWS
+
+- Controlli read-only su produzione e risposta nuova Matrix 500004/1 versione 20260001 ditta1. DB: 12.404 articoli, zero prezzo_3 valorizzati, 12.194 prezzi legacy presenti e 210 privi di entrambi. Codice operativo e064e7b. Il widget legge gli stessi valori del resolver centrale, senza causarne l'assenza.
+- Batch diagnostico completato: HTTP200/status ok, 12.103 righe; restituiti M-PREZZO(1), M-COSTOULA, M-ALIVA ma nessun M-PREZZO(3) o altro campo listino equivalente. Ultimo import letto del5/12 ore09:17:44 riporta prezzo_3_returned=false e warning, pur restituendo success=true. Il parser app è già pronto per il campo mancante: interruzione confermata nell'output del servizio Matrix interrogato.
+- Seconda criticità: 4.059 conflitti descrizioni nell'ultimo import provocano continue prima dell'aggiornamento prezzi, perciò non basterà aggiungere il campo Matrix per riallineare quei record. Nessun fix automatico o reimport eseguito; nessuna modifica articoli/configurazione/secret. Registrata sola diagnosi in docs/matrixws_price3_diagnostic.md.
+- Prossimo punto: esporre/verificare il prezzo3 reale nel tracciato Matrix, separare aggiornamento prezzi e conflitti descrizione con riscontri/test, poi nuova importazione controllata. Non sostituire il prezzo commerciale con un calcolo dal prezzo1. Verifiche di questo intervento: SQL read-only, ultimi log operativi, risposta Matrix completa e lettura dei task/parser/resolver; nessuna modifica runtime o migrazione da collaudare/deployare.
+
 ## 2026-12-05 - Prezzi rapidi dalla Home e da desktop/telefono
 
 - Promossa la funzione su `/search/prezzi-rapidi` con API e autorizzazione staff/agenti; pulsante Home dedicato. Clienti esclusi per default, listini/IVA/formattazione/ricerca invariati. Servizio comune tools/quick_prices.py con logger quick_prices/main e template search/quick_prices.html; vista Developer mantenuta sul medesimo servizio con controllo dev.
