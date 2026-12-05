@@ -1,4 +1,4 @@
-const CACHE_NAME = "ldapp-cache-v33";
+const CACHE_NAME = "ldapp-cache-v34";
 const MAX_PUSH_AGE_MS = 10 * 60 * 1000;
 
 function supportedNotificationActions(actions) {
@@ -129,6 +129,13 @@ self.addEventListener("fetch", (event) => {
   if (url.protocol !== "http:" && url.protocol !== "https:") return;
 
   // API interne e manifest: sempre rete, mai cache forzata
+  if (url.pathname === '/developer/etichette' || url.pathname.startsWith('/developer/etichette/')) {
+    event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response(
+      'Connessione necessaria per gestire le etichette.',
+      { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }
+    )));
+    return;
+  }
   if (url.pathname === '/developer/prezzi-rapidi' || url.pathname.startsWith('/developer/prezzi-rapidi/') || url.pathname === '/search/prezzi-rapidi' || url.pathname.startsWith('/search/prezzi-rapidi/')) {
     event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response(
       'Connessione necessaria per consultare i prezzi aggiornati.',

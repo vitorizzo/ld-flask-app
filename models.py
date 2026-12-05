@@ -5122,3 +5122,66 @@ class CashIssuedCheck(db.Model):
 
     def __repr__(self):
         return f"<CashIssuedCheck id={self.id} expense_id={self.expense_id} number={self.check_number}>"
+
+
+class ProductLabel(db.Model):
+    __tablename__ = 'product_labels'
+    id = db.Column(db.Integer, primary_key=True)
+    base_code = db.Column(db.String(255), nullable=False, unique=True)
+    riga_1 = db.Column(db.String(255), nullable=False, default='')
+    riga_2 = db.Column(db.String(255), nullable=False, default='')
+    riga_3 = db.Column(db.String(255), nullable=False, default='')
+    riga_4 = db.Column(db.String(255), nullable=False, default='')
+    prezzo = db.Column(db.Numeric(12, 4), nullable=False)
+    revision = db.Column(db.Integer, nullable=False, default=1)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class ProductLabelArticle(db.Model):
+    __tablename__ = 'product_label_articles'
+    article_code = db.Column(db.String(255), db.ForeignKey('articoli.cod_art'), primary_key=True)
+    label_id = db.Column(db.Integer, db.ForeignKey('product_labels.id'), nullable=False, index=True)
+
+
+class LabelCatalogCompany(db.Model):
+    __tablename__ = 'label_catalog_companies'
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(255), nullable=False, unique=True)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+
+
+class LabelCatalogKeyword(db.Model):
+    __tablename__ = 'label_catalog_keywords'
+    id = db.Column(db.Integer, primary_key=True)
+    keyword = db.Column(db.String(255), nullable=False)
+    normalized = db.Column(db.String(255), nullable=False, unique=True)
+    company_id = db.Column(db.Integer, db.ForeignKey('label_catalog_companies.id'), nullable=True)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+
+
+class LabelArchive(db.Model):
+    __tablename__ = 'label_archive'
+    id = db.Column(db.Integer, primary_key=True)
+    source_row = db.Column(db.Integer, nullable=False, unique=True)
+    riga_1 = db.Column(db.String(255), nullable=False, default='')
+    riga_2 = db.Column(db.String(255), nullable=False, default='')
+    riga_3 = db.Column(db.String(255), nullable=False, default='')
+    riga_4 = db.Column(db.String(255), nullable=False, default='')
+    prezzo = db.Column(db.Numeric(12, 4), nullable=True)
+
+
+class LabelPrintItem(db.Model):
+    __tablename__ = 'label_print_items'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    article_code = db.Column(db.String(255), db.ForeignKey('articoli.cod_art'), nullable=False)
+    label_id = db.Column(db.Integer, db.ForeignKey('product_labels.id'), nullable=False)
+    riga_1 = db.Column(db.String(255), nullable=False)
+    riga_2 = db.Column(db.String(255), nullable=False)
+    riga_3 = db.Column(db.String(255), nullable=False)
+    riga_4 = db.Column(db.String(255), nullable=False)
+    prezzo = db.Column(db.Numeric(12, 4), nullable=False)
+    layout = db.Column(db.String(20), nullable=False)
+    copies = db.Column(db.Integer, nullable=False)
+    revision = db.Column(db.Integer, nullable=False, default=1)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)

@@ -1,0 +1,47 @@
+# Etichette — prima bozza Developer
+
+## Attivazione
+
+La correzione contrasto Prezzi rapidi è isolata nel commit **99cabe4**, già pushato prima di questa bozza e priva di migrazioni.
+
+La bozza etichette si trova in **Developer → Etichette — bozza**, URL `/developer/etichette`, anche dalla Dashboard Developer. Accesso pagina/API/export solo dev, senza override delle policy. Prima dell'uso installare i requisiti aggiornati (`xlwt==1.3.0`), applicare `flask --app app db upgrade` fino a `zg5b6c7d8e9f` e riavviare il web. Non è stato eseguito alcun deploy, upgrade del DB operativo o invio a stampante.
+
+## Fonti effettivamente lette
+
+- `docs/transport/Etichette da stampare.xlsm`: Foglio1 con 1.710 record e campi riga_1/riga_2/riga_3/riga_4/prezzo, data, layout, check e duplicato. Nessun codice articolo. Catalogo!A5:A124 contiene 120 parole chiave, con marchi e nomi di prodotto mescolati. Gli accenti sono integri: i simboli anomali della prima lettura erano dovuti alla codifica del terminale.
+- Formula layout: cerca le parole del Catalogo nelle righe 1, 2 e 3, con ricerca di sottostringa non sensibile alle maiuscole. La bozza usa la stessa semantica, normalizzando anche gli accenti, e mostra le parole che hanno determinato il risultato. Riga 4 non viene usata per classificare.
+- `Layout_Catalogo.xls` e `Layout_Normale.xls` sono BIFF8/OLE, foglio Foglio1, intestazioni esatte `riga_1`, `riga_2`, `riga_3`, `riga_4`, `prezzo`, `Data_inserimento`, `Check`. Prezzo numerico, formato valuta euro a due decimali. I campioni hanno rispettivamente 331 e 1.363 righe dati; non coincidono con l'intero archivio aggiornato dell'XLSM.
+
+Nessun file originale è stato modificato. `config/label_seed.json` conserva le righe storiche (provenienza source_row) e le 120 parole, estratte dai valori salvati dell'XLSM. Non include macro e formule da eseguire. Le copie di stampa non sono ricavate dall'Excel: le sceglie l'operatore.
+
+## Dati e collegamento articoli
+
+- `ProductLabel`: codice famiglia univoco, quattro righe, prezzo manuale Decimal(12,4), revisione e timestamp. `ProductLabelArticle` collega esplicitamente l'articolo selezionato al record etichetta via FK.
+- La famiglia rimuove **solo un suffisso finale -NN**, per esempio `CF123-19` e `CF123-24` → `CF123`. Non rimuove parti interne, suffissi testuali o quattro cifre. La validità di questa regola sui codici reali va confermata con l'utente: non deduce che ogni suffisso numerico sia certamente un'annata.
+- Se esiste già la famiglia, propone tutti i dati e permette l'aggiornamento prima dell'aggiunta alla lista. La modifica incrementa revision; un salvataggio su revisione vecchia restituisce 409, senza creare una voce di coda. Creazioni contemporanee della famiglia sono protette dall'univocità DB.
+- Se non esiste, propone descrizione/descrizione aggiuntiva dell'articolo come testi da sistemare e il prezzo3 attuale con fallback legacy. Non inventa annata/formato/marchio e non calcola un listino3 dal prezzo1. Se il prezzo è assente, l'input rimane vuoto ed è obbligatorio compilarlo prima di aggiungere la voce.
+- `LabelArchive`: 1.710 righe storiche consultabili tramite ricerca attiva e applicazione esplicita al prodotto scelto. Nessun abbinamento automatico per somiglianza: nel file mancano codici articolo. I due prezzi mancanti restano null, non diventano zero. I testi sono consultabili senza alterare gli originali.
+
+## Catalogo LD
+
+`LabelCatalogCompany` gestisce le aziende effettive; `LabelCatalogKeyword` ha testo, chiave normalizzata univoca, azienda opzionale e stato attivo. Le 120 parole iniziali sono attive e senza azienda associata. Non vengono trasformati automaticamente nomi di prodotto in aziende inventate.
+
+L'interfaccia consente aggiunta aziende, aggiunta/modifica/associazione di parole, disattivazione e riattivazione di entrambi. Disattivare un'azienda esclude le relative parole dalla classificazione futura. Le parole senza azienda continuano a classificare autonomamente. Possibile forzatura Standard/Catalogo per la singola voce, utile per verificare i falsi positivi delle sottostringhe già usate nell'Excel.
+
+## Lista ed esportazione
+
+`LabelPrintItem` è una lista persistente **per utente**, con codice articolo, ID etichetta, snapshot delle quattro righe/prezzo/layout, copie, revisione e timestamp. I dati già in lista non cambiano quando vengono aggiornati template o catalogo. Copie intere 1–999 per voce; limite 50.000 copie complessive ed esportate. Aggiornamento copie e rimozione usano revisione e verificano l'utente proprietario.
+
+Due export separati: `/export/catalogo.xls` e `/export/normale.xls`, con i nomi dei file originali. Ogni copia viene espansa in una riga, senza una colonna quantità non presente nei tracciati. Scrittura di XLS BIFF8 reale con xlwt, nessuna rinomina di CSV/XLSX. Le colonne Data_inserimento/Check rimangono vuote; le quattro righe sono stringhe letterali (anche quando iniziano per `=`), il prezzo è un numero con il formato valuta originale.
+
+Il download **non svuota la lista e non dichiara stampata la voce**: va aperto nel programma esterno, scelto il layout corrispondente e verificata la stampa. La rimozione dalla lista è esplicita. Non ci sono integrazione diretta con la stampante, installazione automatica dei layout o una prova fisica di stampa. L'anteprima web mostra solo il contenuto, non pretende di replicare misure e grafica dei layout del programma esterno.
+
+## Implementazione e verifiche
+
+- Sei modelli in models.py; migrazione `zg5b6c7d8e9f_product_labels_draft.py` dopo zf4a5b6c7d8e, compatibile con tabelle create da create_all e seed idempotente. Downgrade elimina le nuove tabelle e i relativi dati: usarlo solo prima dell'uso operativo o dopo backup.
+- `tools/product_labels.py`: normalizzazione, validazioni, classificazione, serializzazione ed export. `routes/product_labels.py`: accesso dev, endpoint articolo/archivio/catalogo/coda/export, no-store, conflitti/rollback e log dedicato product_labels/main. Blueprint registrato in app_factory.
+- `templates/product_labels/index.html`, `product_labels.js/.css`: editor inline, ricerca attiva con cancellazione risposte obsolete, guardia per dati non salvati, campo disabilitato durante salvataggio/caricamento, anteprima sicura con textContent, quantità e gestione catalogo. Nessuna nuova modale.
+- Service worker v34 esclude pagina/API/XLS da cache online e offline; nessuna risposta del precedente utente o ristampa di vecchi file come fallback.
+- 25 test Python complessivi: 8 etichette + 17 prezzi/listini. Verificati famiglia/link/revisione, prezzi assenti/zero, rollback, accesso dev, coda privata, attivazione aziende/parole/layout, seed dopo create_all, upgrade idempotente/downgrade/upgrade fresco, export BIFF8 riletto con xlrd (header, tipi, copie, valuta e literal strings).
+- Quattro suite Node: nuova UI etichette, prezzi rapidi, installazione e service worker. Verificati ricerca/stale, input mancante, guardia dirty, preview, salvataggio/copertura quantità, classificazioni obsolete, stato dopo errore e rimozione coda. AST/Jinja, singola head Alembic e diff check. Per i test XLS installare xlrd==2.0.2 oltre alla dipendenza runtime xlwt; la lettura delle fonti è stata fatta con openpyxl/xlrd.
+- Non certificati: QA visiva reale Windows/Android/iPhone (Edge headless già bloccato dall'ambiente), importazione nel programma etichette e stampa fisica, corrispondenza delle famiglie su tutte le casistiche del catalogo. Primo riscontro richiesto: scelta di un prodotto con annata e un'etichetta storica, 2–3 copie per layout, import nei layout esistenti e controllo del risultato.

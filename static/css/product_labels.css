@@ -1,0 +1,23 @@
+.product-labels { color: var(--ld-text); background: var(--ld-surface-muted); border-radius: var(--ld-radius); }
+.product-labels header { margin-bottom: 1.5rem; }
+.product-labels h2 { font-size: 1.4em; margin: 1em 0; }
+.product-labels h3 { font-size: 1.1em; margin: 1em 0 .5em; }
+.labels-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2rem; }
+.labels-grid > section { min-width: 0; }
+.product-labels label { display: block; margin-top: .75rem; margin-bottom: .3rem; }
+.product-labels .form-control,.product-labels .form-control:focus,.product-labels .form-select { background: #fff; color: #212529; }
+.product-labels .btn { margin-top: .5rem; min-height: 44px; white-space: normal; }
+.product-labels .btn-outline-secondary { --bs-btn-color: var(--ld-text); --bs-btn-border-color: var(--ld-text-muted); --bs-btn-hover-bg: var(--ld-brand-accent); --bs-btn-hover-color: var(--ld-brand-primary); --bs-btn-hover-border-color: var(--ld-brand-accent); }
+.labels-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.labels-actions input { min-width: 80px; flex: 1; }
+.label-result,.label-queue-row,.label-catalog-row { padding: .8rem 0; border-bottom: 1px solid color-mix(in srgb,var(--ld-text) 25%,transparent); overflow-wrap: anywhere; }
+.label-result button { width: 100%; text-align: left; }
+.label-queue-row input { max-width: 100px; }
+.label-preview { color: #212529; background: #fff; padding: 1rem; text-align: center; border: 1px solid #687582; overflow-wrap: anywhere; }
+.label-preview strong { display: block; margin-top: .5rem; font-size: 1.6em; }
+.labels-help { font-size: .85em; margin-top: .75rem; }
+.labels-catalog { margin-top: 2rem; }
+.labels-catalog summary { padding: .75rem 0; cursor: pointer; }
+[data-label-status] { position: sticky; top: 0; z-index: 2; background: var(--ld-surface-muted); }
+[data-label-status]:not(:empty) { padding: .75rem; border: 1px solid var(--ld-brand-accent); margin-bottom: 1rem; }
+@media(max-width:850px) { .labels-grid { grid-template-columns: minmax(0,1fr); } }

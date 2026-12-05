@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const handlers={},counts={cache:0,fetch:0};
-const quickPricePaths=['/developer/prezzi-rapidi','/developer/prezzi-rapidi/dati?q=prosecco','/search/prezzi-rapidi','/search/prezzi-rapidi/dati?q=prosecco','/search/prezzi-rapidi/collegamento.url'];
+const quickPricePaths=['/developer/etichette','/developer/etichette/api/queue','/developer/etichette/export/catalogo.xls','/developer/prezzi-rapidi','/developer/prezzi-rapidi/dati?q=prosecco','/search/prezzi-rapidi','/search/prezzi-rapidi/dati?q=prosecco','/search/prezzi-rapidi/collegamento.url'];
 const context={URL,Response,Request,console,Promise,
  self:{location:{origin:'https://example.invalid'},addEventListener:(name,callback)=>handlers[name]=callback},
  caches:{match:async()=>{counts.cache++;return new Response('private stale data')},open:async()=>({put(){counts.cache++}})},

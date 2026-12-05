@@ -78,3 +78,4 @@ wsproto==1.2.0
 WTForms==3.2.1
 xmltodict==0.14.2
 slack_sdk==3.34.0
+xlwt==1.3.0

@@ -1,3 +1,9 @@
+## Etichette — bozza Developer (2026-12-05)
+
+- `models.py`: ProductLabel/ProductLabelArticle, LabelCatalogCompany/LabelCatalogKeyword, LabelArchive, LabelPrintItem. Famiglie per suffisso finale -NN, link FK agli articoli, master con revisione e lista privata con snapshot/copie/layout. Migrazione `zg5b6c7d8e9f_product_labels_draft.py`, seed `config/label_seed.json` da XLSM (1.710 righe/120 parole, nessuna azienda dedotta).
+- `tools/product_labels.py`: validazione/prezzo Decimal, classificazione prima tre righe con parole DB, export BIFF8. `routes/product_labels.py`: blueprint `/developer/etichette` registrato in app_factory, dev non configurabile, API articolo/archivio/catalogo/coda e due file XLS; log product_labels/main. Nessuna scrittura dei prezzi degli articoli.
+- `templates/product_labels/index.html`, `static/js/product_labels.js`, `static/css/product_labels.css`: ricerca attiva, editor inline con dati riutilizzabili, archivio Excel da collegare esplicitamente, anteprima, copie/lista, aziende/parole chiave. Menu DB e Dashboard Developer. Worker v34 bypass cache; dipendenza xlwt, test Python/Node e rilettura export con xlrd. Specifiche e limiti in docs/product_labels.md; contrasto prezzi consegnato separatamente in 99cabe4.
+
 ## Diagnosi flusso prezzo3 MatrixWS (2026-12-05)
 
 - `docs/matrixws_price3_diagnostic.md`: riscontro live read-only servizio 500004/1, prezzo3 assente dall'output e DB operativo senza prezzo_3 valorizzati. `config/tasks.py` usa effettivamente import_articoli_matrixws; parser pronto per M-PREZZO(3), ma campo non trasmesso. I conflitti di descrizione causano inoltre lo skip degli aggiornamenti prezzi. Nessuna correzione runtime o dato gestionale modificato; riavvio dal tracciato Matrix e dalla separazione conflitti/prezzi, come dettagliato in status.md.
