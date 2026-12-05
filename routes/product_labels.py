@@ -1,4 +1,5 @@
 from datetime import datetime
+from pathlib import Path
 
 from flask import Blueprint, jsonify, render_template, request, send_file
 from flask_login import current_user, login_required
@@ -167,6 +168,21 @@ def export(layout):
     logger.info('Export etichette user=%s layout=%s righe=%s copie=%s',current_user.id,layout,len(rows),sum(r.copies for r in rows))
     return send_file(buffer, mimetype='application/vnd.ms-excel', as_attachment=True,
                      download_name='Layout_Catalogo.xls' if layout=='catalogo' else 'Layout_Normale.xls')
+
+
+@labels_bp.get('/template/<layout>.lbx')
+@developer_only
+def template(layout):
+    filenames = {
+        'catalogo': 'Etichetta_Catalogo_25mm.lbx',
+        'normale': 'Etichetta_Standard_25mm.lbx',
+    }
+    filename = filenames.get(layout)
+    if filename is None:
+        return jsonify(error='Layout non valido.'), 404
+    path = Path(__file__).resolve().parents[1] / 'config' / 'product_label_templates' / filename
+    return send_file(path, mimetype='application/octet-stream', as_attachment=True,
+                     download_name=filename, conditional=False, max_age=0)
 
 
 @labels_bp.route('/api/catalog', methods=['GET', 'POST'])

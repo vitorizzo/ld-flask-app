@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Etichette — bozza{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static',filename='css/product_labels.css',v=app_version ~ '-labels1') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static',filename='css/product_labels.css',v=app_version ~ '-labels2') }}">{% endblock %}
 {% block content %}
 <section class="product-labels ld-page-standard" data-labels data-url="{{ url_for('product_labels.index') }}" data-search="{{ url_for('developer.quick_prices_data') }}">
  <header><span>Developer · Bozza</span><h1>Etichette</h1><p>Prepara le etichette e scarica i file per il programma di stampa.</p></header>
@@ -17,14 +17,15 @@
     <label for="labelCopies">Copie</label><input id="labelCopies" name="copies" class="form-control" type="number" min="1" max="999" step="1" value="1" required>
     <label for="labelLayout">Layout</label><select id="labelLayout" name="layout" class="form-select"><option value="auto">Automatico dalle parole chiave</option><option value="catalogo">Catalogo LD</option><option value="normale">Standard</option></select>
     <button class="btn btn-outline-secondary" type="button" data-label-classify>Verifica layout</button><p data-label-classification></p>
-    <h3>Anteprima contenuto</h3><div class="label-preview" data-label-preview></div><p class="labels-help">Anteprima dei testi: il layout grafico finale è applicato dal programma di stampa.</p>
+    <h3>Anteprima layout 25 mm</h3><div data-label-preview></div><p class="labels-help">Anteprima proporzionata ai modelli Brother VC-500W; i caratteri installati e il driver possono cambiare gli spazi effettivi.</p>
     <button class="btn btn-info" type="submit" data-label-save>Salva etichetta e aggiungi alla lista</button>
     </fieldset>
    </form>
   </section>
   <section><h2>2. La mia lista da stampare</h2><p data-label-count></p><div data-label-queue></div>
-   <div class="labels-actions"><a class="btn btn-info" data-label-export="catalogo" href="{{ url_for('product_labels.export',layout='catalogo') }}" download>Esporta Catalogo .xls</a><a class="btn btn-info" data-label-export="normale" href="{{ url_for('product_labels.export',layout='normale') }}" download>Esporta Standard .xls</a></div>
+   <div class="labels-actions"><a class="btn btn-info" data-label-export="catalogo" href="{{ url_for('product_labels.export',layout='catalogo') }}" download>Esporta Catalogo .xls</a><a class="btn btn-outline-secondary" data-label-template="catalogo" href="{{ url_for('product_labels.template',layout='catalogo') }}" download>Layout Catalogo .lbx</a><a class="btn btn-info" data-label-export="normale" href="{{ url_for('product_labels.export',layout='normale') }}" download>Esporta Standard .xls</a><a class="btn btn-outline-secondary" data-label-template="normale" href="{{ url_for('product_labels.template',layout='normale') }}" download>Layout Standard .lbx</a></div>
    <p class="labels-help">Ogni copia genera una riga nel file. L’esportazione lascia la lista disponibile: rimuovi le voci dopo aver verificato la stampa nel programma esterno.</p>
+   <p class="labels-help">I file .lbx sono i modelli P-touch forniti. Le esportazioni sono già nominate e strutturate per quei modelli. Il collegamento dati dei modelli punta a <code>\\NAS-GALASSIA\discorete\Etichette\XLS_Export</code>: salva lì il .xls corrispondente per mantenere l’unione configurata, oppure ricollega il file scaricato in P-touch Editor.</p>
    <button class="btn btn-outline-secondary" type="button" data-label-refresh>Aggiorna lista</button>
   </section>
  </div>
@@ -36,4 +37,4 @@
  </details>
 </section>
 {% endblock %}
-{% block extra_js %}<script src="{{ url_for('static',filename='js/product_labels.js',v=app_version ~ '-labels1') }}"></script>{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static',filename='js/product_labels.js',v=app_version ~ '-labels2') }}"></script>{% endblock %}

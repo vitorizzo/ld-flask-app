@@ -1,4 +1,5 @@
 ## Etichette — bozza Developer (2026-12-05)
+- Modelli Brother P-touch VC-500W inclusi in `config/product_label_templates`, scaricabili tramite route Developer. Anteprima con proporzioni 70 x 25,4 mm e differenza Catalogo/Standard; gli export BIFF8 sono le sorgenti dati gia collegate nei `.lbx` e mantengono i nomi attesi sul NAS.
 
 - `models.py`: ProductLabel/ProductLabelArticle, LabelCatalogCompany/LabelCatalogKeyword, LabelArchive, LabelPrintItem. Famiglie per suffisso finale -NN, link FK agli articoli, master con revisione e lista privata con snapshot/copie/layout. Migrazione `zg5b6c7d8e9f_product_labels_draft.py`, seed `config/label_seed.json` da XLSM (1.710 righe/120 parole, nessuna azienda dedotta).
 - `tools/product_labels.py`: validazione/prezzo Decimal, classificazione prima tre righe con parole DB, export BIFF8. `routes/product_labels.py`: blueprint `/developer/etichette` registrato in app_factory, dev non configurabile, API articolo/archivio/catalogo/coda e due file XLS; log product_labels/main. Nessuna scrittura dei prezzi degli articoli.

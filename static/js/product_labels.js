@@ -33,19 +33,26 @@
   }
   const values = () => Object.fromEntries(fields.map(key => [key, editor.elements.namedItem(key).value]));
   function preview() {
-    const data = values(); el('preview').replaceChildren();
-    fields.slice(0, 4).forEach(key => el('preview').append(node('div', data[key] || '\u00a0')));
-    el('preview').append(node('strong', data.prezzo ? `€ ${data.prezzo}` : 'Prezzo da inserire'));
+    const data = values(), requestedLayout = editor.elements.namedItem('layout').value;
+    const layout = requestedLayout === 'auto' ? (el('classification').dataset.layout || 'normale') : requestedLayout;
+    const sample = el('preview'); sample.replaceChildren();
+    sample.className = `label-preview label-preview--${layout === 'catalogo' ? 'catalogo' : 'normale'}`;
+    sample.setAttribute('role', 'img');
+    sample.setAttribute('aria-label', `Etichetta Brother 25 mm, layout ${layout === 'catalogo' ? 'Catalogo LD' : 'Standard'}`);
+    fields.slice(0, 4).forEach((key, index) => sample.append(node('div', data[key] || '\u00a0', `label-preview-line label-preview-line--${index + 1}`)));
+    sample.append(node('strong', data.prezzo ? `€ ${data.prezzo}` : 'Prezzo da inserire', 'label-preview-price'));
   }
   function fill(data) {
     fields.forEach(key => { editor.elements.namedItem(key).value = data[key] ?? ''; });
+    el('classification').dataset.layout = '';
     classificationGeneration++; el('classification').textContent = 'Verifica il layout dopo aver completato i testi.';
     preview();
   }
   editor.addEventListener('input', () => {
-    dirty = true; classificationGeneration++; preview();
+    dirty = true; classificationGeneration++; el('classification').dataset.layout = ''; preview();
     el('classification').textContent = 'Testi modificati: verifica nuovamente il layout.';
   });
+  editor.elements.namedItem('layout').addEventListener('change', preview);
   async function choose(code) {
     if (busy || loading) return;
     if (dirty && !window.confirm('Scartare i dati dell’etichetta non ancora aggiunta alla lista?')) return;
@@ -104,7 +111,7 @@
   el('classify').addEventListener('click', async () => {
     const own = ++classificationGeneration;
     try { const data = await api('/api/classify', 'POST', values());
-      if (own === classificationGeneration) el('classification').textContent = `Automatico: ${data.layout === 'catalogo' ? 'Catalogo LD' : 'Standard'}${data.matches.length ? ' · ' + data.matches.join(', ') : ' · nessuna parola chiave trovata'}`;
+      if (own === classificationGeneration) { el('classification').dataset.layout = data.layout; preview(); el('classification').textContent = `Automatico: ${data.layout === 'catalogo' ? 'Catalogo LD' : 'Standard'}${data.matches.length ? ' · ' + data.matches.join(', ') : ' · nessuna parola chiave trovata'}`; }
     } catch (error) { if (own === classificationGeneration) el('classification').textContent = error.message; }
   });
   async function refreshQueue() {
