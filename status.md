@@ -4092,6 +4092,6 @@ Performance apertura giornata Agenda 2026-06-13:
 
 
 ## Layout etichette: secondo campione fisico (2026-12-05)
-- Margine finale portato da 3 a 4 mm e rientro iniziale del testo da 1 a 2 mm. Prezzo e pannello riga 4 condividono una singola linea nera da 0,5 mm.
+- Margine finale portato a 4 mm; il testo parte a 3,4 mm dal bordo iniziale, 2 mm più avanti rispetto al primo campione. Prezzo e pannello riga 4 condividono una singola linea nera da 0,5 mm.
 - Testi nelle aree rosse bianchi con ombreggiatura nera; font/dimensioni richiesti in anteprima e raster: Gill Sans Ultra Bold Condensed 12 pt, Berlin Sans FB Demi 20 pt, Rockwell Extra Bold 22 pt.
 - Verifica font server: i tre font commerciali non sono installati su Ubuntu. Il raster diretto usa fallback DejaVu Sans Condensed Bold / DejaVu Sans Bold / DejaVu Serif Bold; per una resa identica servono i font con licenza sul server. Campione corretto inviato alla Brother: richiesta IPP print-7; verifica fisica in attesa.

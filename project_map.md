@@ -2352,5 +2352,5 @@ Stato: modulo Agenda/Cassa operativo con CRUD principali attivi, versamenti ed e
 
 
 ## Stampa diretta etichette VC-500W
-- tools/product_label_raster.py crea il PNG a 320 dpi e lo ruota per IPP. Layout corrente: margine finale 4 mm, testo iniziale rientrato 2 mm, bordi condivisi una sola volta da 0,5 mm, testo bianco con ombra nera sulle aree rosse; font impostati come nel modello P-touch con fallback se non presenti sul server.
+- tools/product_label_raster.py crea il PNG a 320 dpi e lo ruota per IPP. Layout corrente: margine finale 4 mm, testo iniziale a 3,4 mm (2 mm oltre il primo campione), bordi condivisi una sola volta da 0,5 mm, testo bianco con ombra nera sulle aree rosse; font impostati come nel modello P-touch con fallback se non presenti sul server.
 - I font Gill Sans Ultra Bold Condensed, Berlin Sans FB Demi e Rockwell Extra Bold non risultano installati sul server Ubuntu; al momento il raster diretto usa DejaVu equivalenti approssimativi. Dettagli e limiti in docs/product_labels.md.

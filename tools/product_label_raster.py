@@ -68,8 +68,8 @@ def render_label_png(label, layout='normale'):
     """Return a portrait PNG whose artwork reads landscape on a 70 x 25 mm roll.
 
     The printed artwork ends 4 mm before the cut edge. Red fields have a
-    0.5 mm black outline and text has a 2 mm safety inset. The page remains
-    70 mm long for the VC-500W roll.
+    0.5 mm black outline. Text starts 3.4 mm from the leading edge and the
+    artwork ends 4 mm before the trailing cut. The page remains 70 mm long.
     """
     if layout not in ('catalogo', 'normale'):
         raise ValueError('Layout etichetta non valido.')
