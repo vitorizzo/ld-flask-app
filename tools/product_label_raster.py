@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 DPI = 320
 LABEL_LENGTH_MM = 70.0
 LABEL_WIDTH_MM = 25.4
-TRAILING_SAFE_MM = 2.0
+TRAILING_SAFE_MM = 3.0
 RED = '#CE1720'
 BLACK = '#000000'
 WHITE = '#FFFFFF'
@@ -49,15 +49,16 @@ def _price_text(value):
 def render_label_png(label, layout='normale'):
     """Return a portrait PNG whose artwork reads landscape on a 70 x 25 mm roll.
 
-    The printed artwork ends 2 mm before the cut edge. Red fields have a 1 mm
-    black outline. The page itself remains 70 mm long for the VC-500W roll.
+    The printed artwork ends 3 mm before the cut edge. Red fields have a
+    0.5 mm black outline and text has a 1 mm safety inset. The page remains
+    70 mm long for the VC-500W roll.
     """
     if layout not in ('catalogo', 'normale'):
         raise ValueError('Layout etichetta non valido.')
     width = round(LABEL_LENGTH_MM * DPI / 25.4)
     height = round(LABEL_WIDTH_MM * DPI / 25.4)
     px = lambda mm: round(mm * DPI / 25.4)
-    border = px(1)
+    border = px(0.5)
     safe_tail = px(TRAILING_SAFE_MM)
     page = Image.new('RGB', (width, height), WHITE)
     draw = ImageDraw.Draw(page)
@@ -71,11 +72,12 @@ def render_label_png(label, layout='normale'):
 
     # Top rows stay white; price sits in the red lower panel.
     price_left, price_top = px(0.7), px(16.2)
-    price_right = rail_left - px(0.7)
+    price_right = rail_left
     price_bottom = height - px(0.7)
     price_rect = (price_left, price_top, price_right - 1, price_bottom - 1)
     draw.rectangle(price_rect, fill=RED, outline=BLACK, width=border)
 
+    text_left = px(2.4)
     text_right = price_right - px(1.0)
     row_positions = (px(0.1), px(4.9), px(9.8))
     for key, y in zip(('riga_1', 'riga_2', 'riga_3'), row_positions):
@@ -83,7 +85,7 @@ def render_label_png(label, layout='normale'):
         if not text:
             continue
         font = _fit_font(draw, text, px(4.25), text_right - px(1.5))
-        draw.text((px(1.4), y), text, font=font, fill=BLACK)
+        draw.text((text_left, y), text, font=font, fill=BLACK)
 
     price = _price_text(label.get('prezzo', ''))
     price_draw = ImageDraw.Draw(page)
