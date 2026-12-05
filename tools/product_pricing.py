@@ -66,6 +66,21 @@ def normalize_price_list(value, *, allow_cost=False, default="prezzo3"):
     return value if value in allowed else default
 
 
+def product_price_value(article, selected):
+    """Read an already authorized list, preserving zero and legacy price 3.
+
+    Callers must resolve visibility with visible_product_price first.
+    """
+    value = {
+        "prezzo1": getattr(article, "prezzo_1", None),
+        "prezzo3": getattr(article, "prezzo_3", None),
+        "costo": getattr(article, "costo", None),
+    }.get(selected)
+    if value is None and selected == "prezzo3":
+        value = getattr(article, "prezzo", None)
+    return value
+
+
 def visible_product_price(article, user=None, registry=None):
     """Restituisce il prezzo consentito dal ruolo corrente, oppure None."""
     if not user or not getattr(user, "is_authenticated", True):
@@ -87,13 +102,4 @@ def visible_product_price(article, user=None, registry=None):
         else:
             return None, None
 
-    value = {
-        "prezzo1": getattr(article, "prezzo_1", None),
-        "prezzo3": getattr(article, "prezzo_3", None),
-        "costo": getattr(article, "costo", None),
-    }.get(selected)
-    if value is None and selected == "prezzo3":
-        value = getattr(article, "prezzo", None)
-    if value is None:
-        return None, selected
-    return value, selected
+    return product_price_value(article, selected), selected

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const handlers={},counts={cache:0,fetch:0};
+const quickPricePaths=['/developer/prezzi-rapidi','/developer/prezzi-rapidi/dati?q=prosecco'];
 const context={URL,Response,Request,console,Promise,
  self:{location:{origin:'https://example.invalid'},addEventListener:(name,callback)=>handlers[name]=callback},
  caches:{match:async()=>{counts.cache++;return new Response('private stale data')},open:async()=>({put(){counts.cache++}})},
@@ -13,6 +14,10 @@ for(const path of ['/kiosk/api/order-history?ids=1,2','/holiday-orders/api/board
  assert.equal(await (await result).text(),'current authorized data');
 }
 assert.equal(counts.cache,0,'Sensitive pages, JSON and photos must not enter Cache Storage');
+for(const path of quickPricePaths){
+ let result;handlers.fetch({request:new Request('https://example.invalid'+path),respondWith:value=>result=value});
+ assert.equal(await (await result).text(),'current authorized data');
+}
 context.fetch=async()=>{throw Error('offline')};
 for(const path of ['/kiosk/api/order-history?ids=1','/holiday-orders/api/board/cards/7/history','/activities','/activities/api/photos/1','/supplier-orders/api/board/cards/7/attachments/11','/supplier-orders/board']){
  let result;handlers.fetch({request:new Request('https://example.invalid'+path),respondWith:value=>result=value});
@@ -20,4 +25,9 @@ for(const path of ['/kiosk/api/order-history?ids=1','/holiday-orders/api/board/c
  assert.doesNotMatch(await response.text(),/stale/);
 }
 assert.equal(counts.cache,0,'Offline requests must never return a cached previous user response');
+for(const path of quickPricePaths){
+ let result;handlers.fetch({request:new Request('https://example.invalid'+path),respondWith:value=>result=value});
+ assert.equal((await result).status,503);
+}
+assert.equal(counts.cache,0,'Prices must never fall back to another user or stale offline prices');
 console.log('PASS: activities and supplier pages, JSON, PDFs and attachments bypass PWA caches online and offline');

@@ -1,0 +1,22 @@
+.quick-prices { max-width: 860px; margin: 0 auto; color: var(--ld-text); background: var(--ld-surface-muted); border-radius: var(--ld-radius); font-size: calc(var(--ld-base-font-size) * var(--ld-ui-scale, 1)); }
+.quick-prices .form-control { background: var(--ld-surface); color: var(--ld-text); border-color: color-mix(in srgb, var(--ld-text) 45%, transparent); }
+.quick-prices .form-control::placeholder { color: var(--ld-text-muted); }
+.quick-prices .btn { --bs-btn-color: var(--ld-text); --bs-btn-border-color: var(--ld-text-muted); --bs-btn-hover-bg: var(--ld-brand-accent); --bs-btn-hover-color: var(--ld-brand-primary); --bs-btn-hover-border-color: var(--ld-brand-accent); }
+.quick-prices__detail, .quick-prices__code, .quick-prices__note, .quick-prices__price small { color: var(--ld-text-muted); }
+.quick-prices__header, .quick-prices__search, .quick-prices__meta, .quick-prices__pagination { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.quick-prices__header { justify-content: space-between; margin-bottom: 1.5rem; }
+.quick-prices h1 { font-size: 1.7rem; }
+.quick-prices__search { flex-wrap: nowrap; }
+.quick-prices__search input { min-width: 0; flex: 1; font-size: 1rem; min-height: 48px; }
+.quick-prices__search button { min-height: 48px; flex-shrink: 0; }
+.quick-prices__meta { justify-content: space-between; margin: 1.25rem 0 .25rem; font-size: .85rem; }
+.quick-prices__row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; border-bottom: 1px solid color-mix(in srgb, var(--ld-text) 22%, transparent); }
+.quick-prices__info { min-width: 0; overflow-wrap: anywhere; }
+.quick-prices__name { font-weight: 600; }
+.quick-prices__detail, .quick-prices__code { font-size: .85rem; margin-top: .25rem; }
+.quick-prices__price { text-align: right; flex-shrink: 0; }
+.quick-prices__price strong { display: block; font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+.quick-prices__price small { display: block; max-width: 12rem; }
+.quick-prices__pagination { justify-content: center; margin-top: 1.25rem; }
+.quick-prices__note { font-size: .8rem; margin-top: 1.5rem; }
+@media (max-width: 480px) { .quick-prices__search #quick-price-scan span { display: none; } .quick-prices__price strong { font-size: 1.15rem; } .quick-prices__row { gap: .6rem; } .quick-prices__price small { max-width: 8rem; } }

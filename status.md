@@ -1,3 +1,10 @@
+## 2026-12-05 - Prova Prezzi rapidi nel menu Developer
+
+- Implementata `/developer/prezzi-rapidi` con ricerca attiva e prezzi reali direttamente nei risultati; descrizione/codice/barcode, input/lettore e scanner condiviso, paginazione, svuotamento, retry e protezione da risposte obsolete. Layout responsive e tema comuni. Accesso pagina/API solo dev non configurabile, nessuna distribuzione definitiva agli operatori o modifica del manifest.
+- API catalogo completo anche senza giacenza: 20 risultati/pagina, nessun conteggio globale o query immagini/giacenze; tutte le associazioni dirette barcode con precedenza id_art e fallback legacy cod_art. Listino autorizzato una sola volta/richiesta, nuovo helper centrale product_price_value senza duplicare query ruoli; formato/IVA/fallback/zero/mancante invariati. Nessun dato prodotto modificato.
+- Migrazione zf4a5b6c7d8e dopo ze3f4a5b6c7d aggiunge voce DB Developer → Prezzi rapidi — prova, anche accessibile dalla Dashboard Developer. Service worker v32 esclude pagina/API dalle cache anche offline; logger developer/main. Dettagli in docs/quick_prices.md.
+- Verifiche: 12 test Python (7 nuovi + 5 listini) e 2 suite Node passati; QA visiva tentata ma Edge headless fallisce all'avvio per GPU inutilizzabile. Restano da verificare resa e fotocamera su Windows/Android/iPhone e prestazioni sul catalogo operativo. Nessun deploy o migrazione DB operativo eseguiti. Per attivare: codice aggiornato, flask --app app db upgrade, riavvio web. Commit/push secondo procedura concordata.
+
 ## 2026-12-04 - Cronologia nel footer e nelle tre bacheche
 
 - Spostato Cronologia nel footer della scheda Fornitori, accanto a Elimina/Archivia/Annulla/Salva. Aggiunto nello stesso punto alla scheda Ordini clienti `/kiosk` e a Pacchi aziendali. Viewer condiviso standard, modali seriali nel body, autore/ora Roma/prima-dopo, 50 eventi/pagina, errori/retry e scarto risposte obsolete. I pacchi mantengono lo Storico proposte distinto; Cronologia preserva sezioni non salvate. Gli ordini raggruppati mostrano gli eventi di tutti gli ordini inclusi.

@@ -1,3 +1,9 @@
+## Prova Prezzi rapidi Developer (2026-12-05)
+
+- `routes/developer.py`: GET `/prezzi-rapidi` e `/prezzi-rapidi/dati`, autorizzazione dev non configurabile, catalogo/associazioni barcode, listino del profilo e no-store; logger developer/main. `tools/product_pricing.py`: helper product_price_value per leggere un listino già autorizzato senza ripetere query permessi per ciascun articolo, riusato da visible_product_price.
+- `templates/developer/quick_prices.html`, `static/css/quick_prices.css`, `static/js/quick_prices.js`: UI responsive nel layout/tema comuni, ricerca attiva/lettore/scanner ZXing esistente, paginazione, retry e cancellazione richieste obsolete. Collegamento anche in developer/dashboard.html; nessuna modifica alle ricerche esistenti o al manifest PWA.
+- Migrazione `zf4a5b6c7d8e_quick_prices_developer_menu.py`: voce menu DB sotto Developer con FK al ruolo dev. Service worker v32 esclude la prova dalla cache online/offline. Test `test_quick_prices.py/.mjs`, regressioni listini e service worker; attivazione, limiti barcode e QA in `docs/quick_prices.md` e status.md.
+
 ## Cronologia comune alle tre bacheche (2026-12-04)
 
 - `SupplierCardEvent` esistente conservato; pulsante spostato nel footer di `templates/supplier_orders/board.html`. `BoardCardEvent` in models.py e migrazione `ze3f4a5b6c7d_board_card_history.py`: registro customer/holiday con indice ambito/scheda/id, autore fotografato, UTC, diff JSON e nessuna cascade dalla scheda/utente.

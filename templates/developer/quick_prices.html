@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Prezzi rapidi — prova{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/quick_prices.css', v=app_version ~ '-prices1') }}">{% endblock %}
+{% block content %}
+<section class="quick-prices ld-page-standard" data-quick-prices data-url="{{ url_for('developer.quick_prices_data') }}">
+  <header class="quick-prices__header"><span class="badge text-bg-secondary">Developer · Prova</span><a href="{{ url_for('developer.dashboard') }}">Dashboard Developer</a></header>
+  <h1>Che prezzo cerchi?</h1><p>Nome, codice articolo o barcode.</p>
+  <form role="search" data-price-form>
+    <label class="visually-hidden" for="quick-price-query">Cerca un prodotto</label>
+    <div class="quick-prices__search">
+      <input id="quick-price-query" class="form-control" type="search" maxlength="160" placeholder="Cerca un prodotto…" autocomplete="off" enterkeyhint="search" autofocus>
+      <button id="quick-price-scan" class="btn btn-outline-secondary" type="button" aria-label="Scansiona barcode"><i class="fa-solid fa-barcode" aria-hidden="true"></i><span> Scansiona</span></button>
+      <button class="btn btn-outline-secondary" type="button" data-price-clear aria-label="Svuota ricerca"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+  </form>
+  <div class="quick-prices__meta"><span data-price-status role="status" aria-live="polite">Scrivi per cercare nel catalogo.</span><span data-price-label></span></div>
+  <div data-price-results aria-busy="false"></div>
+  <div class="quick-prices__pagination"><button type="button" class="btn btn-outline-secondary" data-price-prev hidden>Precedenti</button><span data-price-page></span><button type="button" class="btn btn-outline-secondary" data-price-next hidden>Successivi</button><button type="button" class="btn btn-outline-secondary" data-price-retry hidden>Riprova</button></div>
+  <p class="quick-prices__note">Prezzi del listino associato al tuo profilo. La ricerca comprende anche gli articoli senza giacenza.</p>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="{{ url_for('static', filename='js/scanner.js', v=app_version ~ '-barcode-choice2') }}"></script>
+<script src="{{ url_for('static', filename='js/quick_prices.js', v=app_version ~ '-prices1') }}"></script>
+{% endblock %}

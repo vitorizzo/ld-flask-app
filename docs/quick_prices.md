@@ -1,0 +1,15 @@
+# Prezzi rapidi — prova Developer
+
+La funzione sperimentale è nel menu DB **Developer → Prezzi rapidi — prova**, anche dalla Dashboard Developer. URL: `/developer/prezzi-rapidi`. Pagina e API sono riservate alla soglia `dev`, senza override delle policy configurabili: non è ancora una funzione per gli operatori.
+
+Ricerca attiva con debounce 220 ms per descrizione, descrizione aggiuntiva, codice e barcode esatto. Catalogo completo anche senza giacenza; nessun caricamento iniziale del catalogo. Risultati da 20, query limitata a 21 righe per stabilire se esiste una pagina successiva, senza conteggio globale né query immagini/giacenze per ogni articolo. Il barcode restituisce tutte le associazioni dirette, privilegiando `id_art` e usando `cod_art` per le righe legacy senza ID. Non espande automaticamente la famiglia di varianti come il vecchio flusso di apertura scheda.
+
+Il listino viene autorizzato una sola volta per richiesta tramite `visible_product_price`; `product_price_value` legge il relativo valore senza ripetere query sui ruoli per ogni risultato. La funzione centrale mantiene i comportamenti precedenti: prezzo 3 con fallback legacy, zero distinto da prezzo mancante, IVA e formato euro applicativi. Nessuna modifica del listino del profilo o dei prezzi. Nessun costo/listino aggiuntivo viene inviato oltre a quello selezionato. Nessuna quantità/formato commerciale viene inventata: si espone la descrizione aggiuntiva importata.
+
+UI responsive nel layout e tema comuni, input pronto, ricerca con Invio/lettore USB, svuotamento, paginazione, messaggi di stato ed errori con retry. Risposte obsolete e richieste annullate non possono ripristinare prezzi precedenti. Testi prodotto inseriti con `textContent`. Fotocamera tramite il modulo scanner ZXing già in uso; nessun nuovo scanner condiviso o modifica delle altre pagine. Se la libreria non carica, la digitazione e il lettore restano disponibili. La fotocamera viene arrestata all'uscita o quando la pagina viene nascosta.
+
+GET `/developer/prezzi-rapidi/dati?q=...&page=...`: risposte `no-store`; service worker v32 esclude pagina e API anche dal fallback offline. Il prezzo aggiornato richiede connessione. Manifest, identità PWA e distribuzione dei collegamenti agli operatori rimangono un passaggio successivo alla valutazione della prova.
+
+Attivazione: aggiornare il codice, eseguire `flask --app app db upgrade` fino a `zf4a5b6c7d8e` e riavviare il web. La migrazione aggiunge soltanto la voce al menu Developer tramite il ruolo DB, è idempotente e non modifica i prezzi. Nessun deploy o upgrade del DB operativo eseguito da Codex.
+
+Verifiche: 7 test Python dedicati più 5 regressioni listini, suite Node ricerca e service worker, sintassi e parsing template. Il tentativo di QA visiva con template/base/CSS/JS reali a 320/430/1440 px è rimasto bloccato dall'avvio di Edge headless (GPU process unusable); nessun risultato visivo certificato. Da verificare sui terminali reali: resa Windows/Android/iPhone, permessi/selezione fotocamera, lettura barcode e tempi di risposta sul catalogo operativo.
