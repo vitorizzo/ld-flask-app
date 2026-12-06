@@ -13,7 +13,7 @@ from sqlalchemy import text
 
 from extensions import db
 from models import (Articoli, Role, Menu, ProductLabel, ProductLabelArticle, LabelPrintItem,
-                    LabelCatalogCompany, LabelCatalogKeyword, LabelArchive)
+                    LabelCatalogCompany, LabelCatalogKeyword, LabelArchive, Barcode, User)
 from routes.product_labels import labels_bp
 from tools.product_labels import base_code, clean_label, normalize, classify
 from tests import test_warehouse_price_filters as fixtures
@@ -24,6 +24,12 @@ class ProductLabelTests(unittest.TestCase):
         fixtures.WarehousePriceFilterTests.setUp(self)
         self.client.application.register_blueprint(labels_bp,url_prefix='/developer/etichette')
         db.metadata.create_all(db.engine,tables=[Menu.__table__,ProductLabel.__table__,ProductLabelArticle.__table__,LabelPrintItem.__table__,LabelCatalogCompany.__table__,LabelCatalogKeyword.__table__,LabelArchive.__table__])
+        default = Barcode.__table__.c.id.server_default
+        try:
+            Barcode.__table__.c.id.server_default = None
+            db.metadata.create_all(db.engine, tables=[Barcode.__table__, User.__table__])
+        finally:
+            Barcode.__table__.c.id.server_default = default
         db.session.add(Role(id=500,name='dev',weight=500));db.session.commit()
         self.user.max_role_weight=500
         self.user.active_roles=[Role.query.filter_by(name='dev').one()]
@@ -177,6 +183,102 @@ class ProductLabelTests(unittest.TestCase):
         self.user.max_role_weight = 40
         self.user.active_roles = [Role.query.filter_by(name='office').one()]
         self.assertEqual(self.post(path, dict(revision=row['revision'] + 1)).status_code, 403)
+
+    def test_archive_barcode_uses_existing_links_without_overwriting_article(self):
+        self.post('/api/queue', self.data())
+        db.session.execute(Barcode.__table__.insert(), [
+            dict(id=1, cod_bar='800111', id_art=101, cod_art='WINE-24'),
+            dict(id=2, cod_bar='800222', id_art=None, cod_art='WINE-19'),
+            dict(id=3, cod_bar='800333', id_art=102, cod_art='WINE-19'),
+        ])
+        db.session.commit()
+        for barcode in ('800111', '800222'):
+            result = self.get('/api/archive?q=' + barcode)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json['rows'][0]['source'], 'saved')
+            self.assertEqual(result.json['rows'][0]['riga_1'], 'Vino Lampato')
+        self.assertEqual(self.get('/api/archive?q=800333').json['rows'], [])
+        self.assertEqual(ProductLabelArticle.query.count(), 1)
+
+    def test_queue_polling_only_removes_confirmed_success(self):
+        self.post('/api/queue', self.data())
+        with patch('tools.quick_price_labels.print_label', return_value='IPP job 42') as printer:
+            response = self.post('/api/queue/process', {})
+            self.assertEqual(response.status_code, 200, response.json)
+            row = LabelPrintItem.query.one()
+            self.assertEqual((row.status, row.job_id), ('printing', 42))
+            with patch('tools.product_label_queue.get_label_job', return_value={'job-state': 5}):
+                self.post('/api/queue/process', {})
+                self.assertEqual(LabelPrintItem.query.count(), 1)
+                current = self.get('/api/queue').json['rows'][0]
+                self.assertEqual(self.client.delete('/developer/etichette/api/queue/' + str(current['id']),
+                    json=dict(revision=current['revision'])).status_code, 409)
+            with patch('tools.product_label_queue.get_label_job', return_value={'job-state': 9, 'job-state-reasons': ['job-completed-successfully']}):
+                self.assertEqual(self.post('/api/queue/process', {}).json['completed'], 1)
+            self.assertEqual(LabelPrintItem.query.count(), 0)
+            self.assertEqual(ProductLabel.query.count(), 1)
+            printer.assert_called_once()
+
+    def test_queue_polling_error_unknown_and_completion_with_errors(self):
+        from tools.label_ipp import LabelPrinterError
+        self.post('/api/queue', self.data())
+        with patch('tools.quick_price_labels.print_label', return_value='IPP job 42') as printer:
+            self.post('/api/queue/process', {})
+            with patch('tools.product_label_queue.get_label_job', side_effect=LabelPrinterError('Esito non verificato')):
+                self.post('/api/queue/process', {})
+            row = LabelPrintItem.query.one()
+            self.assertEqual(row.status, 'error')
+            self.assertEqual(row.job_id, 42)
+            with patch('tools.product_label_queue.get_label_job', return_value={'job-state': 9, 'job-state-reasons': ['job-completed-with-errors']}):
+                self.assertEqual(self.post('/api/queue/process', {}).json['completed'], 0)
+            self.assertEqual(LabelPrintItem.query.one().status, 'error')
+            printer.assert_called_once()
+
+    def test_failed_or_interrupted_send_is_never_automatically_retried(self):
+        from datetime import datetime, timedelta
+        from tools.label_ipp import LabelPrinterError
+        self.post('/api/queue', self.data())
+        with patch('tools.quick_price_labels.print_label', side_effect=LabelPrinterError('Collegamento interrotto')) as printer:
+            self.post('/api/queue/process', {})
+            self.post('/api/queue/process', {})
+            printer.assert_called_once()
+        row = LabelPrintItem.query.one()
+        row.status, row.error = 'printing', None
+        row.submitted_at = datetime.utcnow() - timedelta(minutes=5)
+        db.session.commit()
+        self.post('/api/queue/process', {})
+        self.assertEqual(LabelPrintItem.query.one().status, 'error')
+
+    def test_queue_migration_preserves_existing_items_without_auto_print(self):
+        import sqlalchemy as sa
+        path = Path(__file__).parents[1] / 'migrations/versions/zi7d8e9f0a1b_label_print_job_status.py'
+        spec = importlib.util.spec_from_file_location('queue_migration', path)
+        module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        self.post('/api/queue', self.data())
+        with db.engine.begin() as conn:
+            with Operations.context(MigrationContext.configure(conn)):
+                module.upgrade(); module.upgrade()
+                self.assertEqual(conn.execute(text('SELECT status FROM label_print_items')).scalar(), 'queued')
+        engine = sa.create_engine('sqlite://')
+        with engine.begin() as conn:
+            conn.execute(text('CREATE TABLE label_print_items (id INTEGER PRIMARY KEY, copies INTEGER NOT NULL)'))
+            conn.execute(text('INSERT INTO label_print_items VALUES (1, 2)'))
+            with Operations.context(MigrationContext.configure(conn)):
+                module.upgrade(); module.upgrade()
+                row = conn.execute(text('SELECT status, error, copies FROM label_print_items')).first()
+                self.assertEqual(row.status, 'error')
+                self.assertEqual(row.copies, 2)
+                module.downgrade(); module.upgrade()
+                self.assertEqual(conn.execute(text('SELECT status FROM label_print_items')).scalar(), 'error')
+
+    def test_queue_processor_never_prints_another_users_rows(self):
+        self.post('/api/queue', self.data())
+        self.user.id = 2
+        with patch('tools.quick_price_labels.print_label') as printer:
+            self.assertEqual(self.post('/api/queue/process', {}).status_code, 200)
+            printer.assert_not_called()
+        self.user.id = 1
+        self.assertEqual(self.get('/api/queue').json['rows'][0]['status'], 'queued')
 
     def test_seed_migration_is_idempotent_after_create_all(self):
         path=Path(__file__).parents[1]/'migrations/versions/zg5b6c7d8e9f_product_labels_draft.py'

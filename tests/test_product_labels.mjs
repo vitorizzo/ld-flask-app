@@ -11,30 +11,34 @@ class Element {
   focus(){this.focused=true;}
   reset(){}
 }
-const keys=['editor','fields','status','save','preview','classification','article','reuse','price-note','current-price','archive-results','results','classify','queue','count','refresh','clear','companies','keywords','company-form','keyword-form'];
+const keys=['editor','fields','status','save','preview','classification','article','reuse','price-note','current-price','archive-results','results','classify','queue','count','refresh','clear','archive-clear','companies','keywords','company-form','keyword-form'];
 const nodes=Object.fromEntries(keys.map(key=>[key,new Element()]));
-const inputs=Object.fromEntries(['labelSearch','labelScan','labelArchive','labelCompany','labelKeyword'].map(key=>[key,new Element()]));
+const inputs=Object.fromEntries(['labelSearch','labelScan','labelArchiveScan','labelArchive','labelCompany','labelKeyword'].map(key=>[key,new Element()]));
 const fields=Object.fromEntries(['riga_1','riga_2','riga_3','riga_4','prezzo','copies','layout'].map(key=>[key,new Element()]));
 nodes.editor.elements={namedItem:key=>fields[key]};
 const root={dataset:{url:'/developer/etichette',search:'/developer/prezzi-rapidi/dati'},querySelector:selector=>nodes[selector.match(/data-label-([\w-]+)/)[1]]};
-const lifecycle={};let scannerSetup,scannerStopped=false,printFailed=false;
+const lifecycle={};let scannerSetup=[],scannerStopped=false,printFailed=false,processFailed=false;
 const timers=new Map(),pending=[],posted=[];let sequence=0,queue=[],allowDiscard=false,failSave=false;
 const context={console,AbortController,document:{querySelector:()=>root,getElementById:id=>inputs[id],createElement:()=>new Element(),addEventListener(){}},
- window:{confirm:()=>allowDiscard,addEventListener:(name,fn)=>lifecycle[name]=fn,ZXing:{},initScanner:(...args)=>scannerSetup=args,stopScanner:()=>scannerStopped=true},
- setTimeout:fn=>{timers.set(++sequence,fn);return sequence;},clearTimeout:id=>timers.delete(id),
+ window:{confirm:()=>allowDiscard,addEventListener:(name,fn)=>lifecycle[name]=fn,ZXing:{},initScanner:(...args)=>scannerSetup.push(args),stopScanner:()=>scannerStopped=true},
+ setTimeout:(fn,delay)=>{timers.set(++sequence,{fn,delay});return sequence;},clearTimeout:id=>timers.delete(id),
  fetch:async(url,options={})=>{
   if(url.includes('?q='))return new Promise(resolve=>pending.push({url,options,resolve}));
   let data={};
-  if(url.endsWith('/api/catalog'))data={companies:[],keywords:[]};
-  else if(url.includes('/api/article/'))data={article:{code:'WINE-24',name:'Vino di prova',detail:'75cl',base_code:'WINE',current_price:''},revision:0,label:null};
+  if(url.endsWith('/api/queue/process')){
+   if(queue.length && queue[0].status==='queued'){queue[0].status='printing';queue[0].job_id=42;queue[0].printer_state=5;data={completed:0};}
+   else if(queue.length && processFailed){queue[0].status='error';queue[0].error='Stampante in errore';queue[0].printer_state=8;data={completed:0};}
+   else if(queue.length){queue=[];data={completed:1};}
+  }else if(url.endsWith('/api/catalog'))data={companies:[],keywords:[]};
+  else if(url.includes('/api/article/'))data={article:{code:'WINE-24',name:'Vino di prova',detail:'75cl',base_code:'WINE',current_price:'10.00'},revision:0,label:null};
   else if(url.endsWith('/api/classify'))return new Promise(resolve=>pending.push({url,options,resolve}));
   else if(url.endsWith('/api/queue')&&options.method==='POST'){
    posted.push(JSON.parse(options.body));
    if(failSave)return {ok:false,status:409,json:async()=>({error:'Etichetta modificata da un altro operatore'})};
-   queue=[{id:1,article_code:'WINE-24',layout:'normale',copies:3,revision:1,riga_1:'<img src=x>',riga_2:'',riga_3:'',riga_4:'75cl',prezzo:'12.90'}];data={revision:1,layout:'normale'};
+   queue=[{id:1,article_code:'WINE-24',layout:'normale',status:'queued',copies:3,revision:1,riga_1:'<img src=x>',riga_2:'',riga_3:'',riga_4:'75cl',prezzo:'12.90'}];data={revision:1,layout:'normale'};
   }else if(url.endsWith('/api/queue/1/print')){
-   posted.push(JSON.parse(options.body));queue[0].revision++;
-   if(printFailed)return {ok:false,status:502,json:async()=>({error:'Esito non verificato: controlla la stampante'})};
+   posted.push(JSON.parse(options.body));queue[0].revision++;queue[0].status='printing';
+   if(printFailed){queue[0].status='error';queue[0].error='Esito non verificato';return {ok:false,status:502,json:async()=>({error:'Esito non verificato: controlla la stampante'})};}
    data={ok:true,job:'IPP job 42'};
   }else if(url.endsWith('/api/queue'))data={rows:queue};
   else if(url.endsWith('/api/queue/1')){posted.push(JSON.parse(options.body));queue=[];data={ok:true};}
@@ -42,9 +46,9 @@ const context={console,AbortController,document:{querySelector:()=>root,getEleme
  }};
 vm.createContext(context);vm.runInContext(fs.readFileSync('static/js/product_labels.js','utf8'),context);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-const flush=()=>{const all=[...timers.values()];timers.clear();all.forEach(fn=>fn());};
+const flush=()=>{for(const [id,value] of [...timers])if(value.delay===220){timers.delete(id);value.fn();}};
 const resolve=(index,data)=>pending[index].resolve({ok:true,status:200,json:async()=>data});
-await tick();assert.match(nodes.count.textContent,/0 voci/);assert.deepEqual(scannerSetup,['labelScan','labelSearch']);
+await tick();assert.match(nodes.count.textContent,/0 voci/);assert.deepEqual(scannerSetup,[['labelScan','labelSearch'],['labelArchiveScan','labelArchive']]);
 inputs.labelSearch.value='Vi';inputs.labelSearch.handlers.input();flush();
 inputs.labelSearch.value='Vino';inputs.labelSearch.handlers.input();flush();
 resolve(1,{products:[{code:'WINE-24',name:'Vino di prova',detail:'75cl'}]});await tick();
@@ -54,7 +58,7 @@ assert.match(nodes.results.children[0].children[0].textContent,/WINE-24/);
 const chooseResult=nodes.results.children[0].children[0].handlers.click;
 await chooseResult();await tick();
 assert.equal(nodes.results.hidden,true);assert.equal(nodes.results.children.length,0);
-assert.equal(nodes.editor.hidden,false);assert.equal(fields.prezzo.value,'');assert.equal(nodes['current-price'].disabled,true);
+assert.equal(nodes.editor.hidden,false);assert.equal(fields.prezzo.value,'10.00');assert.equal(nodes['current-price'].disabled,false);
 fields.prezzo.value='12,90';fields.copies.value='3';fields.riga_1.value='<img src=x>';fields.layout.value='auto';nodes.editor.handlers.input();
 assert.equal(nodes.preview.children[0].children[0].textContent,'<img src=x>','Label text stays literal');
 assert.equal(nodes.preview.children[0].children[4].textContent,'\u20ac 12,90');
@@ -65,11 +69,36 @@ assert.match(nodes.count.textContent,/3 copie/);assert.equal(nodes.save.disabled
 nodes.classify.handlers.click();resolve(2,{layout:'catalogo',matches:['Lampato']});await tick();assert.match(nodes.classification.textContent,/Catalogo LD/);
 nodes.classify.handlers.click();nodes.editor.handlers.input();resolve(3,{layout:'normale',matches:[]});await tick();assert.match(nodes.classification.textContent,/Testi modificati/);
 failSave=true;nodes.editor.handlers.submit({preventDefault(){}});await tick();assert.match(nodes.status.textContent,/altro operatore/);assert.equal(fields.prezzo.value,'12,90');assert.equal(nodes.save.disabled,false);
-const controls=nodes.queue.children[0].children[2];
-controls.children[3].handlers.click();await tick();assert.match(nodes.status.textContent,/IPP job 42/);assert.equal(queue.length,1);
-printFailed=true;nodes.queue.children[0].children[2].children[3].handlers.click();await tick();
-assert.match(nodes.status.textContent,/Esito non verificato/);assert.equal(nodes.status['data-state'],'error');assert.equal(queue.length,1);
-nodes.queue.children[0].children[2].children[2].handlers.click();await tick();assert.equal(queue.length,0);
+// A queued row is shown, accepted jobs remain, completed jobs disappear.
+assert.equal(nodes.queue.children[0].children[2].children[1].textContent,'In coda');
+nodes.refresh.handlers.click();await tick();await tick();
+assert.equal(nodes.queue.children[0].children[2].children[1].textContent,'In stampa');
+assert.equal(queue.length,1);
+nodes.refresh.handlers.click();await tick();await tick();assert.equal(queue.length,0);
+failSave=false;nodes.editor.handlers.submit({preventDefault(){}});await tick();
+nodes.refresh.handlers.click();await tick();await tick();processFailed=true;
+nodes.refresh.handlers.click();await tick();await tick();
+assert.equal(queue.length,1);
+assert.equal(nodes.queue.children[0].children[2].children[1].textContent,'Errore');
+assert.match(nodes.queue.children[0].children[2].children[2].textContent,/Stampante in errore/);
+const recoveryControls=nodes.queue.children[0].children[2];
+recoveryControls.children.find(child=>child.textContent==='Riprova').handlers.click();await tick();
+assert.equal(queue[0].status,'error','A declined retry must not print');
+recoveryControls.children.find(child=>child.textContent==='Rimuovi').handlers.click();await tick();
+assert.equal(queue.length,0);
+// Archive selection copies text, preserves the selected article's price 3,
+// hides results and prevents late responses from reopening them.
+inputs.labelArchive.value='Archivio';inputs.labelArchive.handlers.input();flush();
+const archiveQuery=pending.length-1;
+resolve(archiveQuery,{rows:[{id:7,riga_1:'Etichetta scelta',riga_2:'Riserva',riga_3:'Cantina',riga_4:'75cl',prezzo:'999.00'}]});await tick();
+const chooseArchive=nodes['archive-results'].children[0].children[0].handlers.click;
+inputs.labelArchive.value='Altra';inputs.labelArchive.handlers.input();flush();
+const lateArchive=pending.length-1;
+chooseArchive();
+assert.equal(fields.prezzo.value,'10.00');assert.equal(fields.riga_2.value,'Riserva');
+assert.equal(nodes['archive-results'].hidden,true);assert.equal(nodes['archive-results'].children.length,0);
+resolve(lateArchive,{rows:[{riga_1:'Obsoleto'}]});await tick();assert.equal(nodes['archive-results'].children.length,0);
+nodes['archive-clear'].handlers.click();assert.equal(inputs.labelArchive.value,'');assert.equal(inputs.labelArchive.focused,true);
 inputs.labelSearch.value='Altro';inputs.labelSearch.handlers.input();flush();
 const beforeSelection=pending.length-1;allowDiscard=true;
 await chooseResult();

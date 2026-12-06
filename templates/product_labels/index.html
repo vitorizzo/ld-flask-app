@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Stampa Etichette{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static',filename='css/product_labels.css',v=app_version ~ '-labels-native1') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static',filename='css/product_labels.css',v=app_version ~ '-labels-queue2') }}">{% endblock %}
 {% block content %}
 <section class="product-labels ld-page-standard" data-labels data-url="{{ url_for('product_labels.index') }}" data-search="{{ url_for('developer.quick_prices_data') }}">
  <header><span>Developer · Bozza</span><h1>Stampa Etichette</h1><p>Prepara le etichette e le invia alla stampante.</p></header>
@@ -11,7 +11,7 @@
    <form data-label-editor hidden>
     <fieldset data-label-fields>
     <h3 data-label-article></h3><p data-label-reuse></p>
-    <details><summary>Usa un’etichetta dell’archivio</summary><label for="labelArchive">Cerca nelle etichette salvate</label><input id="labelArchive" class="form-control" type="search" autocomplete="off"><div data-label-archive-results></div></details>
+    <details><summary>Usa un’etichetta dell’archivio</summary><label for="labelArchive">Cerca nelle etichette salvate</label><div class="labels-search"><input id="labelArchive" class="form-control" type="search" autocomplete="off" enterkeyhint="search"><button id="labelArchiveScan" class="btn btn-outline-secondary" type="button" aria-label="Scansiona codice a barre per cercare un’etichetta"><i class="fa-solid fa-barcode" aria-hidden="true"></i></button><button class="btn btn-outline-secondary" type="button" data-label-archive-clear aria-label="Pulisci ricerca archivio"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div><p class="labels-help">Cerca per testo o scansiona il barcode di un articolo con etichetta salvata.</p><div data-label-archive-results hidden aria-live="polite"></div></details>
     {% for i in range(1,5) %}<label for="labelLine{{ i }}">Riga {{ i }}</label><input id="labelLine{{ i }}" name="riga_{{ i }}" class="form-control" maxlength="255">{% endfor %}
     <label for="labelPrice">Prezzo da stampare</label><input id="labelPrice" name="prezzo" class="form-control" type="text" inputmode="decimal" required>
     <button type="button" class="btn btn-outline-secondary" data-label-current-price>Usa prezzo 3 attuale</button><small data-label-price-note></small>
@@ -19,12 +19,12 @@
     <label for="labelLayout">Layout</label><select id="labelLayout" name="layout" class="form-select"><option value="auto">Automatico dalle parole chiave</option><option value="catalogo">Catalogo LD</option><option value="normale">Standard</option></select>
     <button class="btn btn-outline-secondary" type="button" data-label-classify>Verifica layout</button><p data-label-classification></p>
     <h3>Anteprima layout 25 mm</h3><div data-label-preview></div><p class="labels-help">Grafica stampata al 95%, centrata nell'etichetta. Resta il bordo condiviso da 0,5 mm; testi bianchi con ombreggiatura nera sulle aree rosse.</p>
-    <button class="btn btn-info" type="submit" data-label-save>Salva etichetta e aggiungi alla lista</button>
+    <button class="btn btn-info" type="submit" data-label-save>Stampa etichetta</button>
     </fieldset>
    </form>
   </section>
   <section><h2>2. La mia lista da stampare</h2><p data-label-count></p><div data-label-queue></div>
-   <p class="labels-help">Premi Stampa sulla voce da inviare alla stampante. La lista conserva i dati e le copie preparate: rimuovi la voce dopo aver verificato la stampa. Il taglio resta manuale.</p>
+   <p class="labels-help">La coda si aggiorna mentre questa pagina è aperta. Le etichette completate dalla stampante scompaiono automaticamente. Il taglio resta manuale.</p>
    <button class="btn btn-outline-secondary" type="button" data-label-refresh>Aggiorna lista</button>
   </section>
  </div>
@@ -39,5 +39,5 @@
 {% block extra_js %}
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="{{ url_for('static',filename='js/scanner.js',v=app_version ~ '-barcode-choice2') }}"></script>
-<script src="{{ url_for('static',filename='js/product_labels.js',v=app_version ~ '-labels-native1') }}"></script>
+<script src="{{ url_for('static',filename='js/product_labels.js',v=app_version ~ '-labels-queue2') }}"></script>
 {% endblock %}

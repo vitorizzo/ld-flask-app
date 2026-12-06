@@ -47,12 +47,14 @@ def _job_response(body):
         offset += size
         if name in ('job-id', 'job-state') and tag in (0x21, 0x23) and size == 4:
             attributes[name] = struct.unpack('>i', value)[0]
-        elif name == 'status-message':
+        elif name == 'job-state-reasons':
+            attributes.setdefault(name, []).append(value.decode('utf-8', errors='replace'))
+        elif name in ('status-message', 'job-state-message'):
             attributes[name] = value.decode('utf-8', errors='replace')[:240]
     raise ValueError('Risposta IPP senza terminatore')
 
 
-def send_label_png(image, host, queue, copies, title):
+def _printer_endpoint(host, queue):
     if not host or not queue:
         raise LabelPrinterError('Stampante etichette non configurata sul server.')
     parsed = urlsplit(str(host) if '://' in str(host) else f'http://{host}')
@@ -70,6 +72,11 @@ def send_label_png(image, host, queue, copies, title):
     path = '/' + quote(resource.strip('/'), safe='/')
     uri = f'{"ipps" if secure else "ipp"}://{authority}{path}'
     url = f'{"https" if secure else "http"}://{authority}{path}'
+    return url, uri
+
+
+def send_label_png(image, host, queue, copies, title):
+    url, uri = _printer_endpoint(host, queue)
     payload = struct.pack('>BBHI', 1, 1, 2, 1) + b'\x01'
     payload += _attribute(0x47, 'attributes-charset', 'utf-8')
     payload += _attribute(0x48, 'attributes-natural-language', 'it')
@@ -106,3 +113,30 @@ def send_label_png(image, host, queue, copies, title):
         raise LabelPrinterError('Lavoro annullato o interrotto dalla stampante.')
     job = attributes.get('job-id')
     return f'IPP job {job}' if job is not None else 'Lavoro accettato via IPP'
+
+
+def get_label_job(host, queue, job_id):
+    """Query an existing job; never submit or retry a print from status polling."""
+    url, uri = _printer_endpoint(host, queue)
+    payload = struct.pack('>BBHI', 1, 1, 9, 1) + b'\x01'
+    payload += _attribute(0x47, 'attributes-charset', 'utf-8')
+    payload += _attribute(0x48, 'attributes-natural-language', 'it')
+    payload += _attribute(0x45, 'printer-uri', uri)
+    payload += _attribute(0x21, 'job-id', struct.pack('>i', job_id))
+    payload += _attribute(0x44, 'requested-attributes', 'job-state')
+    payload += _attribute(0x44, '', 'job-state-reasons')
+    payload += _attribute(0x44, '', 'job-state-message') + b'\x03'
+    try:
+        with requests.Session() as session:
+            session.trust_env = False
+            response = session.post(url, data=payload, headers={'Content-Type': 'application/ipp'},
+                                    timeout=(3, 5), allow_redirects=False)
+        if response.status_code != 200:
+            raise ValueError(f'HTTP {response.status_code}')
+        status, attributes = _job_response(response.content)
+        if status >= 0x0100 or 'job-state' not in attributes:
+            raise ValueError(attributes.get('status-message') or f'IPP 0x{status:04x}')
+        return attributes
+    except (requests.RequestException, ValueError, struct.error) as exc:
+        raise LabelPrinterError('Esito non verificato: impossibile leggere lo stato del lavoro. '
+                                'Controlla la stampante; il lavoro non viene reinviato.') from exc

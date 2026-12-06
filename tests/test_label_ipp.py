@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 import requests
-from tools.label_ipp import LabelPrinterError, _attribute, send_label_png
+from tools.label_ipp import LabelPrinterError, _attribute, send_label_png, get_label_job
 
 
 def response(status=0, state=3):
@@ -83,6 +83,24 @@ class LabelIPPTests(unittest.TestCase):
         send_label_png(b'PNG', '192.168.1.125:631', 'Brother Label', 1, 'test')
         self.assertEqual(self.post.call_args.args[0],
                          'http://192.168.1.125:631/printers/Brother%20Label')
+
+    def test_job_status_query_and_multiple_reasons(self):
+        body = response(state=9)[:-1]
+        body += _attribute(0x44, 'job-state-reasons', 'job-completed-with-errors')
+        body += _attribute(0x44, '', 'compression-error') + b'\x03'
+        self.post.return_value.content = body
+        result = get_label_job('192.168.1.125:631', 'print', 42)
+        self.assertEqual(result['job-state'], 9)
+        self.assertEqual(result['job-state-reasons'], ['job-completed-with-errors', 'compression-error'])
+        payload = self.post.call_args.kwargs['data']
+        self.assertEqual(payload[2:4], b'\x00\x09')
+        self.assertIn(_attribute(0x21, 'job-id', struct.pack('>i', 42)), payload)
+        self.assertNotIn(b'PNG-CONTENT', payload)
+
+    def test_lost_job_status_is_not_completion(self):
+        self.post.return_value.content = response(status=0x0406)
+        with self.assertRaisesRegex(LabelPrinterError, 'Esito non verificato'):
+            get_label_job('192.168.1.125:631', 'print', 42)
 
 
 if __name__ == '__main__':

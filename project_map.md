@@ -1,3 +1,11 @@
+## Archivio barcode e coda IPP persistente (2026-12-06)
+
+- LabelPrintItem in models.py e migrations/versions/zi7d8e9f0a1b_label_print_job_status.py: stato, job ID e contesto stampante, errore e istante invio; parent zh6c7d8e9f0a. Backfill vecchie voci in errore da verificare, nessuna ristampa automatica.
+- tools/product_label_queue.py: macchina stati/claim, interrogazione IPP, rimozione solo al completamento confermato senza errori, prossimo queued e recupero invii interrotti. Chiamata dal nuovo POST /developer/etichette/api/queue/process; polling della pagina visibile, dati persistenti tra aperture.
+- tools/label_ipp.py: get_label_job e parsing job-state/reasons/message, senza invii durante lettura stato. Job non trovato o timeout non sono successo.
+- routes/product_labels.py: archivio unisce schede native e storico; barcode attraverso ProductLabelArticle e Barcode con priorita' id_art. Mutazioni di job attivi bloccate; code per utente.
+- templates/product_labels/index.html e static/js/product_labels.js: scanner/clear archivio, copia righe senza sostituire prezzo3, risultati nascosti, Stampa etichetta, coda stati/copie/errori e polling con pausa/ripresa; CSS badge e cache labels-queue2. Test Python/Node ampliati.
+
 ## Gestione etichette nativa (2026-12-06)
 
 - templates/product_labels/index.html e static/js/product_labels.js: Stampa Etichette; ricerca con lista nascosta dopo selezione, cancellazione richieste, lettore/ZXing e X pulizia; archivio e catalogo DB conservati. Script scanner condiviso, lifecycle pagina, cache labels-native1.

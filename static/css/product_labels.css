@@ -16,6 +16,11 @@
 .label-result,.label-queue-row,.label-catalog-row { padding: .8rem 0; border-bottom: 1px solid color-mix(in srgb,var(--ld-text) 25%,transparent); overflow-wrap: anywhere; }
 .label-result button { width: 100%; text-align: left; }
 .label-queue-row input { max-width: 100px; }
+.label-queue-status { padding: .3rem .6rem; border-radius: .375rem; font-weight: 700; }
+.label-queue-status--queued { background: #fff3cd; color: #664d03; }
+.label-queue-status--printing { background: #cff4fc; color: #055160; }
+.label-queue-status--error, .label-queue-error { background: #f8d7da; color: #842029; }
+.label-queue-error { width: 100%; padding: .6rem; overflow-wrap: anywhere; }
 .label-preview { position: relative; container-type: inline-size; width: min(100%,560px); aspect-ratio: 198.5 / 72; overflow: hidden; background: #fff; color: #000; font-family: Arial,sans-serif; }
 .label-preview-artwork { position: absolute; inset: 0; transform: scale(.95); transform-origin: center; }
 .label-preview-line { position: absolute; z-index: 1; left: 4.9%; width: 77.45%; height: 18.5%; display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: "Gill Sans Ultra Bold Condensed", "Arial Narrow", sans-serif; font-size: 12pt; font-weight: 900; line-height: 1; }

@@ -6,6 +6,7 @@
   const editor = el('editor'), status = el('status'), save = el('save');
   const fields = ['riga_1', 'riga_2', 'riga_3', 'riga_4', 'prezzo'];
   let selected = null, revision = 0, dirty = false, busy = false, loading = false;
+  let queueTimer, queueProcessing = false, queueStopped = false, queueNeedsPolling = false;
   let productGeneration = 0, queueGeneration = 0, classificationGeneration = 0;
   const searchInput = document.getElementById('labelSearch');
   const setStatus = (message, error = false) => {
@@ -136,7 +137,10 @@
       const result = node('div', '', 'label-result');
       result.append(button(`${row.riga_1} · ${row.riga_2} · ${row.riga_3} · ${row.riga_4} · ${row.prezzo || 'Prezzo assente'}`, () => {
         if (busy || loading) return;
-        fill(row); dirty = true; setStatus('Etichetta dell’archivio proposta: verifica i campi prima di salvare.');
+        fill({ ...row, prezzo: selected.current_price }); dirty = true;
+        document.getElementById('labelArchive').value = row.riga_1 || '';
+        cancelArchiveSearch();
+        setStatus('Etichetta copiata. Prezzo 3 dell’articolo mantenuto.');
       })); el('archive-results').append(result);
     });
   });
@@ -158,54 +162,83 @@
       const item = node('div', '', 'label-queue-row');
       item.append(node('strong', `${row.article_code} · ${row.layout === 'catalogo' ? 'Catalogo LD' : 'Standard'}`), node('p', fields.slice(0, 4).map(key => row[key]).filter(Boolean).join(' · ') + ` · € ${row.prezzo}`));
       const controls = node('div', '', 'labels-actions');
-      const copies = document.createElement('input'); copies.type = 'number'; copies.min = '1'; copies.max = '999'; copies.step = '1'; copies.value = row.copies; copies.className = 'form-control'; copies.setAttribute('aria-label', `Copie ${row.article_code}`);
-      controls.append(copies, button('Aggiorna copie', () => action(async () => {
-        await api('/api/queue/' + row.id, 'PATCH', { copies: copies.value, revision: row.revision }); await refreshQueue(); setStatus('Copie aggiornate.');
-      })), button('Rimuovi dalla lista', () => action(async () => {
-        await api('/api/queue/' + row.id, 'DELETE', { revision: row.revision }); await refreshQueue(); setStatus('Voce rimossa dalla lista.');
-      })), button('Stampa', () => action(async () => {
-        setStatus('Invio alla stampante…');
-        let data;
-        try { data = await api('/api/queue/' + row.id + '/print', 'POST', { revision: row.revision }); }
-        catch (error) {
-          await refreshQueue().catch(() => {});
-          throw Error(`${error.message}. Controlla la stampante prima di un nuovo invio.`);
+      const state = row.status || 'queued';
+      const names = { queued: 'In coda', printing: 'In stampa', error: 'Errore' };
+      controls.append(node('span', `${row.copies} copie`, 'label-queue-copies'),
+        node('span', names[state] || 'Errore', `label-queue-status label-queue-status--${state}`));
+      if (row.error) controls.append(node('p', row.error, 'label-queue-error'));
+      if (state === 'error') {
+        if (!row.job_id || [7, 8, 9].includes(row.printer_state)) {
+          controls.append(button('Riprova', () => action(async () => {
+            if (!window.confirm('Hai controllato la stampante? Conferma solo se occorre stampare di nuovo questa etichetta.')) return;
+            try { await api('/api/queue/' + row.id + '/print', 'POST', { revision: row.revision }); }
+            finally { await refreshQueue(); }
+          })));
         }
-        setStatus(`Etichetta inviata alla stampante · ${data.job}. Verifica la stampa prima di rimuovere la voce.`);
-        await refreshQueue().catch(() => {});
-      })));
+        if (!row.job_id || [7, 8, 9].includes(row.printer_state)) controls.append(button('Rimuovi', () => action(async () => {
+          await api('/api/queue/' + row.id, 'DELETE', { revision: row.revision }); await refreshQueue();
+        })));
+      }
       item.append(controls); el('queue').append(item);
     });
     el('count').textContent = `${data.rows.length} voci · ${total} copie`;
+    queueNeedsPolling = data.rows.some(row => row.status !== 'error' || (row.job_id && ![7, 8, 9].includes(row.printer_state)));
+    scheduleQueue();
   }
   editor.addEventListener('submit', event => {
     event.preventDefault(); if (!selected) return;
     action(async () => {
       const data = await api('/api/queue', 'POST', { ...values(), article_code: selected.code, revision,
         copies: editor.elements.namedItem('copies').value, layout: editor.elements.namedItem('layout').value });
-      revision = data.revision; dirty = false; setStatus(`Etichetta salvata e aggiunta alla lista · ${data.layout}.`);
+      revision = data.revision; dirty = false; setStatus('Etichetta in coda di stampa.');
       await refreshQueue();
     });
   });
-  el('refresh').addEventListener('click', () => action(refreshQueue));
+  function scheduleQueue() {
+    clearTimeout(queueTimer);
+    if (!queueStopped && queueNeedsPolling) queueTimer = setTimeout(processQueue, 2500);
+  }
+  async function processQueue() {
+    if (queueStopped) return;
+    if (busy || loading || queueProcessing) { scheduleQueue(); return; }
+    queueProcessing = true;
+    try {
+      const data = await api('/api/queue/process', 'POST', {});
+      if (data.completed) setStatus(`${data.completed} etichette completate dalla stampante.`);
+      await refreshQueue();
+    } catch (error) { setStatus(error.message, true); }
+    finally { queueProcessing = false; scheduleQueue(); }
+  }
+  el('refresh').addEventListener('click', () => { queueNeedsPolling = true; processQueue(); });
   el('clear').addEventListener('click', () => {
     searchInput.value = ''; cancelProductSearch(); searchInput.focus();
   });
-  const scan = document.getElementById('labelScan');
+  el('archive-clear').addEventListener('click', () => {
+    const input = document.getElementById('labelArchive');
+    input.value = ''; cancelArchiveSearch(); input.focus();
+  });
+  for (const [buttonId, inputId] of [['labelScan', 'labelSearch'], ['labelArchiveScan', 'labelArchive']]) {
+  const scan = document.getElementById(buttonId);
   if (typeof window.initScanner === 'function' && typeof window.ZXing !== 'undefined') {
-    window.initScanner('labelScan', 'labelSearch');
+    window.initScanner(buttonId, inputId);
   } else {
     scan.disabled = true;
     scan.title = 'Scanner non disponibile: digita il barcode o usa il lettore.';
   }
+  }
   const cleanup = () => {
+    queueStopped = true; clearTimeout(queueTimer);
     cancelProductSearch(); cancelArchiveSearch();
     if (typeof window.stopScanner === 'function') window.stopScanner();
     const scanner = document.getElementById('scanner-modal');
     if (scanner) scanner.style.display = 'none';
   };
   window.addEventListener('pagehide', cleanup);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) cleanup(); });
+  window.addEventListener('pageshow', () => { queueStopped = false; queueNeedsPolling = true; processQueue(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cleanup();
+    else { queueStopped = false; queueNeedsPolling = true; processQueue(); }
+  });
   async function refreshCatalog() {
     const data = await api('/api/catalog');
     const select = document.getElementById('labelCompany'); select.replaceChildren();

@@ -2,12 +2,12 @@ from datetime import datetime
 
 from flask import Blueprint, jsonify, render_template, request
 from flask_login import current_user, login_required
-from sqlalchemy import or_, func
+from sqlalchemy import or_, and_, func
 from sqlalchemy.exc import IntegrityError
 
 from extensions import db
 from models import (Articoli, ProductLabel, ProductLabelArticle, LabelPrintItem,
-                    LabelCatalogCompany, LabelCatalogKeyword, LabelArchive)
+                    LabelCatalogCompany, LabelCatalogKeyword, LabelArchive, Barcode)
 from tools.product_labels import (base_code, normalize, clean_label, integer, classify,
                                   label_data, LINES, logger)
 from tools.role_required import role_required
@@ -70,8 +70,21 @@ def archive():
     query = (request.args.get('q') or '').strip()[:160]
     if len(query) < 2:
         return jsonify(rows=[])
-    rows = LabelArchive.query.filter(or_(*[getattr(LabelArchive,key).ilike('%'+query+'%') for key in LINES])).order_by(LabelArchive.source_row).limit(20).all()
-    return jsonify(rows=[dict(id=row.id, source_row=row.source_row, **label_data(row)) for row in rows])
+    pattern = '%' + query.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+    barcode_match = db.session.query(Barcode.id).join(Articoli, or_(
+        Barcode.id_art == Articoli.id_art,
+        and_(Barcode.id_art.is_(None), Barcode.cod_art == Articoli.cod_art),
+    )).join(ProductLabelArticle, ProductLabelArticle.article_code == Articoli.cod_art).filter(
+        Barcode.cod_bar == query, ProductLabelArticle.label_id == ProductLabel.id).exists()
+    saved = ProductLabel.query.filter(or_(barcode_match,
+        ProductLabel.base_code.ilike(pattern, escape='\\'),
+        *[getattr(ProductLabel, key).ilike(pattern, escape='\\') for key in LINES]
+    )).order_by(ProductLabel.id).limit(20).all()
+    historical = LabelArchive.query.filter(or_(*[
+        getattr(LabelArchive, key).ilike(pattern, escape='\\') for key in LINES
+    ])).order_by(LabelArchive.source_row).limit(20 - len(saved)).all() if len(saved) < 20 else []
+    return jsonify(rows=[dict(id=row.id, source='saved', **label_data(row)) for row in saved] +
+                        [dict(id=row.id, source='archive', source_row=row.source_row, **label_data(row)) for row in historical])
 
 
 @labels_bp.post('/api/classify')
@@ -122,7 +135,7 @@ def add():
     db.session.commit()
     logger.info('Etichetta salvata/in coda user=%s code=%s base=%s layout=%s copies=%s queue=%s',
                 current_user.id, code, base_code(code), effective, copies, item.id)
-    return jsonify(ok=True, revision=template.revision, layout=effective, matches=matches)
+    return jsonify(ok=True, revision=template.revision, layout=effective, matches=matches, item_id=item.id)
 
 
 @labels_bp.get('/api/queue')
@@ -130,7 +143,7 @@ def add():
 def queue():
     rows = LabelPrintItem.query.filter_by(user_id=current_user.id).order_by(LabelPrintItem.id).all()
     return jsonify(rows=[dict(id=row.id, article_code=row.article_code, copies=row.copies,
-                             layout=row.layout, revision=row.revision, **label_data(row)) for row in rows])
+                             layout=row.layout, revision=row.revision, status=row.status, error=row.error, job_id=row.job_id, printer_state=row.printer_state, **label_data(row)) for row in rows])
 
 
 @labels_bp.route('/api/queue/<int:item_id>', methods=['PATCH', 'DELETE'])
@@ -142,6 +155,8 @@ def queue_item(item_id):
         raise ValueError('Revisione non valida.')
     if data.get('revision') != row.revision:
         return jsonify(error='Voce modificata: ricarica la lista.'), 409
+    if row.status == 'printing' or (row.job_id and row.printer_state not in (7, 8, 9)):
+        return jsonify(error='Lavoro gia\u2019 inviato: attendi la verifica della stampante.'), 409
     if request.method == 'DELETE':
         db.session.delete(row)
     else:
@@ -159,27 +174,23 @@ def queue_item(item_id):
 @labels_bp.post('/api/queue/<int:item_id>/print')
 @developer_only
 def print_queue_item(item_id):
-    from tools.quick_price_labels import LabelPrinterError, print_label
+    from tools.product_label_queue import start_print
     data = payload()
     if not isinstance(data.get('revision'), int) or isinstance(data['revision'], bool):
         raise ValueError('Revisione non valida.')
     row = LabelPrintItem.query.filter_by(id=item_id, user_id=current_user.id).with_for_update().first_or_404()
     if row.revision != data['revision']:
-        return jsonify(error='Voce modificata o stampa gia\u2019 richiesta: aggiorna la lista.'), 409
-    values, layout, copies, code = label_data(row), row.layout, row.copies, row.article_code
-    # Claim this revision before the external side effect. A repeated request
-    # with the same revision cannot create another print job, even after timeout.
-    row.revision += 1
-    revision = row.revision
-    db.session.commit()
-    logger.info('Stampa coda richiesta user=%s item=%s code=%s copies=%s revision=%s',
-                current_user.id, item_id, code, copies, revision)
-    try:
-        job = print_label(values, layout, copies, code)
-    except LabelPrinterError as exc:
-        logger.error('Stampa coda non riuscita user=%s item=%s error=%s', current_user.id, item_id, exc)
-        return jsonify(error=str(exc), revision=revision, queued=True), 502
-    return jsonify(ok=True, job=job, revision=revision, copies=copies)
+        return jsonify(error='Voce modificata: aggiorna la lista.'), 409
+    result = start_print(row)
+    return jsonify(result), 200 if result['ok'] else 502
+
+
+@labels_bp.post('/api/queue/process')
+@developer_only
+def process_print_queue():
+    from tools.product_label_queue import process_queue
+    completed = process_queue(current_user.id)
+    return jsonify(ok=True, completed=completed)
 
 
 @labels_bp.route('/api/catalog', methods=['GET', 'POST'])

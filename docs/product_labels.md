@@ -5,8 +5,8 @@
 Developer -> Stampa etichette - bozza, URL `/developer/etichette`, accesso solo dev. La schermata mostra **Stampa Etichette** e **Prepara le etichette e le invia alla stampante.**
 
 1. Cerca per nome, codice o barcode: ricerca attiva con debounce, Invio e lettore USB. Il pulsante Scansiona riusa ZXing/scanner condiviso; se la libreria non e' disponibile restano digitazione e lettore. X pulisce la ricerca e ripristina il focus senza cancellare l'editor. Dopo selezione i risultati spariscono; richieste in corso e risposte obsolete non li fanno ricomparire.
-2. Compila le quattro righe, prezzo, copie e layout. Il prezzo iniziale e' prezzo_3 corrente dell'articolo selezionato, anche quando si riusa una scheda salvata; zero e' valido, assenza lascia il campo vuoto. L'archivio nel DB permette di proporre altre etichette senza collegamenti automatici. Salva etichetta e aggiungi alla lista conserva una scheda famiglia e una voce privata con snapshot.
-3. Nella propria lista si possono aggiornare le copie, rimuovere una voce oppure premere Stampa per inviare lo snapshot alla Brother via IPP. La lista rimane disponibile dopo l'invio; rimuovere la voce dopo il riscontro fisico. Il taglio resta manuale.
+2. Compila le quattro righe, prezzo3 suggerito, copie e layout. Archivio etichette ha ricerca dinamica, lettore/scanner barcode e X; selezionando una proposta copia solo le quattro righe e mantiene il prezzo3 suggerito dell'articolo. I risultati si nascondono e le risposte obsolete vengono scartate. Il barcode trova schede gia' collegate agli articoli; le vecchie etichette prive di collegamento restano ricercabili per testo.
+3. Premi **Stampa etichetta**: la scheda viene salvata e lo snapshot entra nella coda privata. Con pagina aperta/visibile la coda procede e si aggiorna automaticamente: etichetta, copie, In coda / In stampa / Errore. Una voce scompare solo dopo completamento IPP confermato senza errori. Il taglio resta manuale.
 
 ## Indipendenza da Excel e P-touch
 
@@ -17,8 +17,8 @@ Archivio etichette, schede, collegamenti articoli, aziende e parole chiave resta
 ## Dati e concorrenza
 
 - ProductLabel: scheda condivisa per famiglia. La famiglia rimuove solo un suffisso finale -NN; ProductLabelArticle collega esplicitamente l'articolo selezionato.
-- LabelPrintItem: lista privata per utente, con snapshot di testi/prezzo/layout/copie. Modifiche successive alla scheda non riscrivono le voci gia' preparate. Copie intere 1-999, massimo 50.000 in lista.
-- Salvataggi, modifica/rimozione e stampa richiedono la revisione corrente. `POST /api/queue/<id>/print` verifica proprietario e revisione, poi incrementa/committa la revisione prima dell'effetto esterno. Un replay con la stessa revisione restituisce 409 senza inviare un altro job. La voce rimane in lista anche dopo errore.
+- LabelPrintItem: snapshot privato testi/prezzo/layout/copie, status, job_id, printer_host, printer_queue, printer_state, error e submitted_at. Copie 1-999 e limite totale 50.000. Le schede condivise non vengono eliminate al completamento.
+- Revisione obbligatoria e claim persistente prima di Print-Job. POST /api/queue/process interroga i job gia' inviati e avvia il prossimo queued; operazioni concorrenti coordinate con lock DB, proprietario verificato. Nessun reinvio automatico dopo errore. Job attivi non modificabili/rimuovibili. Recupero con Riprova solo dopo conferma esplicita e quando non esiste un job ancora potenzialmente attivo.
 - Nessun retry automatico di stampa. In caso di timeout o risposta illeggibile l'esito resta non verificato: controllare la stampante prima di un nuovo invio. L'accettazione IPP non certifica l'uscita fisica.
 
 ## Layout e trasporto
@@ -35,8 +35,15 @@ Prezzi rapidi continua a usare lo stesso renderer/trasporto, con la propria moda
 
 ## Attivazione e verifiche
 
-Aggiornare codice e riavviare web. Nessuna nuova migrazione o dipendenza; la precedente zh6c7d8e9f0a va applicata se manca l'aggiornamento del menu Developer.
+Aggiornare codice, eseguire flask --app app db upgrade fino a zi7d8e9f0a1b e riavviare web. La migrazione mantiene le vecchie voci in Errore con richiesta di verifica: non vengono ristampate automaticamente. Nessun nuovo worker necessario; polling e avvio dei queued mentre la pagina e' visibile. I lavori gia' accettati dalla stampante proseguono anche chiudendo la pagina e vengono ricontrollati alla riapertura.
 
-Ultima verifica: 25 test Python etichette/IPP/raster, suite Node Developer e modale rapida, sintassi Python/Jinja e diff check. Coperti ricerca/stale/clear, scanner setup/cleanup, anteprima, lista privata, snapshot/copie, revisioni/replay e errori, download legacy rimossi e seed idempotente. Scanner su dispositivo, QA visiva e stampa fisica da verificare dopo attivazione; nessun job reale inviato in questo intervento.
+Ultima verifica: 33 test Python etichette/IPP/raster, suite Node Developer/modale rapida, sintassi/Jinja/head unica e diff check. Coperti archivio barcode/copia senza prezzo, scanner/clear/stale, stati, completamento reale, errori/replay/privacy e migrazione legacy/create_all/idempotenza/downgrade. Nessun job reale inviato in questo intervento; QA dispositivo e stampa reale da completare.
 
 Ultima prova fisica esplicitamente richiesta in precedenza: una copia Catalogo di prova, IPP job 21 accettato, stato immediato 5. Il successivo fix font e' stato verificato con raster sul server, senza invii aggiuntivi.
+
+
+## Esiti della coda
+
+Get-Job-Attributes distingue pending/held (In coda), processing/stopped (In stampa), canceled/aborted e completamento con errori (Errore). Stato 9 senza job-completed-with-errors elimina la sola voce di coda. Timeout, job non trovato o risposta illeggibile preservano la voce: non si presume il successo e non si reinvia automaticamente. Se il processo si interrompe prima di salvare l'ID del job, dopo 90 secondi la voce diventa Errore e richiede controllo della stampante.
+
+Il server puo' eliminare dalla propria cronologia i job vecchi: alla riapertura una voce non piu' verificabile resta Errore. Verifica read-only sul vecchio job 21: Job #21 does not exist, correttamente trattato come esito incerto. Nessuna nuova stampa prodotta dalla verifica.
