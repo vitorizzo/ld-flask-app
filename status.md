@@ -1,3 +1,11 @@
+## 2026-12-06 - Stampa senza lp e recupero errori leggibile
+
+- Errore riportato dall'utente coerente col guard su shutil.which('lp'): flusso applicativo dipendeva dal client locale non disponibile. Sostituito con singolo Print-Job IPP diretto in tools/label_ipp.py, stessi host/coda configurati, PNG 320 dpi e copie. Nessuna installazione sistema o job reale durante l'intervento.
+- Client controlla risposta HTTP/IPP, ID richiesta e job annullato/abortito immediato; nessun retry automatico o redirect. Errori di rete/risposta indicano esito non verificato per evitare false certezze e duplicazioni. API preserva saved/revision e messaggio coerente.
+- Modale: errore rosso scuro su fondo rosa chiaro con role alert; info su fondo bianco. Ricarica scheda attivo anche dopo errore GET/salvataggio/conflitto/rete, rilegge dati/revisione senza ristampa automatica; conferma Stampa separata. Stato ripristinato anche su shown tardivo. Cache asset aggiornata.
+- Verifiche: sette test Python IPP e due raster passati; suite Node modale con errore post-salvataggio, ricarica GET e nuova revisione, e ricerca passate. Diff/sintassi verificati. Prova fisica e visiva dispositivo non eseguite.
+- Nessuna migrazione o dipendenza nuova. Aggiornare codice e riavviare web; verificare connessione IPP dal server e stampa reale. Deploy non eseguito.
+
 ## 2026-12-06 - Correzione orientamento riga 4
 
 - Correzione esplicita utente: 180 gradi rispetto alla verticale originale, non inclinazione di 10 gradi. CSS rotate(180deg) del solo testo e raster a 270 gradi invece dei 90 originali; pannello invariato. Cache CSS labels9 nei due template.

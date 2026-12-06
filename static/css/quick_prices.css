@@ -40,6 +40,8 @@
 .quick-label-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem 1rem; }
 .quick-label-fields label { display: block; margin-bottom: .3rem; }
 .quick-label-fields > div:last-child { grid-column: 1 / -1; }
-.quick-label-status { min-height: 1.5em; margin-top: .75rem; color: var(--ld-text-muted); }
+.quick-label-status { min-height: 1.5em; margin-top: .75rem; color: #212529; background: #fff; padding: .75rem; border-radius: .375rem; white-space: pre-line; overflow-wrap: anywhere; }
+.quick-label-status:empty { display: none; }
+.quick-label-status[data-state="error"] { color: #842029; background: #f8d7da; border: 1px solid #f5c2c7; }
 @media (max-width: 600px) { .quick-prices__row { align-items: flex-start; flex-wrap: wrap; } .quick-prices__actions { width: 100%; } .quick-prices__actions .btn { width: 100%; } .quick-label-fields { grid-template-columns: minmax(0,1fr); } .quick-label-fields > div:last-child { grid-column: auto; } }
 @media (max-width: 480px) { .quick-prices__search #quick-price-scan span { display: none; } .quick-prices__price strong { font-size: 1.15rem; } .quick-prices__row { gap: .6rem; } .quick-prices__price small { max-width: 8rem; } }

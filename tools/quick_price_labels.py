@@ -1,23 +1,16 @@
 """Label editing and direct printing from the quick price lookup."""
-import shutil
-import subprocess
-import tempfile
 from datetime import datetime
-from pathlib import Path
 
 from flask import current_app
 
 from extensions import db
 from models import Articoli, ProductLabel, ProductLabelArticle
 from tools.product_label_raster import render_label_png
+from tools.label_ipp import LabelPrinterError, send_label_png
 from tools.product_labels import base_code, classify, clean_label, integer, label_data, logger
 
 
 class LabelConflict(Exception):
-    pass
-
-
-class LabelPrinterError(Exception):
     pass
 
 
@@ -88,35 +81,8 @@ def save_label(code, data):
 
 
 def print_label(values, layout, copies, article_code):
-    executable = shutil.which('lp')
-    if not executable:
-        raise LabelPrinterError('Comando di stampa lp non disponibile sul server.')
     host = current_app.config.get('LABEL_PRINTER_HOST', '192.168.1.125:631')
     queue = current_app.config.get('LABEL_PRINTER_QUEUE', 'print')
-    if not host or not queue:
-        raise LabelPrinterError('Stampante etichette non configurata sul server.')
+    title = ''.join(char for char in str(article_code) if char.isprintable())[:80]
     image = render_label_png(values, layout=layout)
-    temp_path = None
-    try:
-        with tempfile.NamedTemporaryFile(prefix='ldapp-label-', suffix='.png', delete=False) as handle:
-            handle.write(image.getvalue())
-            temp_path = Path(handle.name)
-        title = ''.join(char for char in str(article_code) if char.isprintable())[:80]
-        command = [executable, '-h', str(host), '-d', str(queue),
-                   '-o', 'media=Custom.1x2.76in', '-o', 'orientation-requested=3',
-                   '-o', 'print-scaling=none', '-o', 'print-color-mode=color',
-                   '-o', 'printer-resolution=320dpi', '-n', str(copies),
-                   '-t', f'LDApp etichetta {title}', str(temp_path)]
-        result = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
-        if result.returncode:
-            detail = (result.stderr or result.stdout or 'Errore CUPS senza dettagli.').strip()[:400]
-            raise LabelPrinterError(detail)
-        return (result.stdout or '').strip()[:240]
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise LabelPrinterError(str(exc)[:400]) from exc
-    finally:
-        if temp_path:
-            try:
-                temp_path.unlink(missing_ok=True)
-            except OSError as exc:
-                logger.warning('Rimozione PNG temporaneo etichetta fallita: %s', exc)
+    return send_label_png(image.getvalue(), host, queue, copies, f'LDApp etichetta {title}')

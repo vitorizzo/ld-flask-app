@@ -27,9 +27,17 @@
   const labelForm = document.getElementById('quick-label-form');
   const labelSubmit = document.querySelector('[data-quick-label-submit]');
   let labelModalInstance, showLabel, labelGeneration = 0, selectedLabelArticle, labelRevision = 0, labelReady = false, labelSubmitting = false;
+  let labelNeedsReload = false;
   if (labelModal && labelForm && typeof window.bootstrap !== 'undefined') {
     document.body.append(labelModal);
     labelModalInstance = window.bootstrap.Modal.getOrCreateInstance(labelModal);
+    const labelStatus = labelModal.querySelector('[data-quick-label-status]');
+    const setLabelStatus = (message, error = false) => {
+      labelStatus.textContent = message;
+      labelStatus.setAttribute('data-state', error ? 'error' : 'info');
+      labelStatus.setAttribute('role', error ? 'alert' : 'status');
+      if (error) labelStatus.scrollIntoView?.({ block: 'nearest' });
+    };
     const renderLabelPreview = () => {
       const layout = labelForm.elements.namedItem('layout').value;
       const preview = labelModal.querySelector('[data-quick-label-preview]');
@@ -53,11 +61,12 @@
     showLabel = async product => {
       const own = ++labelGeneration;
       selectedLabelArticle = product;
+      labelNeedsReload = false;
       labelReady = false;
       labelSubmit.disabled = true;
       labelSubmit.textContent = 'Caricamento…';
       labelModal.querySelector('[data-quick-label-article]').textContent = `${product.code} · ${product.name}`;
-      labelModal.querySelector('[data-quick-label-status]').textContent = 'Caricamento scheda etichetta…';
+      setLabelStatus('Caricamento scheda etichetta…');
       labelModalInstance.show();
       try {
         const url = root.dataset.labelUrl.replace('__CODE__', encodeURIComponent(product.code));
@@ -77,9 +86,10 @@
         if (labelModal.classList.contains('show')) { labelSubmit.disabled = false; labelSubmit.textContent = 'Stampa'; }
       } catch (error) {
         if (own !== labelGeneration) return;
-        labelModal.querySelector('[data-quick-label-status]').textContent = error.message;
-        labelSubmit.disabled = true;
-        labelSubmit.textContent = 'Stampa non disponibile';
+        setLabelStatus(error.message, true);
+        labelNeedsReload = true;
+        labelSubmit.disabled = false;
+        labelSubmit.textContent = 'Ricarica scheda';
       }
     };
     labelForm.addEventListener('input', renderLabelPreview);
@@ -87,12 +97,16 @@
     labelModal.addEventListener('shown.bs.modal', () => {
       labelForm.onsubmit = async event => {
         event.preventDefault();
+        if (selectedLabelArticle && labelNeedsReload && !labelSubmit.disabled) {
+          await showLabel(selectedLabelArticle);
+          return;
+        }
         if (!selectedLabelArticle || !labelReady || labelSubmit.disabled) return;
         const own = labelGeneration;
         labelSubmitting = true;
         labelSubmit.disabled = true;
         labelSubmit.textContent = 'Invio in corso…';
-        labelModal.querySelector('[data-quick-label-status]').textContent = 'Salvo la scheda e invio alla stampante…';
+        setLabelStatus('Salvo la scheda e invio alla stampante…');
         const body = Object.fromEntries(labelFields.map(key => [key, labelForm.elements.namedItem(key).value]));
         if (body.prezzo.includes(',')) body.prezzo = body.prezzo.replaceAll('.', '').replace(',', '.');
         body.copies = labelForm.elements.namedItem('copies').value;
@@ -106,32 +120,42 @@
           if (own !== labelGeneration) return;
           if (!response.ok) {
             labelSubmitting = false;
-            labelModal.querySelector('[data-quick-label-status]').textContent = data.error || 'Stampa non riuscita.';
-            if (data.saved) { labelSubmit.textContent = 'Riapri per riprovare'; return; }
+            setLabelStatus(data.error || 'Stampa non riuscita.', true);
+            if (data.saved || response.status === 409) {
+              labelNeedsReload = true;
+              labelSubmit.disabled = false;
+              labelSubmit.textContent = 'Ricarica scheda';
+              return;
+            }
             labelSubmit.disabled = false; labelSubmit.textContent = 'Stampa'; return;
           }
           labelSubmitting = false;
           labelRevision = data.revision;
-          labelModal.querySelector('[data-quick-label-status]').textContent = `Etichetta inviata alla stampante${data.job ? ` · ${data.job}` : ''}.`;
+          setLabelStatus(`Etichetta inviata alla stampante${data.job ? ` · ${data.job}` : ''}.`);
           labelSubmit.textContent = 'Inviata';
         } catch (error) {
           labelSubmitting = false;
-          if (own === labelGeneration) labelModal.querySelector('[data-quick-label-status]').textContent = `Esito della stampa non verificato: ${error.message}. Riapri la scheda prima di riprovare.`;
-          labelSubmit.textContent = 'Riapri per riprovare';
+          if (own !== labelGeneration) return;
+          setLabelStatus(`Esito della stampa non verificato: ${error.message}. Controlla la stampante prima di riprovare.`, true);
+          labelNeedsReload = true;
+          labelSubmit.disabled = false;
+          labelSubmit.textContent = 'Ricarica scheda';
         }
       };
-      labelSubmit.disabled = !labelReady;
-      if (labelReady) labelSubmit.textContent = 'Stampa';
+      labelSubmit.disabled = !labelReady && !labelNeedsReload;
+      if (labelNeedsReload) labelSubmit.textContent = 'Ricarica scheda';
+      else if (labelReady) labelSubmit.textContent = 'Stampa';
     });
     labelModal.addEventListener('hidden.bs.modal', () => {
       labelGeneration++;
       selectedLabelArticle = null;
       labelReady = false;
+      labelNeedsReload = false;
       labelForm.onsubmit = null;
       labelForm.reset();
       labelSubmit.disabled = true;
       labelSubmit.textContent = 'Stampa';
-      labelModal.querySelector('[data-quick-label-status]').textContent = '';
+      setLabelStatus('');
       labelModal.querySelector('[data-quick-label-preview]').replaceChildren();
     });
     labelModal.addEventListener('hide.bs.modal', event => {

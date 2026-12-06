@@ -1,3 +1,11 @@
+## Trasporto stampa IPP e recupero modale (2026-12-06)
+
+- tools/label_ipp.py: encoding Print-Job e parser risposta IPP con requests gia' presente; timeout, nessun retry/redirect, esiti incerti espliciti.
+- tools/quick_price_labels.py: renderer e invio diretto all'host/coda esistenti, eliminati lp/subprocess/file temporanei. LabelPrinterError importata dal trasporto e mantenuta disponibile alla route.
+- routes/search.py: errore dopo salvataggio senza falsa affermazione di mancata partenza; saved/revision invariati.
+- static/js/quick_prices.js e CSS: Ricarica scheda funzionale con GET prima di nuova conferma, alert ad alto contrasto; template con cache aggiornata.
+- tests/test_label_ipp.py: sette casi trasporto isolato; tests/test_quick_price_label_modal.mjs copre recupero e revisione. Dettagli in docs/product_labels.md e docs/quick_prices.md.
+
 ## 2026-12-06 - Correzione orientamento riga 4
 
 - Correzione esplicita utente: 180 gradi rispetto alla verticale originale, non inclinazione di 10 gradi. CSS rotate(180deg) del solo testo e raster a 270 gradi invece dei 90 originali; pannello invariato. Cache CSS labels9 nei due template.

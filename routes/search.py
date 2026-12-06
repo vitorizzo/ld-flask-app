@@ -99,7 +99,7 @@ def quick_price_label(code):
     except LabelPrinterError as exc:
         logger.error('Etichetta salvata ma stampa fallita user=%s code=%s error=%s',
                      current_user.id, code, exc)
-        return jsonify(error=f'Etichetta salvata, ma la stampa non è partita: {exc}',
+        return jsonify(error=f'Etichetta salvata. {exc}',
                        saved=True, revision=saved['revision']), 502
     return jsonify(ok=True, saved=True, revision=saved['revision'], layout=saved['layout'],
                    copies=saved['copies'], matches=saved['matches'], job=job)

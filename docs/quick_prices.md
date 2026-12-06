@@ -29,7 +29,7 @@ Verifiche: 7 test Python dedicati più 5 regressioni listini, suite Node ricerca
 
 ## Stampa etichette dalla ricerca
 - Ogni risultato della pagina operativa ha Stampa Etichetta. La modale recupera le righe salvate per famiglia articolo; se non trova una scheda, lascia vuote le righe per la compilazione. Il modello predefinito usa le parole chiave del catalogo, ma l'operatore puo scegliere Standard o Catalogo.
-- Il submit aggiorna la scheda condivisa, associa l'articolo selezionato e invia 1 o 2 copie alla Brother tramite CUPS/IPP. I campi sono validati prima del salvataggio; se la stampante rifiuta il job, l'etichetta rimane comunque salvata e la modale mostra l'errore.
+- Il submit aggiorna la scheda condivisa, associa l'articolo selezionato e invia 1 o 2 copie alla Brother tramite IPP diretto. I campi sono validati prima del salvataggio; se la stampante rifiuta il job, l'etichetta rimane comunque salvata e la modale mostra l'errore.
 - Accesso con la stessa policy staff/agenti dei Prezzi rapidi. La stampa usa LABEL_PRINTER_HOST e LABEL_PRINTER_QUEUE; il taglio resta manuale.
 
 
@@ -44,3 +44,14 @@ Modale rapida: form flex restringibile, corpo scorrevole e footer visibile. Prez
 
 
 Correzione utente 2026-12-06: la riga 4 va ruotata di 180 gradi rispetto alla verticale originale. Questa indicazione sostituisce i 10 gradi descritti sopra: testo verticale capovolto, senza inclinazione, in anteprima e raster. Cache CSS labels9.
+
+
+## Invio IPP diretto e recupero errori (2026-12-06)
+
+La stampa rapida usa tools/label_ipp.py e non richiede piu' il comando lp, CUPS locale o file temporanei. Mantiene LABEL_PRINTER_HOST (default 192.168.1.125:631) e LABEL_PRINTER_QUEUE (risorsa IPP /print). Esegue un solo Print-Job con PNG e copie, senza retry automatici o redirect. Il client verifica status IPP, request-id e job-state immediato, oltre allo status HTTP. Un timeout o risposta illeggibile ha esito non verificato: controllare la stampante prima di un nuovo invio. Accettazione IPP non certifica l'uscita fisica.
+
+Gli errori della modale sono alert rosso scuro su fondo rosa chiaro, indipendenti dal tema. Ricarica scheda e' abilitato e rilegge soltanto i dati/revisione; serve poi una conferma Stampa separata. Questo vale per errore dopo salvataggio, conflitto e risposta persa. Il messaggio API non dichiara che la stampa non sia partita in caso di esito incerto.
+
+Verifica isolata: sette test trasporto IPP e due raster; suite Node click/riepilogo/errore/ricarica/revisione/reinvio e ricerca. Nessun job reale inviato nella sessione. Nessuna migrazione o nuova dipendenza. Aggiornare codice e riavviare web; verificare raggiungibilita' della stampante dal server applicativo e stampa fisica.
+
+Riferimenti protocollo: [RFC 8010](https://www.rfc-editor.org/rfc/rfc8010) e [RFC 8011](https://www.rfc-editor.org/rfc/rfc8011).

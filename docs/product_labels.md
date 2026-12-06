@@ -46,7 +46,7 @@ I modelli mantengono la sorgente dati gia configurata: `\\NAS-GALASSIA\discorete
 
 `tools/product_label_raster.py` disegna i campi su una pagina PNG a 320 dpi per la VC-500W, poi ruota il raster in coordinate IPP portrait: la prova ha mostrato che cambiare `orientation-requested` da 4 a 5 non cambia il risultato, mentre ruotare i pixel come reverse-landscape produce l'orientamento corretto. La grafica ha area superiore bianca, fascia prezzo inferiore rossa e pannello laterale riga 4 rosso. Il bordo adiacente fra prezzo e pannello è una singola linea nera da 0,5 mm. Il margine finale è 4 mm; il testo parte a 3,4 mm dal bordo iniziale, 2 mm più avanti rispetto al primo campione. I campi usano i font/dimensioni definiti nei `.lbx`: Gill Sans Ultra Bold Condensed 12 pt, Berlin Sans FB Demi 20 pt, Rockwell Extra Bold 21 pt; testo bianco con ombreggiatura nera nelle aree rosse. Il server Ubuntu non ha questi tre font: il raster IPP usa DejaVu Sans Condensed Bold / DejaVu Sans Bold / DejaVu Serif Bold come fallback; l'anteprima web usa i font richiesti se presenti sul terminale. La resa tipografica fisica va quindi rivalutata quando il font esatto è disponibile sul server.
 
-La stampante IPP espone `finishings-supported=none`. Brother documenta il taglio manuale tramite Swipe-To-Cut per la stampa da computer; il taglio automatico e' disponibile soltanto nell'app mobile Color Label Editor. Da Prezzi rapidi gli utenti staff/agenti possono aprire la scheda, modificarla e inviare 1 o 2 copie direttamente alla Brother tramite CUPS/IPP; il taglio resta manuale. `LABEL_PRINTER_HOST` e `LABEL_PRINTER_QUEUE` possono sostituire i default `192.168.1.125:631` e `print`. Il flusso stampa piu' copie con un unico job: il taglio si esegue dopo l'uscita delle copie.
+La stampante IPP espone `finishings-supported=none`. Brother documenta il taglio manuale tramite Swipe-To-Cut per la stampa da computer; il taglio automatico e' disponibile soltanto nell'app mobile Color Label Editor. Da Prezzi rapidi gli utenti staff/agenti possono aprire la scheda, modificarla e inviare 1 o 2 copie direttamente alla Brother tramite IPP diretto; il taglio resta manuale. `LABEL_PRINTER_HOST` e `LABEL_PRINTER_QUEUE` possono sostituire i default `192.168.1.125:631` e `print`. Il flusso stampa piu' copie con un unico job: il taglio si esegue dopo l'uscita delle copie.
 
 ## Implementazione e verifiche
 
@@ -67,3 +67,14 @@ Modale rapida: form flex restringibile, corpo scorrevole e footer visibile. Prez
 
 
 Correzione utente 2026-12-06: la riga 4 va ruotata di 180 gradi rispetto alla verticale originale. Questa indicazione sostituisce i 10 gradi descritti sopra: testo verticale capovolto, senza inclinazione, in anteprima e raster. Cache CSS labels9.
+
+
+## Invio IPP diretto e recupero errori (2026-12-06)
+
+La stampa rapida usa tools/label_ipp.py e non richiede piu' il comando lp, CUPS locale o file temporanei. Mantiene LABEL_PRINTER_HOST (default 192.168.1.125:631) e LABEL_PRINTER_QUEUE (risorsa IPP /print). Esegue un solo Print-Job con PNG e copie, senza retry automatici o redirect. Il client verifica status IPP, request-id e job-state immediato, oltre allo status HTTP. Un timeout o risposta illeggibile ha esito non verificato: controllare la stampante prima di un nuovo invio. Accettazione IPP non certifica l'uscita fisica.
+
+Gli errori della modale sono alert rosso scuro su fondo rosa chiaro, indipendenti dal tema. Ricarica scheda e' abilitato e rilegge soltanto i dati/revisione; serve poi una conferma Stampa separata. Questo vale per errore dopo salvataggio, conflitto e risposta persa. Il messaggio API non dichiara che la stampa non sia partita in caso di esito incerto.
+
+Verifica isolata: sette test trasporto IPP e due raster; suite Node click/riepilogo/errore/ricarica/revisione/reinvio e ricerca. Nessun job reale inviato nella sessione. Nessuna migrazione o nuova dipendenza. Aggiornare codice e riavviare web; verificare raggiungibilita' della stampante dal server applicativo e stampa fisica.
+
+Riferimenti protocollo: [RFC 8010](https://www.rfc-editor.org/rfc/rfc8010) e [RFC 8011](https://www.rfc-editor.org/rfc/rfc8011).

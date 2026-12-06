@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Prezzi rapidi{% endblock %}
 {% block manifest %}{% if not trial %}<link rel="manifest" href="{{ url_for('static', filename='quick-prices-manifest.json') }}"><meta name="apple-mobile-web-app-title" content="Prezzi LD">{% else %}{{ super() }}{% endif %}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/quick_prices.css', v=app_version ~ '-prices-label-scroll2') }}">{% if not trial %}<link rel="stylesheet" href="{{ url_for('static', filename='css/product_labels.css', v=app_version ~ '-labels9') }}">{% endif %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/quick_prices.css', v=app_version ~ '-prices-label-alert3') }}">{% if not trial %}<link rel="stylesheet" href="{{ url_for('static', filename='css/product_labels.css', v=app_version ~ '-labels9') }}">{% endif %}{% endblock %}
 {% block content %}
 <section class="quick-prices ld-page-standard" data-quick-prices data-url="{{ url_for('developer.quick_prices_data' if trial else 'search.quick_prices_data') }}"{% if not trial %} data-label-url="{{ url_for('search.quick_price_label', code='__CODE__') }}"{% endif %}>
   <header class="quick-prices__header">{% if trial %}<span class="badge text-bg-secondary">Developer · Prova</span><a href="{{ url_for('developer.dashboard') }}">Dashboard Developer</a>{% else %}<span>Prezzi rapidi</span><a href="{{ url_for('home') }}">Home LDApp</a>{% endif %}</header>
@@ -47,5 +47,5 @@
 {% if not trial %}<script src="{{ url_for('static', filename='js/quick_prices_install.js', v=app_version ~ '-prices-home1') }}"></script>{% endif %}
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="{{ url_for('static', filename='js/scanner.js', v=app_version ~ '-barcode-choice2') }}"></script>
-<script src="{{ url_for('static', filename='js/quick_prices.js', v=app_version ~ '-prices-label-layout2') }}"></script>
+<script src="{{ url_for('static', filename='js/quick_prices.js', v=app_version ~ '-prices-label-retry3') }}"></script>
 {% endblock %}
