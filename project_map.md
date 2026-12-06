@@ -1,3 +1,8 @@
+## Fallback Unicode per accenti etichette (2026-12-06)
+
+- tools/product_label_raster.py: per famiglia gill usa anche /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf quando il Condensed manca. Risolve il fallback Aileron incorporato di Pillow che sul server rendeva gli accenti come quadratini.
+- tests/test_product_label_raster.py: regressione Condensed assente/Bold presente e verifica 12 glifi italiani distinti dal simbolo mancante nelle tre famiglie. Conferma anche con raster generato sul server e ispezionato, senza nuove stampe o deploy.
+
 ## Prezzo iniziale articolo e Catalogo nero (2026-12-06)
 
 - tools/quick_price_labels.py: quick_label_data sostituisce il prezzo della scheda con il prezzo_3 corrente dell'articolo; None vuoto e zero mantenuto.

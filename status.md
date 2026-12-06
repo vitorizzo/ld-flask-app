@@ -1,3 +1,10 @@
+## 2026-12-06 - Accenti etichette: fallback font reale verificato
+
+- Diagnosi read-only dal server: dati corretti (es. Baba con a accentata nel record 47), ma DejaVuSansCondensed-Bold.ttf assente. Famiglia gill ripiegava su Aileron Regular incorporato in Pillow, privo dei glifi accentati italiani; raster server riprodotto con quadratini. Berlin/Rockwell avevano invece DejaVu disponibili.
+- tools/product_label_raster.py: aggiunto DejaVuSans-Bold.ttf tra i candidati gill, prima del fallback incorporato. Font gia' presente sul server, nessuna installazione o modifica dati.
+- Verifiche: 14 test Python raster/IPP passati, inclusi condensed assente e copertura di 12 accenti per le tre famiglie. Eseguito il renderer corretto in memoria sul server senza deploy: test glifi 12x3 e raster con CAFFE/PERCHE/PIU accentati, minuscole e maiuscole; immagine ispezionata e accenti corretti. Nessun nuovo job fisico inviato.
+- Nessuna migrazione o nuova dipendenza. Aggiornare codice e riavviare web; prossima verifica fisica sulla stampa di un articolo con accenti. Deploy non eseguito.
+
 ## 2026-12-06 - Prezzo 3 iniziale e Catalogo nero, prova job 21
 
 - tools/quick_price_labels.py: all'apertura la scheda propone sempre il prezzo_3 reale dell'articolo selezionato, anche se la famiglia ha un prezzo salvato diverso. Zero preservato; prezzo3 assente resta vuoto, senza fallback al prezzo legacy. Testi/revisione della scheda conservati; il solo GET non salva modifiche.

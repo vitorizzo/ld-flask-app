@@ -94,3 +94,10 @@ All'apertura della modale rapida, il prezzo proposto e' sempre prezzo_3 dell'art
 Il Catalogo ora ha sfondo interamente nero, righe 1/2/3 bianche senza riquadri rossi e bordi bianchi sulle aree rosse prezzo/formato. Anteprima e raster coerenti, Standard invariato, riga4 ancora verticale ruotata di 180 gradi. Cache CSS labels10.
 
 Prova esplicitamente richiesta: una sola copia PROVA CATALOGO / LDAPP / TEST STAMPA / 75 cl, prezzo dimostrativo EUR 1.234,56, inviata dal server con sorgenti locali in memoria senza deploy o modifiche DB. Accettata come IPP job 21; stato immediato 5 (elaborazione). Verifica visiva fisica affidata al riscontro utente. Tredici test Python e suite Node modale/Developer passati, raster locale ispezionato. Attivazione app con aggiornamento codice e riavvio web, nessuna migrazione.
+
+
+## Correzione accenti nel raster (2026-12-06)
+
+La verifica reale del server ha trovato DejaVuSans-Bold.ttf e DejaVuSerif-Bold.ttf, ma non DejaVuSansCondensed-Bold.ttf. Le righe 1/2/3 usavano quindi il font Aileron Regular incorporato in Pillow, che mostrava quadratini al posto degli accenti italiani. Il testo letto dal DB era corretto: nessuna conversione dei dati richiesta.
+
+Aggiunto DejaVu Sans Bold come fallback della famiglia gill prima del font incorporato. Confermati i glifi di 12 lettere accentate minuscole/maiuscole per le tre famiglie, sia nei test locali sia nel renderer corretto eseguito in memoria sul server. Anteprima server prima/dopo ispezionata: accenti leggibili. Quattordici test Python raster/IPP passati. Nessuna installazione font, nuova dipendenza, migrazione, modifica dati o ulteriore stampa fisica. Aggiornare codice e riavviare web; riscontro fisico da completare.

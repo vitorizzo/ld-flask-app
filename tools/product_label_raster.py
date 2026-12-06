@@ -20,6 +20,7 @@ def _font(size, family='gill'):
         'gill': (
             Path('/usr/share/fonts/truetype/msttcorefonts/GillSansUltraBoldCondensed.ttf'),
             Path('/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf'),
+            Path('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'),
             Path('C:/Windows/Fonts/GILLUBCD.TTF'),
         ),
         'berlin': (

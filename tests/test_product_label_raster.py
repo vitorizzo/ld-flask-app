@@ -3,10 +3,31 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from PIL import Image
-from tools.product_label_raster import _price_text, render_label_png
+from tools.product_label_raster import _font, _price_text, render_label_png
 
 
 class ProductLabelRasterTests(unittest.TestCase):
+    def test_missing_condensed_font_uses_installed_unicode_bold(self):
+        # Production has DejaVuSans-Bold, but not DejaVuSansCondensed-Bold.
+        # Pillow's built-in Aileron fallback renders Italian accents as tofu.
+        with patch('tools.product_label_raster.Path.is_file',
+                   lambda path: path.as_posix() == '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'), \
+                patch('tools.product_label_raster.ImageFont.truetype') as truetype, \
+                patch('tools.product_label_raster.ImageFont.load_default') as default:
+            self.assertIs(_font(55, 'gill'), truetype.return_value)
+            self.assertEqual(truetype.call_args.args[0].replace('\\', '/'),
+                             '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')
+            self.assertEqual(truetype.call_args.args[1], 55)
+            default.assert_not_called()
+
+    def test_italian_accents_have_distinct_glyphs(self):
+        for family in ('gill', 'berlin', 'rockwell'):
+            font = _font(55, family)
+            missing = bytes(font.getmask('\u0378'))
+            for char in '\u00e0\u00e8\u00e9\u00ec\u00f2\u00f9\u00c0\u00c8\u00c9\u00cc\u00d2\u00d9':
+                with self.subTest(family=family, char=char):
+                    self.assertNotEqual(bytes(font.getmask(char)), missing)
+
     def test_catalog_background_text_and_outlines(self):
         label = {'riga_1': 'CATALOGO', 'riga_2': 'PROVA', 'riga_3': 'VINO', 'prezzo': '12.50'}
         for layout, background, outline in [('catalogo', (0, 0, 0), (255, 255, 255)),
