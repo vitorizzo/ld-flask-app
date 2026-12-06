@@ -1,3 +1,10 @@
+## 2026-12-06 - Pulizia menu Developer
+
+- Nuova migrazione zh6c7d8e9f0a dopo zg5b6c7d8e9f: disattiva/nasconde la voce /developer/prezzi-rapidi e rinomina /developer/etichette in Stampa etichette - bozza (separatore tipografico nel menu). Operazione per route, compatibile con le diciture storiche prova/bozza.
+- Dashboard Developer allineata: rimosso collegamento alla ricerca sperimentale e rinominato collegamento etichette. Route sperimentali conservate; Prezzi rapidi operativo Home invariato.
+- Verifiche SQLite temporaneo: upgrade ripetuto, downgrade e nuovo upgrade; menu operativo preservato, singola head Alembic zh6c7d8e9f0a, parsing Jinja e diff check. Nessuna modifica DB operativo o deploy effettuati.
+- Attivazione: aggiornare codice, flask --app app db upgrade, riavvio web. Migrazione necessaria per modificare il menu DB-driven sulle installazioni esistenti.
+
 ## 2026-12-06 - Accenti etichette: fallback font reale verificato
 
 - Diagnosi read-only dal server: dati corretti (es. Baba con a accentata nel record 47), ma DejaVuSansCondensed-Bold.ttf assente. Famiglia gill ripiegava su Aileron Regular incorporato in Pillow, privo dei glifi accentati italiani; raster server riprodotto con quadratini. Berlin/Rockwell avevano invece DejaVu disponibili.

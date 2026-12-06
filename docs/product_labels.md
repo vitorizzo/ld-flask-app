@@ -101,3 +101,10 @@ Prova esplicitamente richiesta: una sola copia PROVA CATALOGO / LDAPP / TEST STA
 La verifica reale del server ha trovato DejaVuSans-Bold.ttf e DejaVuSerif-Bold.ttf, ma non DejaVuSansCondensed-Bold.ttf. Le righe 1/2/3 usavano quindi il font Aileron Regular incorporato in Pillow, che mostrava quadratini al posto degli accenti italiani. Il testo letto dal DB era corretto: nessuna conversione dei dati richiesta.
 
 Aggiunto DejaVu Sans Bold come fallback della famiglia gill prima del font incorporato. Confermati i glifi di 12 lettere accentate minuscole/maiuscole per le tre famiglie, sia nei test locali sia nel renderer corretto eseguito in memoria sul server. Anteprima server prima/dopo ispezionata: accenti leggibili. Quattordici test Python raster/IPP passati. Nessuna installazione font, nuova dipendenza, migrazione, modifica dati o ulteriore stampa fisica. Aggiornare codice e riavviare web; riscontro fisico da completare.
+
+
+## Menu Developer aggiornato (2026-12-06)
+
+La voce e il collegamento Dashboard si chiamano ora Stampa etichette - bozza (separatore tipografico nell'interfaccia). Il menu della ricerca prezzi sperimentale viene nascosto/disattivato, e il relativo collegamento Dashboard rimosso. Prezzi rapidi dalla Home continua a funzionare.
+
+Per aggiornare un'installazione esistente: codice aggiornato, flask --app app db upgrade fino a zh6c7d8e9f0a e riavvio web. La migrazione modifica solo i due record menu per route; non elimina funzioni, etichette o dati articoli. Verificati upgrade ripetuto e downgrade/upgrade su SQLite, menu operativo preservato, singola head e parsing Jinja. Migrazione operativa non eseguita nella sessione.

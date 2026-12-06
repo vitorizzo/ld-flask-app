@@ -1,3 +1,9 @@
+## Menu Developer: stampa etichette (2026-12-06)
+
+- migrations/versions/zh6c7d8e9f0a_developer_label_menu_names.py (parent zg5b6c7d8e9f): nasconde/disattiva /developer/prezzi-rapidi e rinomina /developer/etichette in Stampa etichette - bozza; downgrade ripristina le voci precedenti.
+- templates/developer/dashboard.html: rimosso collegamento Prezzi rapidi di prova e aggiornato nome etichette. Prezzi rapidi operativo e route esistenti conservati.
+- Richiede flask --app app db upgrade e riavvio web dopo aggiornamento codice.
+
 ## Fallback Unicode per accenti etichette (2026-12-06)
 
 - tools/product_label_raster.py: per famiglia gill usa anche /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf quando il Condensed manca. Risolve il fallback Aileron incorporato di Pillow che sul server rendeva gli accenti come quadratini.
