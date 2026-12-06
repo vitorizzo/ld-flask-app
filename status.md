@@ -1,3 +1,10 @@
+## 2026-12-06 - Ripristino apertura modale Stampa etichetta
+
+- Causa verificata in static/js/quick_prices.js: showLabel dichiarata con const nel blocco di inizializzazione della modale, ma richiamata dal click dei risultati fuori dal blocco. Il click generava ReferenceError prima di aprire il riepilogo.
+- Handler ora dichiarato nello scope condiviso e assegnato durante l'inizializzazione Bootstrap; mantenuti caricamento campi, anteprima e lifecycle esistenti. Rinnovata la versione dello script nel template per invalidare la cache.
+- Verifiche: nuovo test Node del click reale del risultato, apertura, campi/anteprima, stato submit, cleanup, riapertura ed errore API; regressioni ricerca e installazione passate. Nessuna stampa fisica o verifica visiva sul dispositivo eseguita.
+- Nessuna migrazione. Attivazione con aggiornamento codice e riavvio web; verificare Stampa etichetta su un risultato in Prezzi rapidi. Deploy non eseguito dalla sessione.
+
 ## 2026-12-05 - Prima bozza etichette nel menu Developer
 - Quarta fase layout: bordi rossi assottigliati a 0,5 mm e allineati tra fascia prezzo e riga 4; testo rientrato di 1 mm e area grafica rientrata complessivamente di 3 mm dal taglio. Prova `print-5` inviata direttamente alla coda IPP; attendo conferma visiva.
 - Terza fase stampa: individuato il job CUPS automatico abortito; invio diretto IPP `print` funziona. Orientamento corretto ruotando il raster portrait; helper a 320 dpi, pagina 70 mm, 3 mm di rientro finale, testo rientrato 1 mm, fascia prezzo e pannello laterale rossi separati da bordi allineati da 0,5 mm. Prova fisica `print-4` inviata, esito grafico in attesa. IPP non espone cutter; automatico disponibile solo app mobile Brother, quindi LDApp dovra' serializzare le copie e attendere conferma taglio manuale.

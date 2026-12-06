@@ -26,7 +26,7 @@
   const labelModal = document.getElementById('quickLabelModal');
   const labelForm = document.getElementById('quick-label-form');
   const labelSubmit = document.querySelector('[data-quick-label-submit]');
-  let labelModalInstance, labelGeneration = 0, selectedLabelArticle, labelRevision = 0, labelReady = false, labelSubmitting = false;
+  let labelModalInstance, showLabel, labelGeneration = 0, selectedLabelArticle, labelRevision = 0, labelReady = false, labelSubmitting = false;
   if (labelModal && labelForm && typeof window.bootstrap !== 'undefined') {
     document.body.append(labelModal);
     labelModalInstance = window.bootstrap.Modal.getOrCreateInstance(labelModal);
@@ -44,7 +44,7 @@
       artwork.append(text('strong', price ? `€ ${price}` : 'Prezzo da inserire', 'label-preview-price'));
       preview.append(artwork);
     };
-    const showLabel = async product => {
+    showLabel = async product => {
       const own = ++labelGeneration;
       selectedLabelArticle = product;
       labelReady = false;

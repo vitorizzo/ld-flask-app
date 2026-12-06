@@ -1,3 +1,9 @@
+## Fix apertura etichetta da Prezzi rapidi (2026-12-06)
+
+- static/js/quick_prices.js: showLabel condivisa tra inizializzazione modale e handler click dei risultati; eliminato ReferenceError che impediva l'apertura.
+- templates/search/quick_prices.html: versione asset prices-label-click1.
+- tests/test_quick_price_label_modal.mjs: regressione click, caricamento riepilogo/anteprima, lifecycle, riapertura ed errore API. Nessuna modifica backend o schema.
+
 ## Etichette — bozza Developer (2026-12-05)
 - La modale di stampa da Prezzi rapidi in `static/css/quick_prices.css` usa z-index 12050, sopra il fondale globale z-index 12040; `templates/search/quick_prices.html` assegna un cache-buster CSS dedicato per rendere immediata la correzione.
 - `tools/product_label_raster.py` prepara il raster 320 dpi ruotato per IPP, con fascia prezzo/pannello riga 4 separati e allineati, bordati 0,5 mm; margine finale 3 mm e testo rientrato 1 mm. Verificato invio diretto IPP; taglio manuale richiede Swipe-To-Cut e conferma prima del job successivo.

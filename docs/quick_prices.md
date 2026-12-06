@@ -31,3 +31,8 @@ Verifiche: 7 test Python dedicati più 5 regressioni listini, suite Node ricerca
 - Ogni risultato della pagina operativa ha Stampa Etichetta. La modale recupera le righe salvate per famiglia articolo; se non trova una scheda, lascia vuote le righe per la compilazione. Il modello predefinito usa le parole chiave del catalogo, ma l'operatore puo scegliere Standard o Catalogo.
 - Il submit aggiorna la scheda condivisa, associa l'articolo selezionato e invia 1 o 2 copie alla Brother tramite CUPS/IPP. I campi sono validati prima del salvataggio; se la stampante rifiuta il job, l'etichetta rimane comunque salvata e la modale mostra l'errore.
 - Accesso con la stessa policy staff/agenti dei Prezzi rapidi. La stampa usa LABEL_PRINTER_HOST e LABEL_PRINTER_QUEUE; il taglio resta manuale.
+
+
+## Correzione apertura modale (2026-12-06)
+
+Il click dei risultati usa ora showLabel nello scope condiviso con l?inizializzazione Bootstrap: la precedente dichiarazione interna al blocco provocava ReferenceError prima dell?apertura. Asset aggiornato a prices-label-click1. Il test tests/test_quick_price_label_modal.mjs verifica click, caricamento campi/anteprima, stato conferma, chiusura, riapertura ed errore API senza inviare stampe reali. Nessuna migrazione; aggiornare codice e riavviare web.
