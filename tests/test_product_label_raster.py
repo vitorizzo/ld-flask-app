@@ -14,7 +14,7 @@ class ProductLabelRasterTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(_price_text(value), expected)
 
-    def test_tilt_keeps_printer_page_size(self):
+    def test_reversed_vertical_text_keeps_printer_page_size(self):
         original_rotate = Image.Image.rotate
         angles = []
 
@@ -29,7 +29,7 @@ class ProductLabelRasterTests(unittest.TestCase):
             with Image.open(output) as image:
                 self.assertEqual(image.size, (320, 882))
                 self.assertEqual(image.format, 'PNG')
-        self.assertEqual(angles, [80, 80])
+        self.assertEqual(angles, [270, 270])
 
 
 if __name__ == '__main__':

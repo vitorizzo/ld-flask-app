@@ -138,7 +138,7 @@ def render_label_png(label, layout='normale'):
         text_x = (text_layer.width - (text_box[2] - text_box[0])) // 2
         text_y = (text_layer.height - (text_box[3] - text_box[1])) // 2 - text_box[1]
         _draw_shadowed(text_draw, (text_x, text_y), size_text, text_font, max(1, px(0.2)))
-        text_layer = text_layer.rotate(80, expand=True, resample=Image.Resampling.BICUBIC)
+        text_layer = text_layer.rotate(270, expand=True, resample=Image.Resampling.BICUBIC)
         text_layer.thumbnail((rail_width - 2 * border, rail_height - 2 * border), Image.Resampling.LANCZOS)
         page.paste(text_layer, (rail_left + (rail_width - text_layer.width) // 2,
                                 border + (rail_height - text_layer.height) // 2), text_layer)

@@ -41,3 +41,6 @@ Il click dei risultati usa ora showLabel nello scope condiviso con l?inizializza
 ## Aggiornamento layout 2026-12-06
 
 Modale rapida: form flex restringibile, corpo scorrevole e footer visibile. Prezzo nelle anteprime con punto delle migliaia, virgola decimale e due cifre (EUR 1.234,56), coerente con il raster. Il submit rapido normalizza anche input italiano con migliaia. Riga 4 inclinata di 10 gradi in senso orario rispetto alla verticale: solo testo, pannello invariato, contenimento nel raster. Cache asset aggiornate. Test Node modale/etichette/ricerca e due test Python raster passati; prova touch e stampa fisica ancora da eseguire. Nessuna migrazione.
+
+
+Correzione utente 2026-12-06: la riga 4 va ruotata di 180 gradi rispetto alla verticale originale. Questa indicazione sostituisce i 10 gradi descritti sopra: testo verticale capovolto, senza inclinazione, in anteprima e raster. Cache CSS labels9.

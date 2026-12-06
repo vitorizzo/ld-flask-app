@@ -1,3 +1,8 @@
+## 2026-12-06 - Correzione orientamento riga 4
+
+- Correzione esplicita utente: 180 gradi rispetto alla verticale originale, non inclinazione di 10 gradi. CSS rotate(180deg) del solo testo e raster a 270 gradi invece dei 90 originali; pannello invariato. Cache CSS labels9 nei due template.
+- Test raster e suite Node modale/etichette passati; nessuna stampa fisica o deploy eseguiti. Nessuna migrazione; aggiornare codice e riavviare web.
+
 ## 2026-12-06 - Scorrimento modale e layout etichetta
 
 - Form della modale reso contenitore flex restringibile con overflow nascosto; body scorrevole e footer non comprimibile. Il form intermedio impediva il corretto dimensionamento del corpo nella modal-dialog-scrollable.
