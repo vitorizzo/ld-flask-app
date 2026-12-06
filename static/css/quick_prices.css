@@ -28,6 +28,9 @@
 .quick-prices__pagination { justify-content: center; margin-top: 1.25rem; }
 .quick-prices__note { font-size: .8rem; margin-top: 1.5rem; }
 .quick-label-modal.modal { z-index: 12050; }
+.quick-label-modal #quick-label-form { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.quick-label-modal .modal-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.quick-label-modal .modal-footer { flex-shrink: 0; }
 .quick-label-modal .modal-content { color: var(--ld-text); background: var(--ld-surface-muted); }
 .quick-label-modal .modal-header, .quick-label-modal .modal-footer { border-color: color-mix(in srgb, var(--ld-text) 20%, transparent); }
 .quick-label-modal .form-control, .quick-label-modal .form-select { background: #fff; color: #212529; }

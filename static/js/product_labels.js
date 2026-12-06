@@ -40,8 +40,16 @@
     sample.setAttribute('role', 'img');
     sample.setAttribute('aria-label', `Etichetta Brother 25 mm, layout ${layout === 'catalogo' ? 'Catalogo LD' : 'Standard'}`);
     const artwork = node('div', '', 'label-preview-artwork');
-    fields.slice(0, 4).forEach((key, index) => artwork.append(node('div', data[key] || '\u00a0', `label-preview-line label-preview-line--${index + 1}`)));
-    artwork.append(node('strong', data.prezzo ? `€ ${data.prezzo}` : 'Prezzo da inserire', 'label-preview-price'));
+    fields.slice(0, 4).forEach((key, index) => {
+      const line = node('div', index === 3 ? '' : (data[key] || '\u00a0'), `label-preview-line label-preview-line--${index + 1}`);
+      if (index === 3) line.append(node('span', data[key] || '\u00a0', 'label-preview-size-text'));
+      artwork.append(line);
+    });
+    const raw = data.prezzo.trim();
+    const amount = Number(raw.includes(',') ? raw.replaceAll('.', '').replace(',', '.') : raw);
+    artwork.append(node('strong', raw && Number.isFinite(amount)
+      ? `€ ${new Intl.NumberFormat('it-IT', { useGrouping: "always", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}`
+      : 'Prezzo da inserire', 'label-preview-price'));
     sample.append(artwork);
   }
   function fill(data) {

@@ -59,3 +59,8 @@ La stampante IPP espone `finishings-supported=none`. Brother documenta il taglio
 - Non certificati: QA visiva reale Windows/Android/iPhone (Edge headless già bloccato dall'ambiente), importazione nel programma etichette e stampa fisica, corrispondenza delle famiglie su tutte le casistiche del catalogo. Primo riscontro richiesto: scelta di un prodotto con annata e un'etichetta storica, 2–3 copie per layout, import nei layout esistenti e controllo del risultato.
 
 Aggiornamento: il renderer e l’anteprima riducono uniformemente l’intera grafica al 95% e la centrano sul nastro 70 x 25,4 mm. Il formato pagina resta invariato. Campione inviato: richiesta IPP print-8; il riscontro fisico e che la riduzione non si nota, quindi non e considerata validata.
+
+
+## Aggiornamento layout 2026-12-06
+
+Modale rapida: form flex restringibile, corpo scorrevole e footer visibile. Prezzo nelle anteprime con punto delle migliaia, virgola decimale e due cifre (EUR 1.234,56), coerente con il raster. Il submit rapido normalizza anche input italiano con migliaia. Riga 4 inclinata di 10 gradi in senso orario rispetto alla verticale: solo testo, pannello invariato, contenimento nel raster. Cache asset aggiornate. Test Node modale/etichette/ricerca e due test Python raster passati; prova touch e stampa fisica ancora da eseguire. Nessuna migrazione.

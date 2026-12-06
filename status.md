@@ -1,3 +1,11 @@
+## 2026-12-06 - Scorrimento modale e layout etichetta
+
+- Form della modale reso contenitore flex restringibile con overflow nascosto; body scorrevole e footer non comprimibile. Il form intermedio impediva il corretto dimensionamento del corpo nella modal-dialog-scrollable.
+- Prezzi anteprima rapida e Developer in formato italiano con raggruppamento sempre attivo e due decimali (esempio EUR 1.234,56). Input italiano con migliaia normalizzato al submit rapido. Il raster stampava gia' in valuta italiana: aggiunti test espliciti.
+- Riga 4: solo il testo inclinato di 10 gradi in senso orario rispetto alla verticale, pannello rosso invariato. Renderer ruotato a 80 gradi e testo contenuto/centrato nel pannello; anteprime aggiornate tramite span dedicato. Cache CSS/JS rinnovate.
+- Verifiche: suite Node modale (anche valuta e payload), etichette Developer e ricerca passate; due test Python valuta/raster (entrambi i layout, dimensioni PNG e angolo) passati; diff check. Nessuna prova touch/visiva sul dispositivo o stampa fisica eseguita.
+- Nessuna migrazione; aggiornare codice e riavviare web. Prossimo riscontro: scorrimento su telefono e inclinazione/prezzo sulla Brother. Deploy non eseguito nella sessione.
+
 ## 2026-12-06 - Ripristino apertura modale Stampa etichetta
 
 - Causa verificata in static/js/quick_prices.js: showLabel dichiarata con const nel blocco di inizializzazione della modale, ma richiamata dal click dei risultati fuori dal blocco. Il click generava ReferenceError prima di aprire il riepilogo.

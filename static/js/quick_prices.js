@@ -38,10 +38,16 @@
       const artwork = text('div', '', 'label-preview-artwork');
       labelFields.slice(0, 4).forEach((key, index) => {
         const value = labelForm.elements.namedItem(key).value || '\u00a0';
-        artwork.append(text('div', value, `label-preview-line label-preview-line--${index + 1}`));
+        const line = text('div', index === 3 ? '' : value, `label-preview-line label-preview-line--${index + 1}`);
+        if (index === 3) line.append(text('span', value, 'label-preview-size-text'));
+        artwork.append(line);
       });
       const price = labelForm.elements.namedItem('prezzo').value.trim();
-      artwork.append(text('strong', price ? `€ ${price}` : 'Prezzo da inserire', 'label-preview-price'));
+      const amount = Number(price.includes(',') ? price.replaceAll('.', '').replace(',', '.') : price);
+      const formatted = price && Number.isFinite(amount)
+        ? `€ ${new Intl.NumberFormat('it-IT', { useGrouping: "always", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}`
+        : 'Prezzo da inserire';
+      artwork.append(text('strong', formatted, 'label-preview-price'));
       preview.append(artwork);
     };
     showLabel = async product => {
@@ -88,6 +94,7 @@
         labelSubmit.textContent = 'Invio in corso…';
         labelModal.querySelector('[data-quick-label-status]').textContent = 'Salvo la scheda e invio alla stampante…';
         const body = Object.fromEntries(labelFields.map(key => [key, labelForm.elements.namedItem(key).value]));
+        if (body.prezzo.includes(',')) body.prezzo = body.prezzo.replaceAll('.', '').replace(',', '.');
         body.copies = labelForm.elements.namedItem('copies').value;
         body.layout = labelForm.elements.namedItem('layout').value;
         body.revision = labelRevision;

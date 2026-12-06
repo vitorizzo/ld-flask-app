@@ -1,3 +1,10 @@
+## Modale e layout etichette (2026-12-06)
+
+- static/css/quick_prices.css: form flex con body scorrevole e footer fisso nel contenitore.
+- static/js/quick_prices.js e product_labels.js: valuta italiana in anteprima e span del testo laterale; invio prezzo italiano normalizzato nel flusso rapido.
+- static/css/product_labels.css e tools/product_label_raster.py: inclinazione testo riga 4 di 10 gradi rispetto alla verticale, contenuto nel pannello; template con asset aggiornati.
+- tests/test_product_label_raster.py: valuta italiana, angolo e formato pagina; suite Node modale e Developer aggiornate.
+
 ## Fix apertura etichetta da Prezzi rapidi (2026-12-06)
 
 - static/js/quick_prices.js: showLabel condivisa tra inizializzazione modale e handler click dei risultati; eliminato ReferenceError che impediva l'apertura.
