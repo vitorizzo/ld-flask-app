@@ -1,3 +1,11 @@
+## 2026-12-06 - Prezzo 3 iniziale e Catalogo nero, prova job 21
+
+- tools/quick_price_labels.py: all'apertura la scheda propone sempre il prezzo_3 reale dell'articolo selezionato, anche se la famiglia ha un prezzo salvato diverso. Zero preservato; prezzo3 assente resta vuoto, senza fallback al prezzo legacy. Testi/revisione della scheda conservati; il solo GET non salva modifiche.
+- Catalogo in renderer e anteprima: tutte le aree prima bianche diventano nere, righe 1/2/3 bianche senza riquadri rossi, bordi prezzo/formato bianchi; aree prezzo/formato restano rosse. Standard invariato; riga4 mantiene rotazione 180 gradi. Cache CSS labels10.
+- Verifiche: 13 test Python trasporto/raster/prezzo3 (scheda nuova/salvata, assenza/zero), suite Node modale e Developer passati; raster locale ispezionato visivamente con colori coerenti. Diff check.
+- Su richiesta utente inviata esattamente una prova Catalogo alla Brother dal server tramite sorgenti locali in memoria, senza deploy o modifiche DB/file server: PROVA CATALOGO / LDAPP / TEST STAMPA / 75 cl, prezzo dimostrativo EUR 1.234,56. IPP job 21 accettato; Get-Job-Attributes immediato job-state 5 (elaborazione). Resa fisica ancora da confermare.
+- Nessuna migrazione. Aggiornare codice e riavviare web per la funzione applicativa; prova gia' inviata senza attendere deploy. Prossimo riscontro: etichetta fisica e prezzo3 proposto su un articolo reale.
+
 ## 2026-12-06 - Correzione risorsa IPP verificata sul server
 
 - Riscontro utente: The printer or class does not exist. Diagnosi read-only via SSH dal server applicativo, con sole richieste Get-Printer-Attributes: /print -> HTTP 200 / IPP 0x0406; /printers/print, /ipp/print e / -> IPP 0. La stampante pubblicizza ipp://192.168.1.125:631/ipp/print. Nessun Print-Job inviato.

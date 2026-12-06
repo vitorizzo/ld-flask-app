@@ -1,3 +1,10 @@
+## Prezzo iniziale articolo e Catalogo nero (2026-12-06)
+
+- tools/quick_price_labels.py: quick_label_data sostituisce il prezzo della scheda con il prezzo_3 corrente dell'articolo; None vuoto e zero mantenuto.
+- tools/product_label_raster.py e static/css/product_labels.css: Catalogo nero, tre righe bianche senza riquadri, aree rosse prezzo/formato con bordi bianchi; Standard invariato. Template con cache labels10.
+- tests/test_product_labels.py e tests/test_product_label_raster.py: regressioni prezzo corrente contro scheda salvata, assenza/zero, colori fondo/testi/bordi e Standard.
+- Prova singola Catalogo inviata dal server con sorgenti locali in memoria: IPP job 21, stato immediato 5. Nessun deploy o aggiornamento dati ERP eseguiti.
+
 ## Risorsa IPP e nome coda (2026-12-06)
 
 - tools/label_ipp.py distingue destinazione CUPS semplice (print -> /printers/print) e risorsa esplicita (/ipp/print preservata); URL HTTP e printer-uri usano lo stesso percorso.

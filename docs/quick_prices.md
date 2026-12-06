@@ -62,3 +62,12 @@ Riferimenti protocollo: [RFC 8010](https://www.rfc-editor.org/rfc/rfc8010) e [RF
 Le richieste Get-Printer-Attributes dal server operativo hanno verificato che /print restituisce IPP client-error-not-found (0x0406); /printers/print e /ipp/print rispondono con successo. La URI dichiarata dalla stampante e' ipp://192.168.1.125:631/ipp/print. Nessun lavoro di stampa inviato durante la diagnosi.
 
 Un LABEL_PRINTER_QUEUE semplice, come print, indica una destinazione CUPS e viene risolto in /printers/print. Un percorso esplicito, come /ipp/print, ipp/print o /printers/print, viene preservato. I default esistenti continuano a funzionare senza modifiche alla configurazione. Il precedente percorso /print era errato. Aggiornare codice e riavviare web; poi Ricarica scheda e Stampa. Test: nove trasporto IPP, due raster e suite Node modale passati; uscita fisica da verificare.
+
+
+## Prezzo articolo e Catalogo nero (2026-12-06)
+
+All'apertura della modale rapida, il prezzo proposto e' sempre prezzo_3 dell'articolo selezionato, anche se la famiglia ha un prezzo etichetta salvato diverso. Zero resta valido; prezzo3 mancante lascia il campo vuoto. Non viene usato il prezzo legacy e non vengono scritti dati prima del submit. Testi salvati e revisione restano disponibili.
+
+Il Catalogo ora ha sfondo interamente nero, righe 1/2/3 bianche senza riquadri rossi e bordi bianchi sulle aree rosse prezzo/formato. Anteprima e raster coerenti, Standard invariato, riga4 ancora verticale ruotata di 180 gradi. Cache CSS labels10.
+
+Prova esplicitamente richiesta: una sola copia PROVA CATALOGO / LDAPP / TEST STAMPA / 75 cl, prezzo dimostrativo EUR 1.234,56, inviata dal server con sorgenti locali in memoria senza deploy o modifiche DB. Accettata come IPP job 21; stato immediato 5 (elaborazione). Verifica visiva fisica affidata al riscontro utente. Tredici test Python e suite Node modale/Developer passati, raster locale ispezionato. Attivazione app con aggiornamento codice e riavvio web, nessuna migrazione.

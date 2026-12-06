@@ -68,7 +68,7 @@ def render_label_png(label, layout='normale'):
     """Return a portrait PNG whose artwork reads landscape on a 70 x 25 mm roll.
 
     The printed artwork ends 4 mm before the cut edge. Red fields have a
-    0.5 mm black outline. Text starts 3.4 mm from the leading edge and the
+    0.5 mm outline (white for Catalogo). Text starts 3.4 mm from the leading edge and the
     artwork ends 4 mm before the trailing cut. The page remains 70 mm long.
     """
     if layout not in ('catalogo', 'normale'):
@@ -78,7 +78,9 @@ def render_label_png(label, layout='normale'):
     px = lambda mm: round(mm * DPI / 25.4)
     border = px(0.5)
     safe_tail = px(TRAILING_SAFE_MM)
-    page = Image.new('RGB', (width, height), WHITE)
+    background = BLACK if layout == 'catalogo' else WHITE
+    outline = WHITE if layout == 'catalogo' else BLACK
+    page = Image.new('RGB', (width, height), background)
     draw = ImageDraw.Draw(page)
 
     # Keep the right-hand size panel 4 mm inside the physical cut edge.
@@ -87,21 +89,23 @@ def render_label_png(label, layout='normale'):
     rail_left = rail_right - rail_width
     rail_rect = (rail_left, border, rail_right - 1, height - border - 1)
     draw.rectangle(rail_rect, fill=RED)
-    draw.line((rail_left, border, rail_right - 1, border), fill=BLACK, width=border)
-    draw.line((rail_right - 1, border, rail_right - 1, height - border - 1), fill=BLACK, width=border)
-    draw.line((rail_left, height - border - 1, rail_right - 1, height - border - 1), fill=BLACK, width=border)
+    draw.line((rail_left, border, rail_right - 1, border), fill=outline, width=border)
+    draw.line((rail_right - 1, border, rail_right - 1, height - border - 1), fill=outline, width=border)
+    draw.line((rail_left, height - border - 1, rail_right - 1, height - border - 1), fill=outline, width=border)
+    if layout == 'catalogo':
+        draw.line((rail_left - 1, border, rail_left - 1, height - border - 1), fill=outline, width=border)
 
-    # Top rows stay white; price sits in the red lower panel.
+    # Top rows use the layout background; price sits in the red lower panel.
     price_left, price_top = px(0.7), px(16.2)
     price_right = rail_left
     price_bottom = height - px(0.7)
     price_rect = (price_left, price_top, price_right - 1, price_bottom - 1)
     draw.rectangle(price_rect, fill=RED)
-    draw.line((price_left, price_top, price_right - 1, price_top), fill=BLACK, width=border)
-    draw.line((price_left, price_bottom - 1, price_right - 1, price_bottom - 1), fill=BLACK, width=border)
-    draw.line((price_left, price_top, price_left, price_bottom - 1), fill=BLACK, width=border)
+    draw.line((price_left, price_top, price_right - 1, price_top), fill=outline, width=border)
+    draw.line((price_left, price_bottom - 1, price_right - 1, price_bottom - 1), fill=outline, width=border)
+    draw.line((price_left, price_top, price_left, price_bottom - 1), fill=outline, width=border)
     # One shared divider: both red fields meet on the same 0.5 mm stroke.
-    draw.line((price_right - 1, price_top, price_right - 1, price_bottom - 1), fill=BLACK, width=border)
+    draw.line((price_right - 1, price_top, price_right - 1, price_bottom - 1), fill=outline, width=border)
 
     text_left = px(3.4)
     text_right = price_right - px(1.0)
@@ -110,12 +114,9 @@ def render_label_png(label, layout='normale'):
         text = str(label.get(key) or '')
         if not text:
             continue
-        if layout == 'catalogo':
-            draw.rectangle((text_left, y, text_right - px(0.5), y + px(4.55)),
-                           fill=RED, outline=BLACK, width=border)
         font = _fit_font(draw, text, px(12 * 25.4 / 72), text_right - px(1.5), 'gill', px(7 * 25.4 / 72))
         if layout == 'catalogo':
-            _draw_shadowed(draw, (text_left + px(0.35), y), text, font, max(1, px(0.2)))
+            draw.text((text_left + px(0.35), y), text, font=font, fill=WHITE)
         else:
             draw.text((text_left + px(0.35), y), text, font=font, fill=BLACK)
 
@@ -147,7 +148,7 @@ def render_label_png(label, layout='normale'):
     # it on the unchanged 70 x 25.4 mm page.
     artwork_size = (round(width * 0.95), round(height * 0.95))
     artwork = page.resize(artwork_size, Image.Resampling.LANCZOS)
-    inset_page = Image.new('RGB', (width, height), WHITE)
+    inset_page = Image.new('RGB', (width, height), background)
     inset_page.paste(artwork, ((width - artwork.width) // 2,
                                (height - artwork.height) // 2))
     page = inset_page

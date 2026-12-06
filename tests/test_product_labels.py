@@ -46,6 +46,20 @@ class ProductLabelTests(unittest.TestCase):
         for code,base in [('ABC-19','ABC'),('ABC-20','ABC'),('A-B-24','A-B'),('ABC-2024','ABC-2024'),('ABC-XYZ','ABC-XYZ'),('ABC','ABC')]:
             self.assertEqual(base_code(code),base)
 
+    def test_quick_label_always_proposes_selected_article_price3(self):
+        from tools.quick_price_labels import quick_label_data
+        self.assertEqual(Decimal(quick_label_data('WINE-19')['label']['prezzo']), Decimal('10'))
+        response = self.post('/api/queue', self.data())
+        self.assertEqual(response.status_code, 200)
+        result = quick_label_data('WINE-19')
+        self.assertEqual(Decimal(result['label']['prezzo']), Decimal('10'))
+        self.assertEqual(result['label']['riga_2'], 'Riserva')
+        self.assertTrue(result['has_saved_label'])
+        self.assertEqual(quick_label_data('WINE-24')['label']['prezzo'], '')
+        db.session.execute(Articoli.__table__.update().where(Articoli.cod_art == 'WINE-24').values(prezzo_3=0))
+        db.session.commit()
+        self.assertEqual(Decimal(quick_label_data('WINE-24')['label']['prezzo']), Decimal('0'))
+
     def test_save_link_family_reuse_price_and_stale_update(self):
         self.assertIsNone(self.get('/api/article/WINE-19').json['label'])
         response=self.post('/api/queue',self.data());self.assertEqual(response.status_code,200,response.json)

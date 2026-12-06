@@ -27,6 +27,9 @@ def quick_label_data(code):
     article = Articoli.query.filter_by(cod_art=code).first_or_404()
     template = _article_template(code)
     saved = label_data(template) if template else {key: '' for key in ('riga_1', 'riga_2', 'riga_3', 'riga_4', 'prezzo')}
+    # Always propose the selected article's current price 3, even when reusing
+    # a family label saved with a different price. Missing is distinct from zero.
+    saved['prezzo'] = str(article.prezzo_3) if article.prezzo_3 is not None else ''
     # Keep fields empty for a new label; use article text only to propose the layout.
     classification_text = saved if template else {
         'riga_1': article.descrizione or '',

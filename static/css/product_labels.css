@@ -17,7 +17,10 @@
 .label-preview-artwork { position: absolute; inset: 0; transform: scale(.95); transform-origin: center; }
 .label-preview-line { position: absolute; z-index: 1; left: 4.9%; width: 77.45%; height: 18.5%; display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: "Gill Sans Ultra Bold Condensed", "Arial Narrow", sans-serif; font-size: 12pt; font-weight: 900; line-height: 1; }
 .label-preview-line:not(.label-preview-line--4) { color: #000; }
-.label-preview--catalogo .label-preview-line:not(.label-preview-line--4) { box-sizing: border-box; background: #ce1720; border: max(1px,.714cqw) solid #000; color: #fff; text-shadow: 1.6px 1.6px #000; }
+.label-preview--catalogo { background: #000; color: #fff; }
+.label-preview--catalogo .label-preview-line:not(.label-preview-line--4) { color: #fff; background: transparent; border: 0; text-shadow: none; }
+.label-preview--catalogo .label-preview-line--4,
+.label-preview--catalogo .label-preview-price { border-color: #fff; }
 .label-preview-line--1 { top: 0; }
 .label-preview-line--2 { top: 19.45%; }
 .label-preview-line--3 { top: 38.9%; }
