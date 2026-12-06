@@ -1,16 +1,17 @@
 {% extends 'base.html' %}
-{% block title %}Etichette — bozza{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static',filename='css/product_labels.css',v=app_version ~ '-labels10') }}">{% endblock %}
+{% block title %}Stampa Etichette{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static',filename='css/product_labels.css',v=app_version ~ '-labels-native1') }}">{% endblock %}
 {% block content %}
 <section class="product-labels ld-page-standard" data-labels data-url="{{ url_for('product_labels.index') }}" data-search="{{ url_for('developer.quick_prices_data') }}">
- <header><span>Developer · Bozza</span><h1>Etichette</h1><p>Prepara le etichette e scarica i file per il programma di stampa.</p></header>
+ <header><span>Developer · Bozza</span><h1>Stampa Etichette</h1><p>Prepara le etichette e le invia alla stampante.</p></header>
  <div data-label-status role="status" aria-live="polite"></div>
  <div class="labels-grid">
-  <section><h2>1. Scegli l’articolo</h2><label for="labelSearch">Nome, codice o barcode</label><input id="labelSearch" class="form-control" type="search" autocomplete="off" maxlength="160"><div data-label-results></div>
+  <section><h2>1. Scegli l’articolo</h2><label for="labelSearch">Nome, codice o barcode</label>
+   <div class="labels-search"><input id="labelSearch" class="form-control" type="search" autocomplete="off" maxlength="160" enterkeyhint="search"><button id="labelScan" class="btn btn-outline-secondary" type="button" aria-label="Scansiona codice a barre"><i class="fa-solid fa-barcode" aria-hidden="true"></i><span> Scansiona</span></button><button class="btn btn-outline-secondary" type="button" data-label-clear aria-label="Pulisci ricerca"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div><div data-label-results hidden aria-live="polite"></div>
    <form data-label-editor hidden>
     <fieldset data-label-fields>
     <h3 data-label-article></h3><p data-label-reuse></p>
-    <details><summary>Usa un’etichetta dell’archivio Excel</summary><label for="labelArchive">Cerca nelle etichette storiche</label><input id="labelArchive" class="form-control" type="search" autocomplete="off"><div data-label-archive-results></div></details>
+    <details><summary>Usa un’etichetta dell’archivio</summary><label for="labelArchive">Cerca nelle etichette salvate</label><input id="labelArchive" class="form-control" type="search" autocomplete="off"><div data-label-archive-results></div></details>
     {% for i in range(1,5) %}<label for="labelLine{{ i }}">Riga {{ i }}</label><input id="labelLine{{ i }}" name="riga_{{ i }}" class="form-control" maxlength="255">{% endfor %}
     <label for="labelPrice">Prezzo da stampare</label><input id="labelPrice" name="prezzo" class="form-control" type="text" inputmode="decimal" required>
     <button type="button" class="btn btn-outline-secondary" data-label-current-price>Usa prezzo 3 attuale</button><small data-label-price-note></small>
@@ -23,18 +24,20 @@
    </form>
   </section>
   <section><h2>2. La mia lista da stampare</h2><p data-label-count></p><div data-label-queue></div>
-   <div class="labels-actions"><a class="btn btn-info" data-label-export="catalogo" href="{{ url_for('product_labels.export',layout='catalogo') }}" download>Esporta Catalogo .xls</a><a class="btn btn-outline-secondary" data-label-template="catalogo" href="{{ url_for('product_labels.template',layout='catalogo') }}" download>Layout Catalogo .lbx</a><a class="btn btn-info" data-label-export="normale" href="{{ url_for('product_labels.export',layout='normale') }}" download>Esporta Standard .xls</a><a class="btn btn-outline-secondary" data-label-template="normale" href="{{ url_for('product_labels.template',layout='normale') }}" download>Layout Standard .lbx</a></div>
-   <p class="labels-help">Ogni copia genera una riga nel file. L’esportazione lascia la lista disponibile: rimuovi le voci dopo aver verificato la stampa nel programma esterno.</p>
-   <p class="labels-help">I file .lbx sono i modelli P-touch forniti. Le esportazioni sono già nominate e strutturate per quei modelli. Il collegamento dati dei modelli punta a <code>\\NAS-GALASSIA\discorete\Etichette\XLS_Export</code>: salva lì il .xls corrispondente per mantenere l’unione configurata, oppure ricollega il file scaricato in P-touch Editor.</p>
+   <p class="labels-help">Premi Stampa sulla voce da inviare alla stampante. La lista conserva i dati e le copie preparate: rimuovi la voce dopo aver verificato la stampa. Il taglio resta manuale.</p>
    <button class="btn btn-outline-secondary" type="button" data-label-refresh>Aggiorna lista</button>
   </section>
  </div>
  <details class="labels-catalog"><summary>Aziende del catalogo e parole chiave</summary>
-  <p>Le parole iniziali provengono dal foglio Catalogo dell’Excel. Associa i marchi alle aziende effettive; i nomi di prodotto possono restare senza azienda. La ricerca delle parole usa le righe 1–3, come l’Excel.</p>
+  <p>Associa i marchi alle aziende effettive; i nomi di prodotto possono restare senza azienda. Le parole chiave nelle righe 1–3 determinano il layout automatico.</p>
   <form data-label-company-form><label for="labelCompanyName">Aggiungi azienda</label><div class="labels-actions"><input id="labelCompanyName" name="value" class="form-control" maxlength="255" required><button class="btn btn-info">Salva azienda</button></div></form>
   <form data-label-keyword-form><label for="labelKeyword">Parola chiave nuova o da aggiornare</label><input id="labelKeyword" name="value" class="form-control" maxlength="255" required><label for="labelCompany">Azienda associata</label><select id="labelCompany" name="company_id" class="form-select"></select><button class="btn btn-info">Salva parola chiave</button></form>
   <div class="labels-grid"><section><h3>Aziende</h3><div data-label-companies></div></section><section><h3>Parole chiave</h3><div data-label-keywords></div></section></div>
  </details>
 </section>
 {% endblock %}
-{% block extra_js %}<script src="{{ url_for('static',filename='js/product_labels.js',v=app_version ~ '-labels10') }}"></script>{% endblock %}
+{% block extra_js %}
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="{{ url_for('static',filename='js/scanner.js',v=app_version ~ '-barcode-choice2') }}"></script>
+<script src="{{ url_for('static',filename='js/product_labels.js',v=app_version ~ '-labels-native1') }}"></script>
+{% endblock %}

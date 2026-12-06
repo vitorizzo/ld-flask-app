@@ -1,7 +1,6 @@
 from datetime import datetime
-from pathlib import Path
 
-from flask import Blueprint, jsonify, render_template, request, send_file
+from flask import Blueprint, jsonify, render_template, request
 from flask_login import current_user, login_required
 from sqlalchemy import or_, func
 from sqlalchemy.exc import IntegrityError
@@ -10,8 +9,7 @@ from extensions import db
 from models import (Articoli, ProductLabel, ProductLabelArticle, LabelPrintItem,
                     LabelCatalogCompany, LabelCatalogKeyword, LabelArchive)
 from tools.product_labels import (base_code, normalize, clean_label, integer, classify,
-                                  label_data, export_xls, LINES, logger)
-from tools.product_pricing import product_price_value
+                                  label_data, LINES, logger)
 from tools.role_required import role_required
 
 labels_bp = Blueprint('product_labels', __name__)
@@ -59,7 +57,7 @@ def index():
 def article(code):
     item = Articoli.query.filter_by(cod_art=code).first_or_404()
     template = ProductLabel.query.filter_by(base_code=base_code(code)).first()
-    price = product_price_value(item, 'prezzo3')
+    price = item.prezzo_3
     return jsonify(article=dict(code=code, name=item.descrizione, detail=item.descrizione_aggiuntiva,
                                 base_code=base_code(code), current_price=str(price) if price is not None else ''),
                    label=label_data(template) if template else None,
@@ -158,31 +156,30 @@ def queue_item(item_id):
     return jsonify(ok=True)
 
 
-@labels_bp.get('/export/<layout>.xls')
+@labels_bp.post('/api/queue/<int:item_id>/print')
 @developer_only
-def export(layout):
-    if layout not in ('catalogo', 'normale'): raise ValueError('Layout non valido.')
-    rows = LabelPrintItem.query.filter_by(user_id=current_user.id, layout=layout).order_by(LabelPrintItem.id).all()
-    if not rows: raise ValueError('Nessuna etichetta di questo layout nella tua lista.')
-    buffer = export_xls(rows)
-    logger.info('Export etichette user=%s layout=%s righe=%s copie=%s',current_user.id,layout,len(rows),sum(r.copies for r in rows))
-    return send_file(buffer, mimetype='application/vnd.ms-excel', as_attachment=True,
-                     download_name='Layout_Catalogo.xls' if layout=='catalogo' else 'Layout_Normale.xls')
-
-
-@labels_bp.get('/template/<layout>.lbx')
-@developer_only
-def template(layout):
-    filenames = {
-        'catalogo': 'Etichetta_Catalogo_25mm.lbx',
-        'normale': 'Etichetta_Standard_25mm.lbx',
-    }
-    filename = filenames.get(layout)
-    if filename is None:
-        return jsonify(error='Layout non valido.'), 404
-    path = Path(__file__).resolve().parents[1] / 'config' / 'product_label_templates' / filename
-    return send_file(path, mimetype='application/octet-stream', as_attachment=True,
-                     download_name=filename, conditional=False, max_age=0)
+def print_queue_item(item_id):
+    from tools.quick_price_labels import LabelPrinterError, print_label
+    data = payload()
+    if not isinstance(data.get('revision'), int) or isinstance(data['revision'], bool):
+        raise ValueError('Revisione non valida.')
+    row = LabelPrintItem.query.filter_by(id=item_id, user_id=current_user.id).with_for_update().first_or_404()
+    if row.revision != data['revision']:
+        return jsonify(error='Voce modificata o stampa gia\u2019 richiesta: aggiorna la lista.'), 409
+    values, layout, copies, code = label_data(row), row.layout, row.copies, row.article_code
+    # Claim this revision before the external side effect. A repeated request
+    # with the same revision cannot create another print job, even after timeout.
+    row.revision += 1
+    revision = row.revision
+    db.session.commit()
+    logger.info('Stampa coda richiesta user=%s item=%s code=%s copies=%s revision=%s',
+                current_user.id, item_id, code, copies, revision)
+    try:
+        job = print_label(values, layout, copies, code)
+    except LabelPrinterError as exc:
+        logger.error('Stampa coda non riuscita user=%s item=%s error=%s', current_user.id, item_id, exc)
+        return jsonify(error=str(exc), revision=revision, queued=True), 502
+    return jsonify(ok=True, job=job, revision=revision, copies=copies)
 
 
 @labels_bp.route('/api/catalog', methods=['GET', 'POST'])

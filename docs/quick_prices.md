@@ -78,3 +78,8 @@ Prova esplicitamente richiesta: una sola copia PROVA CATALOGO / LDAPP / TEST STA
 La verifica reale del server ha trovato DejaVuSans-Bold.ttf e DejaVuSerif-Bold.ttf, ma non DejaVuSansCondensed-Bold.ttf. Le righe 1/2/3 usavano quindi il font Aileron Regular incorporato in Pillow, che mostrava quadratini al posto degli accenti italiani. Il testo letto dal DB era corretto: nessuna conversione dei dati richiesta.
 
 Aggiunto DejaVu Sans Bold come fallback della famiglia gill prima del font incorporato. Confermati i glifi di 12 lettere accentate minuscole/maiuscole per le tre famiglie, sia nei test locali sia nel renderer corretto eseguito in memoria sul server. Anteprima server prima/dopo ispezionata: accenti leggibili. Quattordici test Python raster/IPP passati. Nessuna installazione font, nuova dipendenza, migrazione, modifica dati o ulteriore stampa fisica. Aggiornare codice e riavviare web; riscontro fisico da completare.
+
+
+## Schermata Developer nativa (2026-12-06)
+
+Stampa Etichette nel Developer ora stampa direttamente dalla lista privata tramite gli stessi renderer e trasporto IPP dei Prezzi rapidi. Rimossi export XLS/download LBX e dipendenza xlwt; archivio e catalogo DB conservati. Ricerca/scanner e selezione senza lista residua nella schermata Developer. Nessuna modifica alle route o alla modale di Prezzi rapidi. Dettagli aggiornati in docs/product_labels.md.

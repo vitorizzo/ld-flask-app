@@ -1,3 +1,12 @@
+## 2026-12-06 - Stampa Etichette nativa, ricerca e scanner
+
+- Schermata Developer: titolo Stampa Etichette, sottotitolo richiesto Prepara le etichette e le invia alla stampante. Ricerca dinamica con debounce, Invio/lettore, annullamento richieste obsolete; risultati nascosti dopo selezione e risposte tardive invalidate. Barcode tramite scanner condiviso ZXing, X per pulizia/focus; scanner arrestato quando la pagina viene nascosta/chiusa. Editor non perso pulendo la ricerca.
+- Rimossi pulsanti/route di export XLS e download LBX, istruzioni NAS/P-touch, funzione export_xls e dipendenza runtime xlwt. Archivio etichette e catalogo gia' nel DB conservati; seed storico e documenti sorgente restano solo provenienza, non servono alla stampa corrente.
+- Lista per utente con Stampa per voce: snapshot/layout/copie inviati tramite print_label/IPP esistenti, voce mantenuta per verifica fisica. POST /developer/etichette/api/queue/<id>/print riservato dev, no-store, revisione consumata prima dell'invio per rifiutare replay/doppio invio con stessa revisione; nessun retry automatico. Errori chiari, refresh lista dopo errore e controllo stampante prima di nuovo invio.
+- Selezione Developer propone prezzo3 reale corrente (zero distinto da assente), anche con scheda salvata. Copie/layout impostati prima dell'anteprima; prezzi italiani normalizzati al submit. Cache CSS/JS labels-native1.
+- Verifiche: 25 test Python etichette/IPP/raster e suite Node Developer/modale rapida passati; coperti coda privata, snapshot, copie, revisioni/replay, errore con coda preservata, permessi, rimozione download, selezione/stale/clear e scanner lifecycle. Sintassi Python/Jinja e diff check. Nessuna prova fisica o QA visuale dispositivo in questa sessione.
+- Nessuna nuova migrazione o stampa reale; aggiornare codice e riavviare web. La precedente zh6c7d8e9f0a resta necessaria per l'aggiornamento menu se non ancora applicata. Prossimo riscontro: ricerca/scanner e Stampa dalla lista sul dispositivo.
+
 ## 2026-12-06 - Pulizia menu Developer
 
 - Nuova migrazione zh6c7d8e9f0a dopo zg5b6c7d8e9f: disattiva/nasconde la voce /developer/prezzi-rapidi e rinomina /developer/etichette in Stampa etichette - bozza (separatore tipografico nel menu). Operazione per route, compatibile con le diciture storiche prova/bozza.

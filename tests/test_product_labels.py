@@ -5,6 +5,7 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -14,7 +15,7 @@ from extensions import db
 from models import (Articoli, Role, Menu, ProductLabel, ProductLabelArticle, LabelPrintItem,
                     LabelCatalogCompany, LabelCatalogKeyword, LabelArchive)
 from routes.product_labels import labels_bp
-from tools.product_labels import base_code, clean_label, normalize, classify, export_xls
+from tools.product_labels import base_code, clean_label, normalize, classify
 from tests import test_warehouse_price_filters as fixtures
 
 
@@ -112,7 +113,7 @@ class ProductLabelTests(unittest.TestCase):
         row=self.get('/api/queue').json['rows'][0]
         self.user.id=2
         self.assertEqual(self.get('/api/queue').json['rows'],[])
-        self.assertEqual(self.get('/export/normale.xls').status_code,400)
+        self.assertEqual(self.get('/export/normale.xls').status_code,404)
         self.assertEqual(self.client.patch('/developer/etichette/api/queue/'+str(row['id']),json=dict(copies=5,revision=1)).status_code,404)
         self.user.id=1
         path='/developer/etichette/api/queue/'+str(row['id'])
@@ -123,28 +124,59 @@ class ProductLabelTests(unittest.TestCase):
         self.user.max_role_weight=40;self.user.active_roles=[Role.query.filter_by(name='office').one()]
         self.assertEqual(self.get('/api/queue').status_code,403)
         self.assertEqual(self.post('/api/queue',self.data()).status_code,403)
-        self.assertEqual(self.get('/export/normale.xls').status_code,403)
+        self.assertEqual(self.get('/export/normale.xls').status_code,404)
 
-    def test_native_xls_contract_numeric_price_copies_and_layout(self):
-        import xlrd
-        self.post('/api/queue',self.data())
-        data=self.data();data.update(article_code='A',riga_1='=literal',layout='catalogo',copies=3)
-        self.post('/api/queue',data)
-        for layout,copies in [('normale',2),('catalogo',3)]:
-            response=self.get('/export/'+layout+'.xls')
-            self.assertEqual(response.status_code,200)
-            self.assertEqual(response.data[:8],bytes.fromhex('d0cf11e0a1b11ae1'))
-            workbook=xlrd.open_workbook(file_contents=response.data,formatting_info=True)
-            sheet=workbook.sheet_by_name('Foglio1')
-            self.assertEqual(sheet.row_values(0),['riga_1','riga_2','riga_3','riga_4','prezzo','Data_inserimento','Check'])
-            self.assertEqual(sheet.nrows,copies+1)
-            self.assertEqual(sheet.cell(1,4).ctype,xlrd.XL_CELL_NUMBER)
-            self.assertAlmostEqual(sheet.cell_value(1,4),14.9)
-            format_key=workbook.xf_list[sheet.cell_xf_index(1,4)].format_key
-            self.assertEqual(workbook.format_map[format_key].format_str,r'\€\ #,##0.00')
-            if layout=='catalogo':self.assertEqual(sheet.cell_value(1,0),'=literal')
-            self.assertEqual(response.headers['Cache-Control'],'no-store')
-        self.assertEqual(LabelPrintItem.query.count(),2,'Export must not clear the list')
+    def test_legacy_downloads_removed_and_native_page(self):
+        self.assertEqual(self.get('/export/normale.xls').status_code, 404)
+        self.assertEqual(self.get('/template/catalogo.lbx').status_code, 404)
+        from jinja2 import Environment, DictLoader, FileSystemLoader, ChoiceLoader
+        env = Environment(loader=ChoiceLoader([
+            DictLoader({'base.html': '{% block title %}{% endblock %}{% block extra_css %}{% endblock %}{% block content %}{% endblock %}{% block extra_js %}{% endblock %}'}),
+            FileSystemLoader(str(Path(__file__).parents[1] / 'templates')),
+        ]))
+        page = env.get_template('product_labels/index.html').render(
+            url_for=lambda endpoint, **kwargs: '/' + endpoint, app_version='test')
+        self.assertIn('Stampa Etichette', page)
+        self.assertIn('labelScan', page)
+        self.assertNotIn('.lbx', page)
+        self.assertNotIn('.xls', page)
+        self.assertNotIn('P-touch', page)
+
+    def test_print_queue_snapshot_replay_and_privacy(self):
+        self.post('/api/queue', self.data())
+        row = self.get('/api/queue').json['rows'][0]
+        path = '/api/queue/' + str(row['id']) + '/print'
+        with patch('tools.quick_price_labels.print_label', return_value='IPP job 42') as printer:
+            self.user.id = 2
+            self.assertEqual(self.post(path, dict(revision=row['revision'])).status_code, 404)
+            printer.assert_not_called()
+            self.user.id = 1
+            response = self.post(path, dict(revision=row['revision']))
+            self.assertEqual(response.status_code, 200, response.json)
+            args = printer.call_args.args
+            self.assertEqual(args[0]['riga_1'], 'Vino Lampato')
+            self.assertEqual(Decimal(args[0]['prezzo']), Decimal('14.90'))
+            self.assertEqual(args[1:], ('normale', 2, 'WINE-19'))
+            self.assertEqual(self.post(path, dict(revision=row['revision'])).status_code, 409)
+            printer.assert_called_once()
+        self.assertEqual(LabelPrintItem.query.count(), 1)
+
+    def test_print_failure_keeps_queue_and_consumes_revision(self):
+        from tools.quick_price_labels import LabelPrinterError
+        self.post('/api/queue', self.data())
+        row = self.get('/api/queue').json['rows'][0]
+        path = '/api/queue/' + str(row['id']) + '/print'
+        with patch('tools.quick_price_labels.print_label', side_effect=LabelPrinterError('Esito non verificato')) as printer:
+            response = self.post(path, dict(revision=row['revision']))
+            self.assertEqual(response.status_code, 502)
+            self.assertTrue(response.json['queued'])
+            self.assertEqual(response.json['revision'], row['revision'] + 1)
+            self.assertEqual(self.post(path, dict(revision=row['revision'])).status_code, 409)
+            printer.assert_called_once()
+        self.assertEqual(LabelPrintItem.query.count(), 1)
+        self.user.max_role_weight = 40
+        self.user.active_roles = [Role.query.filter_by(name='office').one()]
+        self.assertEqual(self.post(path, dict(revision=row['revision'] + 1)).status_code, 403)
 
     def test_seed_migration_is_idempotent_after_create_all(self):
         path=Path(__file__).parents[1]/'migrations/versions/zg5b6c7d8e9f_product_labels_draft.py'

@@ -7,6 +7,12 @@
   const fields = ['riga_1', 'riga_2', 'riga_3', 'riga_4', 'prezzo'];
   let selected = null, revision = 0, dirty = false, busy = false, loading = false;
   let productGeneration = 0, queueGeneration = 0, classificationGeneration = 0;
+  const searchInput = document.getElementById('labelSearch');
+  const setStatus = (message, error = false) => {
+    status.textContent = message;
+    status.setAttribute('data-state', error ? 'error' : 'info');
+    status.setAttribute('role', error ? 'alert' : 'status');
+  };
   const node = (tag, text, cls) => {
     const result = document.createElement(tag); result.textContent = text;
     if (cls) result.className = cls;
@@ -28,10 +34,14 @@
   async function action(callback) {
     if (busy || loading) return;
     busy = true; save.disabled = true; el('fields').disabled = true;
-    try { await callback(); } catch (error) { status.textContent = error.message; }
+    try { await callback(); } catch (error) { setStatus(error.message, true); }
     finally { busy = false; save.disabled = loading; el('fields').disabled = loading; }
   }
-  const values = () => Object.fromEntries(fields.map(key => [key, editor.elements.namedItem(key).value]));
+  const values = () => {
+    const data = Object.fromEntries(fields.map(key => [key, editor.elements.namedItem(key).value]));
+    if (data.prezzo.includes(',')) data.prezzo = data.prezzo.replaceAll('.', '').replace(',', '.');
+    return data;
+  };
   function preview() {
     const data = values(), requestedLayout = editor.elements.namedItem('layout').value;
     const layout = requestedLayout === 'auto' ? (el('classification').dataset.layout || 'normale') : requestedLayout;
@@ -66,6 +76,7 @@
   async function choose(code) {
     if (busy || loading) return;
     if (dirty && !window.confirm('Scartare i dati dell’etichetta non ancora aggiunta alla lista?')) return;
+    cancelProductSearch();
     const own = ++productGeneration; loading = true; save.disabled = true; el('fields').disabled = true;
     try {
       const data = await api('/api/article/' + encodeURIComponent(code));
@@ -73,23 +84,31 @@
       selected = data.article; revision = data.revision; dirty = false;
       el('article').textContent = `${selected.code} · ${selected.name || ''}`;
       el('reuse').textContent = data.label ? `Etichetta esistente della famiglia ${selected.base_code}. Puoi aggiornare testi e prezzo.` : `Nuova etichetta per la famiglia ${selected.base_code}.`;
-      fill(data.label || { riga_1: selected.name, riga_2: selected.detail, prezzo: selected.current_price });
       editor.elements.namedItem('copies').value = '1'; editor.elements.namedItem('layout').value = 'auto';
+      fill({ ...(data.label || { riga_1: selected.name, riga_2: selected.detail }), prezzo: selected.current_price });
       el('price-note').textContent = selected.current_price === '' ? ' Prezzo 3 assente: inserisci il prezzo da stampare.' : ` Prezzo 3 attuale: € ${selected.current_price}`;
       el('current-price').disabled = selected.current_price === '';
       el('archive-results').replaceChildren(); document.getElementById('labelArchive').value = '';
-      editor.hidden = false; status.textContent = '';
-    } catch (error) { status.textContent = error.message; }
+      cancelArchiveSearch();
+      editor.hidden = false; setStatus('');
+      searchInput.value = `${selected.code} · ${selected.name || ''}`;
+      cancelProductSearch();
+    } catch (error) { setStatus(error.message, true); }
     finally { if (own === productGeneration) { loading = false; save.disabled = busy; el('fields').disabled = busy; } }
   }
   function activeSearch(input, container, endpoint, render) {
     let timer, generation = 0, controller;
-    input.addEventListener('input', () => {
-      clearTimeout(timer); const own = ++generation;
-      if (controller) controller.abort(); container.replaceChildren();
+    const cancel = () => {
+      clearTimeout(timer); generation++;
+      if (controller) controller.abort();
+      container.replaceChildren(); container.hidden = true;
+    };
+    const search = (immediate = false) => {
+      cancel(); const own = generation;
       const query = input.value.trim(); if (query.length < 2) return;
-      timer = setTimeout(async () => {
+      const run = async () => {
         controller = new AbortController(); container.textContent = 'Ricerca…';
+        container.hidden = false;
         try {
           const response = await fetch(endpoint + encodeURIComponent(query), { cache: 'no-store', credentials: 'same-origin', signal: controller.signal, headers: { 'Content-Type': 'application/json', Accept: 'application/json' } });
           if (!response.ok || response.redirected) throw Error('Ricerca non disponibile. Verifica l’accesso.');
@@ -97,21 +116,27 @@
           container.replaceChildren(); render(data);
           if (!container.childNodes.length) container.textContent = 'Nessun risultato.';
         } catch (error) { if (own === generation && error.name !== 'AbortError') container.textContent = error.message; }
-      }, 220);
+      };
+      if (immediate) run(); else timer = setTimeout(run, 220);
+    };
+    input.addEventListener('input', () => search());
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); search(true); }
     });
+    return cancel;
   }
-  activeSearch(document.getElementById('labelSearch'), el('results'), root.dataset.search + '?q=', data => {
+  const cancelProductSearch = activeSearch(searchInput, el('results'), root.dataset.search + '?q=', data => {
     data.products.forEach(product => {
       const row = node('div', '', 'label-result');
       row.append(button(`${product.code} · ${product.name} · ${product.detail || ''}`, () => choose(product.code))); el('results').append(row);
     });
   });
-  activeSearch(document.getElementById('labelArchive'), el('archive-results'), base + '/api/archive?q=', data => {
+  const cancelArchiveSearch = activeSearch(document.getElementById('labelArchive'), el('archive-results'), base + '/api/archive?q=', data => {
     data.rows.forEach(row => {
       const result = node('div', '', 'label-result');
       result.append(button(`${row.riga_1} · ${row.riga_2} · ${row.riga_3} · ${row.riga_4} · ${row.prezzo || 'Prezzo assente'}`, () => {
         if (busy || loading) return;
-        fill(row); dirty = true; status.textContent = `Dati della riga Excel ${row.source_row} proposti: verifica il prezzo prima di salvare.`;
+        fill(row); dirty = true; setStatus('Etichetta dell’archivio proposta: verifica i campi prima di salvare.');
       })); el('archive-results').append(result);
     });
   });
@@ -135,28 +160,52 @@
       const controls = node('div', '', 'labels-actions');
       const copies = document.createElement('input'); copies.type = 'number'; copies.min = '1'; copies.max = '999'; copies.step = '1'; copies.value = row.copies; copies.className = 'form-control'; copies.setAttribute('aria-label', `Copie ${row.article_code}`);
       controls.append(copies, button('Aggiorna copie', () => action(async () => {
-        await api('/api/queue/' + row.id, 'PATCH', { copies: copies.value, revision: row.revision }); await refreshQueue(); status.textContent = 'Copie aggiornate.';
+        await api('/api/queue/' + row.id, 'PATCH', { copies: copies.value, revision: row.revision }); await refreshQueue(); setStatus('Copie aggiornate.');
       })), button('Rimuovi dalla lista', () => action(async () => {
-        await api('/api/queue/' + row.id, 'DELETE', { revision: row.revision }); await refreshQueue(); status.textContent = 'Voce rimossa dalla lista.';
+        await api('/api/queue/' + row.id, 'DELETE', { revision: row.revision }); await refreshQueue(); setStatus('Voce rimossa dalla lista.');
+      })), button('Stampa', () => action(async () => {
+        setStatus('Invio alla stampante…');
+        let data;
+        try { data = await api('/api/queue/' + row.id + '/print', 'POST', { revision: row.revision }); }
+        catch (error) {
+          await refreshQueue().catch(() => {});
+          throw Error(`${error.message}. Controlla la stampante prima di un nuovo invio.`);
+        }
+        setStatus(`Etichetta inviata alla stampante · ${data.job}. Verifica la stampa prima di rimuovere la voce.`);
+        await refreshQueue().catch(() => {});
       })));
       item.append(controls); el('queue').append(item);
     });
     el('count').textContent = `${data.rows.length} voci · ${total} copie`;
-    root.querySelectorAll('[data-label-export]').forEach(link => {
-      const available = data.rows.some(row => row.layout === link.dataset.labelExport);
-      link.hidden = !available;
-    });
   }
   editor.addEventListener('submit', event => {
     event.preventDefault(); if (!selected) return;
     action(async () => {
       const data = await api('/api/queue', 'POST', { ...values(), article_code: selected.code, revision,
         copies: editor.elements.namedItem('copies').value, layout: editor.elements.namedItem('layout').value });
-      revision = data.revision; dirty = false; status.textContent = `Etichetta salvata e aggiunta alla lista · ${data.layout}.`;
+      revision = data.revision; dirty = false; setStatus(`Etichetta salvata e aggiunta alla lista · ${data.layout}.`);
       await refreshQueue();
     });
   });
   el('refresh').addEventListener('click', () => action(refreshQueue));
+  el('clear').addEventListener('click', () => {
+    searchInput.value = ''; cancelProductSearch(); searchInput.focus();
+  });
+  const scan = document.getElementById('labelScan');
+  if (typeof window.initScanner === 'function' && typeof window.ZXing !== 'undefined') {
+    window.initScanner('labelScan', 'labelSearch');
+  } else {
+    scan.disabled = true;
+    scan.title = 'Scanner non disponibile: digita il barcode o usa il lettore.';
+  }
+  const cleanup = () => {
+    cancelProductSearch(); cancelArchiveSearch();
+    if (typeof window.stopScanner === 'function') window.stopScanner();
+    const scanner = document.getElementById('scanner-modal');
+    if (scanner) scanner.style.display = 'none';
+  };
+  window.addEventListener('pagehide', cleanup);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cleanup(); });
   async function refreshCatalog() {
     const data = await api('/api/catalog');
     const select = document.getElementById('labelCompany'); select.replaceChildren();
@@ -181,10 +230,10 @@
       action(async () => {
         const data = { kind, value: form.elements.namedItem('value').value };
         if (kind === 'keyword') data.company_id = form.elements.namedItem('company_id').value ? Number(form.elements.namedItem('company_id').value) : null;
-        await api('/api/catalog', 'POST', data); form.reset(); await refreshCatalog(); status.textContent = 'Catalogo aggiornato. Le voci già in lista mantengono il layout salvato.';
+        await api('/api/catalog', 'POST', data); form.reset(); await refreshCatalog(); setStatus('Catalogo aggiornato. Le voci già in lista mantengono il layout salvato.');
       });
     });
   }
   window.addEventListener('beforeunload', event => { if (dirty || busy) { event.preventDefault(); event.returnValue = ''; } });
-  Promise.all([refreshQueue(), refreshCatalog()]).catch(error => { status.textContent = error.message + ' Verifica che la migrazione etichette sia applicata.'; });
+  Promise.all([refreshQueue(), refreshCatalog()]).catch(error => { setStatus(error.message + ' Verifica che la migrazione etichette sia applicata.', true); });
 })();

@@ -1,3 +1,10 @@
+## Gestione etichette nativa (2026-12-06)
+
+- templates/product_labels/index.html e static/js/product_labels.js: Stampa Etichette; ricerca con lista nascosta dopo selezione, cancellazione richieste, lettore/ZXing e X pulizia; archivio e catalogo DB conservati. Script scanner condiviso, lifecycle pagina, cache labels-native1.
+- routes/product_labels.py: rimossi export XLS e download LBX; nuovo POST /api/queue/<id>/print protetto dev, proprietario/revisione, snapshot e copie, claim revisione prima di IPP e nessun retry automatico. Lista mantenuta dopo invio/errore, log dedicato/main e no-store.
+- tools/product_labels.py: rimossa export_xls; requirements.txt senza xlwt. Renderer e trasporto IPP esistenti condivisi con Prezzi rapidi. Seed storico resta per migrazioni/DB iniziale, sorgenti originarie non richieste dal runtime stampa.
+- tests/test_product_labels.py/.mjs: stampa snapshot, permessi, replay/errore, download rimossi, ricerca/clear/stale/scanner e conservazione dati; documentazione corrente in docs/product_labels.md.
+
 ## Menu Developer: stampa etichette (2026-12-06)
 
 - migrations/versions/zh6c7d8e9f0a_developer_label_menu_names.py (parent zg5b6c7d8e9f): nasconde/disattiva /developer/prezzi-rapidi e rinomina /developer/etichette in Stampa etichette - bozza; downgrade ripristina le voci precedenti.
