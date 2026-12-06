@@ -1,3 +1,9 @@
+## Risorsa IPP e nome coda (2026-12-06)
+
+- tools/label_ipp.py distingue destinazione CUPS semplice (print -> /printers/print) e risorsa esplicita (/ipp/print preservata); URL HTTP e printer-uri usano lo stesso percorso.
+- Verifica reale read-only dal server: /print inesistente, /printers/print e /ipp/print accettati, URI pubblicizzata ipp://192.168.1.125:631/ipp/print. Nessun job di stampa generato.
+- tests/test_label_ipp.py: test aggiornato per nome coda e nuovi casi percorsi espliciti/escaping. Configurazione corrente compatibile senza cambiamenti.
+
 ## Trasporto stampa IPP e recupero modale (2026-12-06)
 
 - tools/label_ipp.py: encoding Print-Job e parser risposta IPP con requests gia' presente; timeout, nessun retry/redirect, esiti incerti espliciti.

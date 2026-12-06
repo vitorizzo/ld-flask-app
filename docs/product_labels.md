@@ -71,10 +71,17 @@ Correzione utente 2026-12-06: la riga 4 va ruotata di 180 gradi rispetto alla ve
 
 ## Invio IPP diretto e recupero errori (2026-12-06)
 
-La stampa rapida usa tools/label_ipp.py e non richiede piu' il comando lp, CUPS locale o file temporanei. Mantiene LABEL_PRINTER_HOST (default 192.168.1.125:631) e LABEL_PRINTER_QUEUE (risorsa IPP /print). Esegue un solo Print-Job con PNG e copie, senza retry automatici o redirect. Il client verifica status IPP, request-id e job-state immediato, oltre allo status HTTP. Un timeout o risposta illeggibile ha esito non verificato: controllare la stampante prima di un nuovo invio. Accettazione IPP non certifica l'uscita fisica.
+La stampa rapida usa tools/label_ipp.py e non richiede piu' il comando lp, CUPS locale o file temporanei. Mantiene LABEL_PRINTER_HOST (default 192.168.1.125:631) e LABEL_PRINTER_QUEUE (nome coda print, risolto come /printers/print). Esegue un solo Print-Job con PNG e copie, senza retry automatici o redirect. Il client verifica status IPP, request-id e job-state immediato, oltre allo status HTTP. Un timeout o risposta illeggibile ha esito non verificato: controllare la stampante prima di un nuovo invio. Accettazione IPP non certifica l'uscita fisica.
 
 Gli errori della modale sono alert rosso scuro su fondo rosa chiaro, indipendenti dal tema. Ricarica scheda e' abilitato e rilegge soltanto i dati/revisione; serve poi una conferma Stampa separata. Questo vale per errore dopo salvataggio, conflitto e risposta persa. Il messaggio API non dichiara che la stampa non sia partita in caso di esito incerto.
 
 Verifica isolata: sette test trasporto IPP e due raster; suite Node click/riepilogo/errore/ricarica/revisione/reinvio e ricerca. Nessun job reale inviato nella sessione. Nessuna migrazione o nuova dipendenza. Aggiornare codice e riavviare web; verificare raggiungibilita' della stampante dal server applicativo e stampa fisica.
 
 Riferimenti protocollo: [RFC 8010](https://www.rfc-editor.org/rfc/rfc8010) e [RFC 8011](https://www.rfc-editor.org/rfc/rfc8011).
+
+
+### Correzione percorso IPP verificata (2026-12-06)
+
+Le richieste Get-Printer-Attributes dal server operativo hanno verificato che /print restituisce IPP client-error-not-found (0x0406); /printers/print e /ipp/print rispondono con successo. La URI dichiarata dalla stampante e' ipp://192.168.1.125:631/ipp/print. Nessun lavoro di stampa inviato durante la diagnosi.
+
+Un LABEL_PRINTER_QUEUE semplice, come print, indica una destinazione CUPS e viene risolto in /printers/print. Un percorso esplicito, come /ipp/print, ipp/print o /printers/print, viene preservato. I default esistenti continuano a funzionare senza modifiche alla configurazione. Il precedente percorso /print era errato. Aggiornare codice e riavviare web; poi Ricarica scheda e Stampa. Test: nove trasporto IPP, due raster e suite Node modale passati; uscita fisica da verificare.

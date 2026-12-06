@@ -1,3 +1,10 @@
+## 2026-12-06 - Correzione risorsa IPP verificata sul server
+
+- Riscontro utente: The printer or class does not exist. Diagnosi read-only via SSH dal server applicativo, con sole richieste Get-Printer-Attributes: /print -> HTTP 200 / IPP 0x0406; /printers/print, /ipp/print e / -> IPP 0. La stampante pubblicizza ipp://192.168.1.125:631/ipp/print. Nessun Print-Job inviato.
+- Causa: il trasporto introdotto prima trattava la destinazione CUPS print come percorso assoluto /print. tools/label_ipp.py ora traduce i nomi semplici in /printers/<nome>; i percorsi espliciti /ipp/print o /printers/print sono mantenuti. Host e queue attuali non richiedono modifiche.
+- Verifiche: nove test trasporto IPP piu' due raster passati, suite Node modale passata; copertura URL HTTP e attributo printer-uri coerenti, nome coda e percorsi espliciti, escaping. Diff check. Nessuna stampa fisica o deploy eseguiti.
+- Attivazione: aggiornare codice e riavviare web, nessuna migrazione o nuova dipendenza. Prossimo riscontro: Ricarica scheda e conferma Stampa dopo aggiornamento.
+
 ## 2026-12-06 - Stampa senza lp e recupero errori leggibile
 
 - Errore riportato dall'utente coerente col guard su shutil.which('lp'): flusso applicativo dipendeva dal client locale non disponibile. Sostituito con singolo Print-Job IPP diretto in tools/label_ipp.py, stessi host/coda configurati, PNG 320 dpi e copie. Nessuna installazione sistema o job reale durante l'intervento.

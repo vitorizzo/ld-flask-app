@@ -29,11 +29,11 @@ class LabelIPPTests(unittest.TestCase):
         self.assertFalse(self.session.trust_env)
         self.post.assert_called_once()
         args, kwargs = self.post.call_args
-        self.assertEqual(args[0], 'http://192.168.1.125:631/print')
+        self.assertEqual(args[0], 'http://192.168.1.125:631/printers/print')
         self.assertFalse(kwargs['allow_redirects'])
         payload = kwargs['data']
         self.assertEqual(payload[:9], struct.pack('>BBHI', 1, 1, 2, 1) + b'\x01')
-        self.assertIn(b'ipp://192.168.1.125:631/print', payload)
+        self.assertIn(b'ipp://192.168.1.125:631/printers/print', payload)
         self.assertIn(_attribute(0x21, 'copies', struct.pack('>i', 2)), payload)
         self.assertTrue(payload.endswith(b'\x03PNG-CONTENT'))
 
@@ -68,6 +68,21 @@ class LabelIPPTests(unittest.TestCase):
         with self.assertRaises(LabelPrinterError):
             send_label_png(b'png', '', '', 1, 'test')
         self.post.assert_not_called()
+
+    def test_explicit_native_ipp_resource(self):
+        for queue in ('/ipp/print', 'ipp/print', '/printers/print'):
+            self.post.reset_mock()
+            send_label_png(b'PNG', '192.168.1.125:631', queue, 1, 'test')
+            args, kwargs = self.post.call_args
+            path = '/' + queue.strip('/')
+            self.assertEqual(args[0], 'http://192.168.1.125:631' + path)
+            self.assertIn(('ipp://192.168.1.125:631' + path).encode(), kwargs['data'])
+            self.post.assert_called_once()
+
+    def test_queue_name_is_encoded(self):
+        send_label_png(b'PNG', '192.168.1.125:631', 'Brother Label', 1, 'test')
+        self.assertEqual(self.post.call_args.args[0],
+                         'http://192.168.1.125:631/printers/Brother%20Label')
 
 
 if __name__ == '__main__':

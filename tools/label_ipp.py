@@ -59,9 +59,15 @@ def send_label_png(image, host, queue, copies, title):
     if parsed.scheme not in ('http', 'https', 'ipp', 'ipps') or not parsed.hostname or parsed.username or parsed.password:
         raise LabelPrinterError('Indirizzo stampante etichette non valido.')
     secure = parsed.scheme in ('https', 'ipps')
-    # LABEL_PRINTER_QUEUE is the printer's IPP resource (default: /print).
+    # A CUPS destination name is not an absolute IPP resource: "print" maps
+    # to /printers/print. Preserve explicit resources such as /ipp/print.
     authority = parsed.netloc
-    path = '/' + quote(str(queue).strip('/'), safe='/')
+    resource = str(queue).strip()
+    if not resource:
+        raise LabelPrinterError('Coda stampante etichette non configurata.')
+    if '/' not in resource:
+        resource = 'printers/' + resource
+    path = '/' + quote(resource.strip('/'), safe='/')
     uri = f'{"ipps" if secure else "ipp"}://{authority}{path}'
     url = f'{"https" if secure else "http"}://{authority}{path}'
     payload = struct.pack('>BBHI', 1, 1, 2, 1) + b'\x01'
