@@ -305,9 +305,14 @@
         }), iconButton(`${row.active ? 'Disattiva' : 'Riattiva'} ${name}`, row.active ? 'toggle-on' : 'toggle-off', () => action(async () => {
           await api(`/api/catalog/${kind}/${row.id}`, 'PATCH', { active: !row.active }); await refreshCatalog();
         })), iconButton(`Elimina ${name}`, 'trash-can', () => action(async () => {
-          if (!window.confirm(`Eliminare definitivamente ${kind === 'company' ? 'l’azienda' : 'la parola chiave'} “${name}”?`)) return;
+          const associated = kind === 'company' ? data.keywords.filter(keyword => keyword.company_id === row.id) : [];
+          const message = kind === 'company'
+            ? `Eliminare definitivamente l’azienda “${name}” e tutte le sue ${associated.length} parole chiave associate?`
+            : `Eliminare definitivamente la parola chiave “${name}”?`;
+          if (!window.confirm(message)) return;
           await api(`/api/catalog/${kind}/${row.id}`, 'DELETE');
           if (catalogEditing[kind] === row.id) resetCatalogForm(kind);
+          if (kind === 'company' && associated.some(keyword => keyword.id === catalogEditing.keyword)) resetCatalogForm('keyword');
           await refreshCatalog(); setStatus('Voce del catalogo eliminata.');
         }), true));
         item.append(actions); target.append(item);

@@ -1,3 +1,9 @@
+## Catalogo: cascata aziende/keyword (2026-12-07)
+
+- routes/product_labels.py: disattivazione azienda aggiorna tutte le keyword associate; delete elimina keyword prima dell'azienda in unica transazione. Risposta/log con affected_keywords e lock azienda nelle nuove associazioni.
+- static/js/product_labels.js: conferma azienda con numero keyword e reset editor delle keyword eliminate in cascata; template con cache labels-catalog4.
+- tests/test_product_labels.py/.mjs: disattivazione/eliminazione collegate, rollback su errore, dati estranei e snapshot preservati, conferma e cleanup. Nessuna modifica schema o nuova migrazione.
+
 ## Azioni aziende/parole chiave (2026-12-07)
 
 - routes/product_labels.py: catalog/<kind>/<id> supporta PATCH per nome/testo/associazione/stato e DELETE, conservando endpoint e accesso staff. Validazione atomica dei campi, delete azienda bloccato se referenziata da keyword.

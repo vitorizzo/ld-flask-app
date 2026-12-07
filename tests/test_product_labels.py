@@ -131,7 +131,7 @@ class ProductLabelTests(unittest.TestCase):
         self.assertEqual(LabelPrintItem.query.one().layout, 'catalogo')
         self.assertEqual(self.post('/api/classify', dict(riga_1='Nessuna corrispondenza')).json['layout'], 'normale')
 
-    def test_catalog_edit_delete_and_protected_company_associations(self):
+    def test_catalog_edit_delete_and_company_associations(self):
         company = self.post('/api/catalog', dict(kind='company', value='Fabbri')).json['companies'][0]
         result = self.post('/api/catalog', dict(kind='keyword', value='Marchio', company_id=company['id'])).json
         keyword = result['keywords'][0]
@@ -142,7 +142,6 @@ class ProductLabelTests(unittest.TestCase):
         self.assertEqual(self.client.patch(company_path, json=dict(value='Fabbri aggiornata')).status_code, 200)
         self.assertEqual(LabelCatalogCompany.query.count(), 1)
         self.assertEqual(LabelCatalogKeyword.query.one().company_id, company['id'])
-        self.assertEqual(self.client.delete(company_path).status_code, 409)
         self.assertEqual(self.client.patch(keyword_path, json=dict(value='Nuovo M\u00e0rchio', company_id=None)).status_code, 200)
         self.assertEqual(LabelCatalogKeyword.query.one().normalized, 'nuovo marchio')
         self.assertIsNone(LabelCatalogKeyword.query.one().company_id)
@@ -173,6 +172,48 @@ class ProductLabelTests(unittest.TestCase):
         self.user.active_roles = [SimpleNamespace(id=20, name='customer', weight=20)]
         self.assertEqual(self.client.delete(path, headers={'Content-Type':'application/json'}).status_code, 403)
         self.assertEqual(self.client.patch(path, json=dict(value='Vietato')).status_code, 403)
+
+    def test_company_deactivation_cascades_only_to_its_keywords(self):
+        company = self.post('/api/catalog', dict(kind='company', value='Azienda')).json['companies'][0]
+        db.session.add_all([
+            LabelCatalogKeyword(keyword='Collegata', normalized='collegata', company_id=company['id']),
+            LabelCatalogKeyword(keyword='Gia spenta', normalized='gia spenta', company_id=company['id'], is_active=False),
+            LabelCatalogKeyword(keyword='Autonoma', normalized='autonoma', company_id=None),
+        ])
+        db.session.commit()
+        self.post('/api/queue', self.data())
+        path = '/developer/etichette/api/catalog/company/' + str(company['id'])
+        response = self.client.patch(path, json=dict(active=False))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json['affected_keywords'], 1)
+        self.assertTrue(all(not row.is_active for row in LabelCatalogKeyword.query.filter_by(company_id=company['id'])))
+        self.assertTrue(LabelCatalogKeyword.query.filter_by(keyword='Autonoma').one().is_active)
+        self.assertEqual(LabelPrintItem.query.one().layout, 'catalogo')
+        self.client.patch(path, json=dict(active=True))
+        self.assertFalse(LabelCatalogKeyword.query.filter_by(keyword='Collegata').one().is_active)
+
+    def test_company_delete_cascades_atomically_and_preserves_unrelated_data(self):
+        from sqlalchemy.exc import IntegrityError
+        company = self.post('/api/catalog', dict(kind='company', value='Azienda')).json['companies'][0]
+        db.session.add_all([
+            LabelCatalogKeyword(keyword='Collegata', normalized='collegata', company_id=company['id']),
+            LabelCatalogKeyword(keyword='Spenta', normalized='spenta', company_id=company['id'], is_active=False),
+            LabelCatalogKeyword(keyword='Autonoma', normalized='autonoma', company_id=None),
+        ])
+        db.session.commit()
+        self.post('/api/queue', self.data())
+        path = '/developer/etichette/api/catalog/company/' + str(company['id'])
+        with patch.object(db.session, 'commit', side_effect=IntegrityError('test', {}, Exception('test'))):
+            self.assertEqual(self.client.delete(path).status_code, 409)
+        self.assertEqual(LabelCatalogKeyword.query.filter_by(company_id=company['id']).count(), 2)
+        self.assertIsNotNone(db.session.get(LabelCatalogCompany, company['id']))
+        result = self.client.delete(path)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json['affected_keywords'], 2)
+        self.assertEqual(LabelCatalogKeyword.query.count(), 1)
+        self.assertEqual(LabelCatalogKeyword.query.one().keyword, 'Autonoma')
+        self.assertEqual(ProductLabel.query.count(), 1)
+        self.assertEqual(LabelPrintItem.query.one().layout, 'catalogo')
 
     def test_archive_suggestions_are_not_automatically_linked(self):
         db.session.add(LabelArchive(source_row=2,riga_1='Vino Lampato',riga_2='',riga_3='',riga_4='75cl',prezzo=None));db.session.commit()

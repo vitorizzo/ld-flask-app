@@ -207,7 +207,7 @@ def catalog():
             if not normalize(value).strip(): raise ValueError('Parola chiave non valida.')
             company_id = data.get('company_id')
             if company_id is not None:
-                LabelCatalogCompany.query.filter_by(id=integer(company_id, maximum=2147483647), is_active=True).first_or_404()
+                LabelCatalogCompany.query.filter_by(id=integer(company_id, maximum=2147483647), is_active=True).with_for_update().first_or_404()
             existing = LabelCatalogKeyword.query.filter_by(normalized=normalize(value)).first()
             if existing:
                 existing.keyword=value;existing.company_id=company_id;existing.is_active=True
@@ -226,9 +226,10 @@ def toggle_catalog(kind,record_id):
     if model is None: raise ValueError('Tipo record non valido.')
     row=model.query.filter_by(id=record_id).with_for_update().first()
     if row is None:return jsonify(error='Record non trovato.'),404
+    affected_keywords = 0
     if request.method == 'DELETE':
-        if kind == 'company' and LabelCatalogKeyword.query.filter_by(company_id=row.id).first():
-            return jsonify(error='Azienda collegata a parole chiave: riassegnale o rimuovile prima di eliminare l\u2019azienda.'), 409
+        if kind == 'company':
+            affected_keywords = LabelCatalogKeyword.query.filter_by(company_id=row.id).delete(synchronize_session='fetch')
         db.session.delete(row)
     else:
         data=payload()
@@ -254,13 +255,17 @@ def toggle_catalog(kind,record_id):
             company_id = data['company_id']
             if company_id is not None:
                 company_id = integer(company_id, maximum=2147483647)
-                company = db.session.get(LabelCatalogCompany, company_id)
+                company = LabelCatalogCompany.query.filter_by(id=company_id).with_for_update().first()
                 if company is None: return jsonify(error='Azienda non trovata.'), 404
                 if not company.is_active and row.company_id != company_id:
                     raise ValueError('Seleziona un\u2019azienda attiva.')
             changes['company_id'] = company_id
         for key, value in changes.items():
             setattr(row, key, value)
+        if kind == 'company' and changes.get('is_active') is False:
+            affected_keywords = LabelCatalogKeyword.query.filter_by(company_id=row.id, is_active=True).update(
+                {'is_active': False}, synchronize_session='fetch')
     db.session.commit()
-    logger.info('Catalogo etichette user=%s kind=%s id=%s action=%s',current_user.id,kind,record_id,request.method)
-    return jsonify(ok=True)
+    logger.info('Catalogo etichette user=%s kind=%s id=%s action=%s affected_keywords=%s',
+                current_user.id,kind,record_id,request.method,affected_keywords)
+    return jsonify(ok=True, affected_keywords=affected_keywords)

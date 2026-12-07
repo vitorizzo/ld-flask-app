@@ -24,10 +24,10 @@ for(const kind of ['company','keyword']){
 const catalog={companies:[{id:7,name:'Azienda',active:true}],keywords:[{id:9,keyword:'Marchio',company_id:7,active:true}]};
 const catalogCalls=[];
 const root={dataset:{url:'/developer/etichette',search:'/search/prezzi-rapidi/dati'},querySelector:selector=>nodes[selector.match(/data-label-([\w-]+)/)[1]]};
-const lifecycle={};let scannerSetup=[],scannerStopped=false,printFailed=false,processFailed=false;
+const lifecycle={};let confirmationMessage='';let scannerSetup=[],scannerStopped=false,printFailed=false,processFailed=false;
 const timers=new Map(),pending=[],posted=[];let sequence=0,queue=[],allowDiscard=false,failSave=false;
 const context={console,AbortController,document:{querySelector:()=>root,getElementById:id=>inputs[id],createElement:()=>new Element(),addEventListener(){}},
- window:{confirm:()=>allowDiscard,addEventListener:(name,fn)=>lifecycle[name]=fn,ZXing:{},initScanner:(...args)=>scannerSetup.push(args),stopScanner:()=>scannerStopped=true},
+ window:{confirm:message=>{confirmationMessage=message;return allowDiscard;},addEventListener:(name,fn)=>lifecycle[name]=fn,ZXing:{},initScanner:(...args)=>scannerSetup.push(args),stopScanner:()=>scannerStopped=true},
  setTimeout:(fn,delay)=>{timers.set(++sequence,{fn,delay});return sequence;},clearTimeout:id=>timers.delete(id),
  fetch:async(url,options={})=>{
   if(url.includes('?q='))return new Promise(resolve=>pending.push({url,options,resolve}));
@@ -42,9 +42,9 @@ const context={console,AbortController,document:{querySelector:()=>root,getEleme
    const row=rows.find(value=>value.id===Number(id));
    const body=options.body?JSON.parse(options.body):{};
    catalogCalls.push({url,method:options.method,body});
-   if(options.method==='DELETE')rows.splice(rows.indexOf(row),1);
+   if(options.method==='DELETE'){rows.splice(rows.indexOf(row),1);if(kind==='company')catalog.keywords=catalog.keywords.filter(keyword=>keyword.company_id!==Number(id));}
    else {
-    if('active'in body)row.active=body.active;
+    if('active'in body){row.active=body.active;if(kind==='company'&&!body.active)catalog.keywords.filter(keyword=>keyword.company_id===Number(id)).forEach(keyword=>keyword.active=false);}
     if('value'in body)row[kind==='company'?'name':'keyword']=body.value;
     if('company_id'in body)row.company_id=body.company_id;
    }
@@ -171,7 +171,7 @@ for(const kind of ['company','keyword']){
  assert.equal(nodes[kind+'-cancel'].hidden,true);
 }
 nodes.companies.children[0].children[1].children[1].handlers.click();await tick();
-assert.equal(catalog.companies[0].active,false);
+assert.equal(catalog.companies[0].active,false);assert.equal(catalog.keywords[0].active,false);
 assert.match(nodes.companies.children[0].children[1].children[1]['aria-label'],/^Riattiva /);
 allowDiscard=false;
 const beforeDelete=catalogCalls.length;
@@ -180,7 +180,14 @@ assert.equal(catalogCalls.length,beforeDelete,'Declining deletion must not call 
 allowDiscard=true;
 nodes.keywords.children[0].children[1].children[2].handlers.click();await tick();
 assert.equal(catalogCalls.at(-1).method,'DELETE');assert.equal(nodes.keywords.children.length,0);
+catalog.keywords.push({id:10,keyword:'Associata',company_id:7,active:true});
+await nodes.refresh.handlers.click();await tick();
+// Refresh catalog after recreating a linked keyword via an existing toggle.
+nodes.companies.children[0].children[1].children[1].handlers.click();await tick();
+nodes.keywords.children[0].children[1].children[0].handlers.click();
 nodes.companies.children[0].children[1].children[2].handlers.click();await tick();
+assert.match(confirmationMessage,/1 parole chiave associate/);
+assert.equal(catalog.keywords.length,0);assert.equal(nodes['keyword-cancel'].hidden,true);
 assert.equal(catalogCalls.at(-1).method,'DELETE');assert.equal(nodes.companies.children.length,0);
 lifecycle.pagehide();assert.equal(scannerStopped,true);
 console.log('PASS native labels: live search, hiding/cancelling results, scanner setup/cleanup, clear, dirty guard, preview, queue printing/recovery and layout races');

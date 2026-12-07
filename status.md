@@ -1,3 +1,11 @@
+## 2026-12-07 - Cascata aziende e parole chiave
+
+- Su istruzione esplicita utente, disattivare un'azienda imposta is_active=False anche su tutte le parole chiave collegate; eliminare l'azienda elimina prima tutte le keyword collegate, comprese quelle inattive. Sostituito il precedente blocco 409 per associazioni.
+- Operazioni atomiche nel commit della route PATCH/DELETE, con conteggio affected_keywords e logging. Lock del record azienda anche in creazione/riassegnazione keyword per coordinare le associazioni. Parole autonome e di altre aziende non coinvolte; snapshot etichette/coda conservati. La riattivazione dell'azienda non riattiva implicitamente keyword precedentemente spente.
+- Conferma delete client esplicita su azienda e numero di keyword associate; refresh catalogo/layout e pulizia dell'editor keyword se il record e' stato eliminato insieme all'azienda. Cache labels-catalog4.
+- Verifiche: 53 test Python etichette/Prezzi rapidi/IPP/raster e suite Node passati. Coperti cascata attive/inattive, autonomia keyword non collegate, snapshot, rollback completo su commit fallito, conferma con conteggio ed editor resettato. Sintassi/Jinja/diff check.
+- Nessuna migrazione o intervento sui dati operativi eseguito. Aggiornare codice e riavviare web; le nuove azioni applicano la cascata senza gestione manuale delle associazioni.
+
 ## 2026-12-07 - Azioni catalogo a icone
 
 - Aziende e parole chiave hanno tre azioni a icona: Modifica (matita), Disattiva/Riattiva (toggle), Elimina (cestino), con title e aria-label specifici e glifi decorativi aria-hidden. Riga flex responsive, pulsanti touch da 44px e delete riconoscibile.
