@@ -107,6 +107,30 @@ class ProductLabelTests(unittest.TestCase):
         # Match only lines 1-3 as in the actual supplied Excel.
         self.assertEqual(self.post('/api/classify',dict(riga_4='Lampato')).json['layout'],'normale')
 
+    def test_company_names_classify_without_keywords_and_manual_layout_is_preserved(self):
+        company = self.post('/api/catalog', dict(kind='company', value='Cantina F\u00e0bbri')).json['companies'][0]
+        response = self.post('/api/classify', dict(riga_3='Vino CANTINA FABBRI riserva'))
+        self.assertEqual(response.json['layout'], 'catalogo')
+        self.assertEqual(response.json['matches'], ['Cantina F\u00e0bbri'])
+        self.assertEqual(self.post('/api/classify', dict(riga_4='Cantina Fabbri')).json['layout'], 'normale')
+        data = self.data(); data.update(riga_3='Cantina Fabbri', layout='normale')
+        result = self.post('/api/queue', data).json
+        self.assertEqual(result['layout'], 'normale')
+        self.assertEqual(result['automatic_layout'], 'catalogo')
+        self.assertEqual(LabelPrintItem.query.one().layout, 'normale')
+        self.client.patch('/developer/etichette/api/catalog/company/' + str(company['id']), json=dict(active=False))
+        self.assertEqual(self.post('/api/classify', dict(riga_3='Cantina Fabbri')).json['layout'], 'normale')
+
+    def test_company_keyword_deduplication_and_automatic_queue_snapshot(self):
+        company = self.post('/api/catalog', dict(kind='company', value='Fabbri')).json['companies'][0]
+        self.post('/api/catalog', dict(kind='keyword', value='Fabbri', company_id=company['id']))
+        self.assertEqual(self.post('/api/classify', dict(riga_1='Vino Fabbri')).json['matches'], ['Fabbri'])
+        data = self.data(); data.update(riga_3='Fabbri')
+        result = self.post('/api/queue', data).json
+        self.assertEqual(result['layout'], 'catalogo')
+        self.assertEqual(LabelPrintItem.query.one().layout, 'catalogo')
+        self.assertEqual(self.post('/api/classify', dict(riga_1='Nessuna corrispondenza')).json['layout'], 'normale')
+
     def test_archive_suggestions_are_not_automatically_linked(self):
         db.session.add(LabelArchive(source_row=2,riga_1='Vino Lampato',riga_2='',riga_3='',riga_4='75cl',prezzo=None));db.session.commit()
         response=self.get('/api/archive?q=Lampato')

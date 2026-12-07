@@ -135,7 +135,8 @@ def add():
     db.session.commit()
     logger.info('Etichetta salvata/in coda user=%s code=%s base=%s layout=%s copies=%s queue=%s',
                 current_user.id, code, base_code(code), effective, copies, item.id)
-    return jsonify(ok=True, revision=template.revision, layout=effective, matches=matches, item_id=item.id)
+    return jsonify(ok=True, revision=template.revision, layout=effective, automatic_layout=automatic,
+                   matches=matches, item_id=item.id)
 
 
 @labels_bp.get('/api/queue')

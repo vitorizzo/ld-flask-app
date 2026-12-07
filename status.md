@@ -1,3 +1,12 @@
+## 2026-12-07 - Layout automatico da aziende e parole chiave
+
+- Cause verificate: product_labels.js classificava solo al click Verifica layout, azzerava il layout su qualunque input (anche prezzo/copie), e non classificava automaticamente dopo scelta articolo/archivio. Il classificatore centrale usava le parole chiave e lo stato delle aziende associate, ma non il nome azienda come criterio diretto.
+- tools/product_labels.py: aziende attive riconosciute direttamente nelle righe 1-3 insieme alle parole chiave valide; normalizzazione maiuscole/accenti, esclusione vuoti, risultati deduplicati. Disattivare azienda esclude nome e parole collegate; parole autonome attive restano valide. Riga4 non usata.
+- Client: classificazione automatica con debounce, abort e generazione per scartare risposte obsolete, dopo selezione, copia archivio, variazione testi, catalogo e rientro pagina. Prezzo/copie non invalidano i testi invariati. Forzature Standard/Catalogo rispettate; Verifica layout resta per retry. Errori espliciti, nessuna richiesta stampante in classificazione.
+- Salvataggio coda restituisce anche automatic_layout: anteprima riallineata alla classificazione server, distinta da eventuale forzatura. Snapshot gia' in coda non modificati. Label selettore/istruzioni e cache JS labels-auto1 aggiornati.
+- Verifiche: 49 test Python etichette/Prezzi rapidi/IPP/raster e suite Node etichette passati. Coperti azienda senza parole, accenti/disattivazione/deduplicazione, snapshot automatico e forzatura, anteprima automatica, prezzo/copie, rimozione match, stale e scelta esplicita durante richiesta. Sintassi/Jinja/diff check.
+- Nessuna migrazione o stampa fisica, nessun deploy operativo eseguito. Aggiornare codice e riavviare web; prossimo riscontro anteprima Automatico con azienda/parola configurata e stampa reale.
+
 ## 2026-12-07 - Stampa etichette accessibile allo staff
 
 - Corretto il rilascio incompleto: lo spostamento menu aveva conservato il backend dev e il lookup della vecchia API Developer. Tutte le route product_labels ora usano soglia live staff configurabile; ricerca articoli collegata a search.quick_prices_data gia' operativa per staff/agenti. Messaggio sessione client aggiornato, cache JS labels-staff1. URL storico invariato e coda privata per utente preservata.

@@ -8,6 +8,7 @@
   let selected = null, revision = 0, dirty = false, busy = false, loading = false;
   let queueTimer, queueProcessing = false, queueStopped = false, queueNeedsPolling = false;
   let productGeneration = 0, queueGeneration = 0, classificationGeneration = 0;
+  let classificationTimer, classificationKey = '', classificationController;
   const searchInput = document.getElementById('labelSearch');
   const setStatus = (message, error = false) => {
     status.textContent = message;
@@ -23,10 +24,10 @@
     const result = node('button', text, 'btn btn-outline-secondary'); result.type = 'button';
     result.addEventListener('click', callback); return result;
   };
-  async function api(path, method = 'GET', body) {
+  async function api(path, method = 'GET', body, signal) {
     const response = await fetch(base + path, { method, credentials: 'same-origin', cache: 'no-store',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }), ...(signal ? { signal } : {}) });
     if (response.redirected || response.status === 401 || response.status === 403) throw Error('Accesso non consentito o sessione scaduta. Accedi con un profilo staff abilitato.');
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw Error(data.error || `Operazione non riuscita (${response.status}).`);
@@ -65,15 +66,41 @@
   }
   function fill(data) {
     fields.forEach(key => { editor.elements.namedItem(key).value = data[key] ?? ''; });
-    el('classification').dataset.layout = '';
-    classificationGeneration++; el('classification').textContent = 'Verifica il layout dopo aver completato i testi.';
     preview();
+    updateClassification();
   }
   editor.addEventListener('input', () => {
-    dirty = true; classificationGeneration++; el('classification').dataset.layout = ''; preview();
-    el('classification').textContent = 'Testi modificati: verifica nuovamente il layout.';
+    dirty = true; preview(); updateClassification();
   });
-  editor.elements.namedItem('layout').addEventListener('change', preview);
+  editor.elements.namedItem('layout').addEventListener('change', () => { preview(); updateClassification(); });
+  function showClassification(data) {
+    el('classification').dataset.layout = data.layout;
+    el('classification').textContent = `Automatico: ${data.layout === 'catalogo' ? 'Catalogo LD' : 'Standard'}${data.matches.length ? ' · ' + data.matches.join(', ') : ' · nessuna azienda o parola chiave trovata'}`;
+    preview();
+  }
+  function updateClassification(force = false, immediate = false) {
+    if (!selected) return;
+    const data = Object.fromEntries(fields.slice(0, 3).map(key => [key, editor.elements.namedItem(key).value]));
+    const key = JSON.stringify(data);
+    if (!force && key === classificationKey) return;
+    classificationKey = key;
+    clearTimeout(classificationTimer);
+    if (classificationController) classificationController.abort();
+    const own = ++classificationGeneration;
+    el('classification').textContent = 'Testi modificati: aggiornamento layout automatico…';
+    const run = async () => {
+      classificationController = new AbortController();
+      try {
+        const result = await api('/api/classify', 'POST', data, classificationController.signal);
+        if (own === classificationGeneration) showClassification(result);
+      } catch (error) {
+        if (own !== classificationGeneration || error.name === 'AbortError') return;
+        classificationKey = '';
+        el('classification').textContent = `${error.message} Premi Verifica layout per riprovare.`;
+      }
+    };
+    if (immediate) run(); else classificationTimer = setTimeout(run, 200);
+  }
   async function choose(code) {
     if (busy || loading) return;
     if (dirty && !window.confirm('Scartare i dati dell’etichetta non ancora aggiunta alla lista?')) return;
@@ -147,12 +174,7 @@
   el('current-price').addEventListener('click', () => {
     if (selected && !busy && !loading) { editor.elements.namedItem('prezzo').value = selected.current_price; dirty = true; preview(); }
   });
-  el('classify').addEventListener('click', async () => {
-    const own = ++classificationGeneration;
-    try { const data = await api('/api/classify', 'POST', values());
-      if (own === classificationGeneration) { el('classification').dataset.layout = data.layout; preview(); el('classification').textContent = `Automatico: ${data.layout === 'catalogo' ? 'Catalogo LD' : 'Standard'}${data.matches.length ? ' · ' + data.matches.join(', ') : ' · nessuna parola chiave trovata'}`; }
-    } catch (error) { if (own === classificationGeneration) el('classification').textContent = error.message; }
-  });
+  el('classify').addEventListener('click', () => updateClassification(true, true));
   async function refreshQueue() {
     const own = ++queueGeneration;
     const data = await api('/api/queue'); if (own !== queueGeneration) return;
@@ -191,6 +213,9 @@
       const data = await api('/api/queue', 'POST', { ...values(), article_code: selected.code, revision,
         copies: editor.elements.namedItem('copies').value, layout: editor.elements.namedItem('layout').value });
       revision = data.revision; dirty = false; setStatus('Etichetta in coda di stampa.');
+      clearTimeout(classificationTimer); classificationGeneration++;
+      if (classificationController) classificationController.abort();
+      if (data.matches) showClassification({ ...data, layout: data.automatic_layout || (data.matches.length ? 'catalogo' : 'normale') });
       await refreshQueue();
     });
   });
@@ -227,6 +252,8 @@
   }
   }
   const cleanup = () => {
+    clearTimeout(classificationTimer); classificationGeneration++; classificationKey = '';
+    if (classificationController) classificationController.abort();
     queueStopped = true; clearTimeout(queueTimer);
     cancelProductSearch(); cancelArchiveSearch();
     if (typeof window.stopScanner === 'function') window.stopScanner();
@@ -234,10 +261,10 @@
     if (scanner) scanner.style.display = 'none';
   };
   window.addEventListener('pagehide', cleanup);
-  window.addEventListener('pageshow', () => { queueStopped = false; queueNeedsPolling = true; processQueue(); });
+  window.addEventListener('pageshow', () => { queueStopped = false; queueNeedsPolling = true; updateClassification(true); processQueue(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) cleanup();
-    else { queueStopped = false; queueNeedsPolling = true; processQueue(); }
+    else { queueStopped = false; queueNeedsPolling = true; updateClassification(true); processQueue(); }
   });
   async function refreshCatalog() {
     const data = await api('/api/catalog');
@@ -256,6 +283,7 @@
         }))); target.append(item);
       });
     }
+    updateClassification(true);
   }
   for (const kind of ['company', 'keyword']) {
     el(kind + '-form').addEventListener('submit', event => {

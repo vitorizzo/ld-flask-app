@@ -55,7 +55,15 @@ def classify(lines):
         .filter(LabelCatalogKeyword.is_active.is_(True))
         .filter((LabelCatalogKeyword.company_id.is_(None)) | LabelCatalogCompany.is_active.is_(True))
         .order_by(LabelCatalogKeyword.id).all())
-    matches = [row.keyword for row in rows if any(row.normalized in text for text in texts)]
+    matches = [row.keyword for row in rows if row.normalized and any(row.normalized in text for text in texts)]
+    # An active company is itself a catalog rule, even without linked keywords.
+    # Linked keywords still require an active company; standalone ones remain valid.
+    matched = {normalize(value) for value in matches}
+    for company in LabelCatalogCompany.query.filter_by(is_active=True).order_by(LabelCatalogCompany.id):
+        name = normalize(company.name).strip()
+        if name and name not in matched and any(name in text for text in texts):
+            matches.append(company.name)
+            matched.add(name)
     return ('catalogo' if matches else 'normale'), matches
 
 

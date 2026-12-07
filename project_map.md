@@ -1,3 +1,10 @@
+## Classificazione automatica layout (2026-12-07)
+
+- tools/product_labels.py: classify combina nomi aziende attive e parole chiave abilitate nelle righe 1-3, normalizzando accenti/case e deduplicando i match. Nessuna modifica schema.
+- static/js/product_labels.js: updateClassification automatico con fingerprint testi/debounce/abort/generazione; fill, input, catalogo e rientro pagina aggiornano l'anteprima, prezzo/copie non azzerano il layout e le forzature sono preservate.
+- routes/product_labels.py: POST /api/queue aggiunge automatic_layout al risultato, mantenendo layout effettivo distinto. templates/product_labels/index.html descrive aziende/parole e usa cache JS labels-auto1.
+- Test Python/Node su aziende senza keyword, normalizzazione/disattivazione, snapshot/forzature, anteprima automatica e stale; nessun cambiamento ai job gia' in coda.
+
 ## Rilascio etichette a staff (2026-12-07)
 
 - routes/product_labels.py: staff_access applicato a pagina, archivio/articoli, coda/stampa/processo e catalogo, con ruolo staff live e criteri configurabili standard. Coda resta privata.

@@ -61,3 +61,12 @@ La nuova categoria Bacheche contiene Bacheca Ordini Fornitori, Bacheca Pacchi Az
 La funzione operativa in Strumenti e' accessibile a tutto lo staff e ruoli superiori, tramite soglia staff live e normali criteri configurabili. Questo aggiornamento sostituisce la precedente conservazione del vincolo dev durante lo spostamento menu. Pagina e tutte le API etichette sono allineate; la ricerca usa /search/prezzi-rapidi/dati, non la prova Developer. L'URL storico /developer/etichette resta compatibile, senza imporre un ruolo Developer.
 
 Migrazione zk9f0a1b2c3d: voce menu con weight e minimum_role_id del ruolo staff, eventuali policy product_labels allineate. Non occorre modificare manualmente il peso del menu. Prezzi rapidi operativo e' gia' accessibile a staff/agenti; la vecchia prova resta separata in Developer. Aggiornare codice, flask --app app db upgrade e riavvio web. Verifiche: 47 test Python e suite Node, inclusi accessi staff/office/dev, soglie live e esclusione utenti sotto staff.
+
+
+## Layout automatico da aziende e parole chiave (2026-12-07)
+
+In Automatico, Catalogo viene selezionato quando una delle righe 1-3 contiene il nome di un'azienda attiva oppure una parola chiave attiva, tenendo conto dello stato dell'azienda associata. Maiuscole/minuscole e accenti sono normalizzati; match duplicati vengono mostrati una sola volta. Senza match si usa Standard. Riga4 non interviene nella classificazione.
+
+L'anteprima viene aggiornata automaticamente dopo scelta articolo, copia dall'archivio, modifica testi, modifica catalogo e ritorno alla pagina. Debounce e cancellazione richieste impediscono a risposte obsolete di ripristinare il layout precedente. Prezzo e copie non azzerano la classificazione; una selezione esplicita Standard/Catalogo prevale su Automatico. Verifica layout resta disponibile per riprovare dopo un errore.
+
+Il server riclassifica prima di creare il job di coda e restituisce sia layout effettivo sia automatic_layout; l'anteprima resta coerente anche se l'operatore ha forzato un layout. Le voci gia' in coda conservano il proprio snapshot. Verifiche: 49 test Python e suite Node; nessuna stampa fisica inviata. Aggiornare codice e riavviare web, nessuna migrazione.
