@@ -1,3 +1,10 @@
+## Navigazione Bacheche e Strumenti (2026-12-07)
+
+- migrations/versions/zj8e9f0a1b2c_reorganize_board_and_label_menus.py, parent zi7d8e9f0a1b: nuova radice Bacheche con Bacheca Ordini Fornitori (/supplier-orders/board), Bacheca Pacchi Aziendali (/holiday-orders/board) e Bacheca Ordini Clienti (/kiosk/kiosk-ordini). Soglia padre dai ruoli live dei figli, permessi/route figli invariati, categoria esistente riusata.
+- Stampa etichette (/developer/etichette) ora in Strumenti senza bozza, autorizzazione backend dev conservata. /supplier-orders resta in Strumenti come Ordini fornitori, secondo chiarimento utente; spostata solo la bacheca effettiva.
+- templates/developer/dashboard.html senza collegamento etichette; templates/product_labels/index.html con intestazione Strumenti. Documentazione di accesso etichette aggiornata.
+- Verificati idempotenza, downgrade/upgrade, categoria preesistente e conservazione permessi/route su SQLite; head unica zj8e9f0a1b2c. Richiede upgrade DB e riavvio web dopo aggiornamento codice.
+
 ## Archivio barcode e coda IPP persistente (2026-12-06)
 
 - LabelPrintItem in models.py e migrations/versions/zi7d8e9f0a1b_label_print_job_status.py: stato, job ID e contesto stampante, errore e istante invio; parent zh6c7d8e9f0a. Backfill vecchie voci in errore da verificare, nessuna ristampa automatica.

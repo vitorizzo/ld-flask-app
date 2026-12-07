@@ -2,7 +2,7 @@
 
 ## Accesso e uso
 
-Developer -> Stampa etichette - bozza, URL `/developer/etichette`, accesso solo dev. La schermata mostra **Stampa Etichette** e **Prepara le etichette e le invia alla stampante.**
+Strumenti -> Stampa etichette, URL `/developer/etichette`, accesso solo dev. La schermata mostra **Stampa Etichette** e **Prepara le etichette e le invia alla stampante.**
 
 1. Cerca per nome, codice o barcode: ricerca attiva con debounce, Invio e lettore USB. Il pulsante Scansiona riusa ZXing/scanner condiviso; se la libreria non e' disponibile restano digitazione e lettore. X pulisce la ricerca e ripristina il focus senza cancellare l'editor. Dopo selezione i risultati spariscono; richieste in corso e risposte obsolete non li fanno ricomparire.
 2. Compila le quattro righe, prezzo3 suggerito, copie e layout. Archivio etichette ha ricerca dinamica, lettore/scanner barcode e X; selezionando una proposta copia solo le quattro righe e mantiene il prezzo3 suggerito dell'articolo. I risultati si nascondono e le risposte obsolete vengono scartate. Il barcode trova schede gia' collegate agli articoli; le vecchie etichette prive di collegamento restano ricercabili per testo.
@@ -35,7 +35,7 @@ Prezzi rapidi continua a usare lo stesso renderer/trasporto, con la propria moda
 
 ## Attivazione e verifiche
 
-Aggiornare codice, eseguire flask --app app db upgrade fino a zi7d8e9f0a1b e riavviare web. La migrazione mantiene le vecchie voci in Errore con richiesta di verifica: non vengono ristampate automaticamente. Nessun nuovo worker necessario; polling e avvio dei queued mentre la pagina e' visibile. I lavori gia' accettati dalla stampante proseguono anche chiudendo la pagina e vengono ricontrollati alla riapertura.
+Aggiornare codice, eseguire flask --app app db upgrade fino a zj8e9f0a1b2c e riavviare web. La migrazione mantiene le vecchie voci in Errore con richiesta di verifica: non vengono ristampate automaticamente. Nessun nuovo worker necessario; polling e avvio dei queued mentre la pagina e' visibile. I lavori gia' accettati dalla stampante proseguono anche chiudendo la pagina e vengono ricontrollati alla riapertura.
 
 Ultima verifica: 33 test Python etichette/IPP/raster, suite Node Developer/modale rapida, sintassi/Jinja/head unica e diff check. Coperti archivio barcode/copia senza prezzo, scanner/clear/stale, stati, completamento reale, errori/replay/privacy e migrazione legacy/create_all/idempotenza/downgrade. Nessun job reale inviato in questo intervento; QA dispositivo e stampa reale da completare.
 
@@ -47,3 +47,10 @@ Ultima prova fisica esplicitamente richiesta in precedenza: una copia Catalogo d
 Get-Job-Attributes distingue pending/held (In coda), processing/stopped (In stampa), canceled/aborted e completamento con errori (Errore). Stato 9 senza job-completed-with-errors elimina la sola voce di coda. Timeout, job non trovato o risposta illeggibile preservano la voce: non si presume il successo e non si reinvia automaticamente. Se il processo si interrompe prima di salvare l'ID del job, dopo 90 secondi la voce diventa Errore e richiede controllo della stampante.
 
 Il server puo' eliminare dalla propria cronologia i job vecchi: alla riapertura una voce non piu' verificabile resta Errore. Verifica read-only sul vecchio job 21: Job #21 does not exist, correttamente trattato come esito incerto. Nessuna nuova stampa prodotta dalla verifica.
+
+
+## Navigazione aggiornata (2026-12-07)
+
+Stampa etichette e' nel menu Strumenti, senza suffisso bozza; collegamento rimosso dalla Dashboard Developer. L'URL /developer/etichette e le autorizzazioni backend dev restano invariati. La migrazione zj8e9f0a1b2c modifica la navigazione, senza promuovere automaticamente l'accesso ad altri ruoli.
+
+La nuova categoria Bacheche contiene Bacheca Ordini Fornitori, Bacheca Pacchi Aziendali e Bacheca Ordini Clienti. La gestione Ordini fornitori resta separatamente in Strumenti: e' stata spostata la voce Bacheca fornitori, come chiarito dall'utente. Applicare flask --app app db upgrade e riavviare web dopo l'aggiornamento codice.

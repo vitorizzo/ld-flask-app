@@ -1,3 +1,12 @@
+## 2026-12-07 - Menu Bacheche e Stampa etichette in Strumenti
+
+- Verifica DB operativo read-only via SSH: Ordini fornitori (/supplier-orders) e Bacheca fornitori (/supplier-orders/board) sono voci distinte. Chiarimento esplicito utente: spostare Bacheca fornitori, mantenere la gestione Ordini fornitori in Strumenti.
+- Migrazione zj8e9f0a1b2c dopo zi7d8e9f0a1b: categoria radice Bacheche, con Bacheca Ordini Fornitori (/supplier-orders/board), Bacheca Pacchi Aziendali (/holiday-orders/board), Bacheca Ordini Clienti (/kiosk/kiosk-ordini). Ordine delle tre voci come richiesto; eventuale categoria gia' presente riutilizzata senza duplicati.
+- Stampa etichette (/developer/etichette) spostata da Developer a Strumenti e rinominata senza bozza; rimosso il collegamento nella Dashboard Developer e intestazione della pagina allineata a Strumenti.
+- Route e permessi delle singole voci preservati, incluse le autorizzazioni backend dev delle etichette. Soglia Bacheche ricavata dai pesi live dei ruoli dei figli (staff nella configurazione letta), considerando anche eventuali figli preesistenti. Nessuna estensione delle autorizzazioni alle funzioni.
+- Verifiche SQLite temporaneo: nomi/posizioni, upgrade ripetuto stabile, downgrade/upgrade, categoria preesistente con figlio agente, route/permessi/visibilita' figli conservati incluso ruolo dev ID 0, gestione fornitori lasciata in Strumenti. Head unica e parsing Jinja dei template/diff check passati.
+- Nessun deploy o aggiornamento DB operativo eseguito. Attivazione: aggiornare codice, flask --app app db upgrade, riavvio web. Migrazione necessaria per menu DB-driven; prossimo riscontro voci navbar su account dev/staff/office.
+
 ## 2026-12-06 - Archivio con scanner e coda monitorata
 
 - Archivio: ricerca dinamica, Invio/lettore, scanner condiviso e X pulizia/focus; selezione nasconde risultati e invalida richieste tardive. Copiate righe 1-4 mantenendo il prezzo3 suggerito dell'articolo selezionato. API cerca sia archivio storico sia schede native; barcode tramite collegamenti reali ProductLabelArticle/Articoli/Barcode, precedenza id_art sul codice legacy. Nessun abbinamento inventato per le righe storiche senza articolo.
