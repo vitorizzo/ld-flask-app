@@ -15,6 +15,11 @@
 .product-labels .labels-search .btn { margin-top: 0; flex-shrink: 0; }
 .label-result,.label-queue-row,.label-catalog-row { padding: .8rem 0; border-bottom: 1px solid color-mix(in srgb,var(--ld-text) 25%,transparent); overflow-wrap: anywhere; }
 .label-result button { width: 100%; text-align: left; }
+.label-catalog-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.label-catalog-name { min-width: 0; overflow-wrap: anywhere; }
+.label-catalog-actions { display: flex; flex-shrink: 0; gap: .35rem; }
+.product-labels .label-catalog-actions .btn { margin: 0; width: 44px; padding: .5rem; }
+.label-catalog-actions .label-catalog-delete { color: #842029; background: #f8d7da; border-color: #842029; }
 .label-queue-row input { max-width: 100px; }
 .label-queue-status { padding: .3rem .6rem; border-radius: .375rem; font-weight: 700; }
 .label-queue-status--queued { background: #fff3cd; color: #664d03; }

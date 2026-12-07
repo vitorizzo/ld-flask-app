@@ -9,6 +9,7 @@
   let queueTimer, queueProcessing = false, queueStopped = false, queueNeedsPolling = false;
   let productGeneration = 0, queueGeneration = 0, classificationGeneration = 0;
   let classificationTimer, classificationKey = '', classificationController;
+  const catalogEditing = { company: null, keyword: null };
   const searchInput = document.getElementById('labelSearch');
   const setStatus = (message, error = false) => {
     status.textContent = message;
@@ -23,6 +24,14 @@
   const button = (text, callback) => {
     const result = node('button', text, 'btn btn-outline-secondary'); result.type = 'button';
     result.addEventListener('click', callback); return result;
+  };
+  const iconButton = (label, icon, callback, danger = false) => {
+    const result = button('', callback);
+    result.title = label; result.setAttribute('aria-label', label);
+    if (danger) result.className += ' label-catalog-delete';
+    const glyph = node('i', '', `fa-solid fa-${icon}`);
+    glyph.setAttribute('aria-hidden', 'true'); result.append(glyph);
+    return result;
   };
   async function api(path, method = 'GET', body, signal) {
     const response = await fetch(base + path, { method, credentials: 'same-origin', cache: 'no-store',
@@ -268,30 +277,60 @@
   });
   async function refreshCatalog() {
     const data = await api('/api/catalog');
-    const select = document.getElementById('labelCompany'); select.replaceChildren();
+    const select = document.getElementById('labelCompany'), previousCompany = select.value;
+    select.replaceChildren();
     const empty = node('option', 'Senza azienda associata'); empty.value = ''; select.append(empty);
-    data.companies.filter(company => company.active).forEach(company => { const option = node('option', company.name); option.value = company.id; select.append(option); });
+    data.companies.forEach(company => {
+      const option = node('option', company.name + (company.active ? '' : ' · disattiva'));
+      option.value = company.id; option.disabled = !company.active; select.append(option);
+    });
+    select.value = data.companies.some(company => String(company.id) === String(previousCompany)) ? previousCompany : '';
     el('companies').replaceChildren(); el('keywords').replaceChildren();
     for (const [kind, rows, target] of [['company', data.companies, el('companies')], ['keyword', data.keywords, el('keywords')]]) {
       rows.forEach(row => {
         const item = node('div', '', 'label-catalog-row');
         const company = data.companies.find(c => c.id === row.company_id);
-        item.append(node('span', `${row.name || row.keyword}${company ? ' · ' + company.name : ''}${row.active ? '' : ' · disattiva'}`));
-        if (kind === 'keyword') item.append(button('Modifica', () => { document.getElementById('labelKeyword').value = row.keyword; select.value = row.company_id || ''; document.getElementById('labelKeyword').focus(); }));
-        item.append(button(row.active ? 'Disattiva' : 'Riattiva', () => action(async () => {
+        const name = row.name || row.keyword;
+        item.append(node('span', `${name}${company ? ' · ' + company.name : ''}${row.active ? '' : ' · disattiva'}`, 'label-catalog-name'));
+        const actions = node('div', '', 'label-catalog-actions');
+        actions.setAttribute('role', 'group'); actions.setAttribute('aria-label', `Azioni per ${name}`);
+        actions.append(iconButton(`Modifica ${name}`, 'pen-to-square', () => {
+          if (busy || loading) return;
+          catalogEditing[kind] = row.id;
+          const input = document.getElementById(kind === 'company' ? 'labelCompanyName' : 'labelKeyword');
+          input.value = name;
+          if (kind === 'keyword') select.value = row.company_id ?? '';
+          el(kind + '-save').textContent = 'Salva modifiche'; el(kind + '-cancel').hidden = false;
+          input.focus(); input.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        }), iconButton(`${row.active ? 'Disattiva' : 'Riattiva'} ${name}`, row.active ? 'toggle-on' : 'toggle-off', () => action(async () => {
           await api(`/api/catalog/${kind}/${row.id}`, 'PATCH', { active: !row.active }); await refreshCatalog();
-        }))); target.append(item);
+        })), iconButton(`Elimina ${name}`, 'trash-can', () => action(async () => {
+          if (!window.confirm(`Eliminare definitivamente ${kind === 'company' ? 'l’azienda' : 'la parola chiave'} “${name}”?`)) return;
+          await api(`/api/catalog/${kind}/${row.id}`, 'DELETE');
+          if (catalogEditing[kind] === row.id) resetCatalogForm(kind);
+          await refreshCatalog(); setStatus('Voce del catalogo eliminata.');
+        }), true));
+        item.append(actions); target.append(item);
       });
     }
     updateClassification(true);
   }
+  function resetCatalogForm(kind) {
+    catalogEditing[kind] = null;
+    el(kind + '-form').reset(); el(kind + '-cancel').hidden = true;
+    el(kind + '-save').textContent = kind === 'company' ? 'Salva azienda' : 'Salva parola chiave';
+  }
   for (const kind of ['company', 'keyword']) {
+    el(kind + '-cancel').addEventListener('click', () => { if (!busy) resetCatalogForm(kind); });
     el(kind + '-form').addEventListener('submit', event => {
       event.preventDefault(); const form = event.target;
       action(async () => {
         const data = { kind, value: form.elements.namedItem('value').value };
         if (kind === 'keyword') data.company_id = form.elements.namedItem('company_id').value ? Number(form.elements.namedItem('company_id').value) : null;
-        await api('/api/catalog', 'POST', data); form.reset(); await refreshCatalog(); setStatus('Catalogo aggiornato. Le voci già in lista mantengono il layout salvato.');
+        const editingId = catalogEditing[kind];
+        await api(editingId === null ? '/api/catalog' : `/api/catalog/${kind}/${editingId}`,
+          editingId === null ? 'POST' : 'PATCH', data);
+        resetCatalogForm(kind); await refreshCatalog(); setStatus('Catalogo aggiornato. Le voci già in lista mantengono il layout salvato.');
       });
     });
   }

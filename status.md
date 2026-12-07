@@ -1,3 +1,11 @@
+## 2026-12-07 - Azioni catalogo a icone
+
+- Aziende e parole chiave hanno tre azioni a icona: Modifica (matita), Disattiva/Riattiva (toggle), Elimina (cestino), con title e aria-label specifici e glifi decorativi aria-hidden. Riga flex responsive, pulsanti touch da 44px e delete riconoscibile.
+- Modifica usa i form esistenti in modalita' editing per ID con Salva modifiche e Annulla modifica: PATCH aggiorna il record, incluso normalized e associazione keyword, senza creare duplicati o riattivare implicitamente record disattivati. Dropdown conserva il riferimento a un'azienda inattiva gia' associata, ma non permette nuove associazioni a inattive.
+- Endpoint catalog/<kind>/<id> esteso a PATCH/DELETE con guardia staff e validazione prima di applicare i campi. Eliminazione azienda bloccata 409 se parole chiave la referenziano; keyword eliminabile dopo conferma esplicita, senza modificare snapshot di etichette gia' preparate. Catalogo e layout automatico ricaricati dopo ogni operazione.
+- Verifiche: 51 test Python etichette/Prezzi rapidi/IPP/raster e suite Node etichette passati; coperti icone/accessibilita', editing per ID, conferma annullata senza DELETE, stato/riattivazione, cancellazione e riferimenti, duplicati/invalidi, permessi e snapshot conservati. Sintassi/Jinja/diff check. Nessuna stampa fisica o QA visuale dispositivo.
+- Cache CSS/JS labels-catalog3. Nessuna migrazione o nuova dipendenza; aggiornare codice e riavviare web. Deploy non eseguito.
+
 ## 2026-12-07 - Layout automatico da aziende e parole chiave
 
 - Cause verificate: product_labels.js classificava solo al click Verifica layout, azzerava il layout su qualunque input (anche prezzo/copie), e non classificava automaticamente dopo scelta articolo/archivio. Il classificatore centrale usava le parole chiave e lo stato delle aziende associate, ma non il nome azienda come criterio diretto.

@@ -70,3 +70,10 @@ In Automatico, Catalogo viene selezionato quando una delle righe 1-3 contiene il
 L'anteprima viene aggiornata automaticamente dopo scelta articolo, copia dall'archivio, modifica testi, modifica catalogo e ritorno alla pagina. Debounce e cancellazione richieste impediscono a risposte obsolete di ripristinare il layout precedente. Prezzo e copie non azzerano la classificazione; una selezione esplicita Standard/Catalogo prevale su Automatico. Verifica layout resta disponibile per riprovare dopo un errore.
 
 Il server riclassifica prima di creare il job di coda e restituisce sia layout effettivo sia automatic_layout; l'anteprima resta coerente anche se l'operatore ha forzato un layout. Le voci gia' in coda conservano il proprio snapshot. Verifiche: 49 test Python e suite Node; nessuna stampa fisica inviata. Aggiornare codice e riavviare web, nessuna migrazione.
+
+
+## Azioni aziende e parole chiave (2026-12-07)
+
+Ogni riga presenta tre icone: Modifica, Disattiva (Riattiva se non attiva), Elimina. Le icone hanno descrizioni accessibili e tooltip. Modifica carica il form con il record selezionato: Salva modifiche aggiorna lo stesso ID e Annulla modifica torna alla creazione. Rinominare una keyword aggiorna anche la chiave normalizzata; il suo collegamento azienda puo' essere cambiato o rimosso. Modificare un record disattivato non lo riattiva.
+
+Elimina chiede conferma. Un'azienda con parole chiave associate non e' eliminabile: riassegnare o rimuovere prima i collegamenti. Le parole chiave possono essere eliminate direttamente. Catalogo/anteprima automatici si aggiornano, mentre le etichette gia' preparate in coda conservano i propri snapshot. PATCH e DELETE usano le autorizzazioni staff esistenti. Verifiche: 51 test Python e suite Node, nessuna migrazione. Cache CSS/JS labels-catalog3, aggiornare codice e riavviare web.

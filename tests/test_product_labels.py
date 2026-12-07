@@ -131,6 +131,49 @@ class ProductLabelTests(unittest.TestCase):
         self.assertEqual(LabelPrintItem.query.one().layout, 'catalogo')
         self.assertEqual(self.post('/api/classify', dict(riga_1='Nessuna corrispondenza')).json['layout'], 'normale')
 
+    def test_catalog_edit_delete_and_protected_company_associations(self):
+        company = self.post('/api/catalog', dict(kind='company', value='Fabbri')).json['companies'][0]
+        result = self.post('/api/catalog', dict(kind='keyword', value='Marchio', company_id=company['id'])).json
+        keyword = result['keywords'][0]
+        data = self.data(); data.update(riga_3='Fabbri')
+        self.post('/api/queue', data)
+        company_path = '/developer/etichette/api/catalog/company/' + str(company['id'])
+        keyword_path = '/developer/etichette/api/catalog/keyword/' + str(keyword['id'])
+        self.assertEqual(self.client.patch(company_path, json=dict(value='Fabbri aggiornata')).status_code, 200)
+        self.assertEqual(LabelCatalogCompany.query.count(), 1)
+        self.assertEqual(LabelCatalogKeyword.query.one().company_id, company['id'])
+        self.assertEqual(self.client.delete(company_path).status_code, 409)
+        self.assertEqual(self.client.patch(keyword_path, json=dict(value='Nuovo M\u00e0rchio', company_id=None)).status_code, 200)
+        self.assertEqual(LabelCatalogKeyword.query.one().normalized, 'nuovo marchio')
+        self.assertIsNone(LabelCatalogKeyword.query.one().company_id)
+        self.assertEqual(self.client.delete(company_path).status_code, 200)
+        self.assertEqual(self.client.delete(keyword_path).status_code, 200)
+        self.assertEqual(LabelCatalogCompany.query.count(), 0)
+        self.assertEqual(LabelCatalogKeyword.query.count(), 0)
+        self.assertEqual(LabelPrintItem.query.one().layout, 'catalogo', 'Existing snapshots must be preserved')
+
+    def test_catalog_edit_inactive_duplicates_validation_and_permission(self):
+        first = self.post('/api/catalog', dict(kind='company', value='Prima')).json['companies'][0]
+        second = self.post('/api/catalog', dict(kind='company', value='Seconda')).json['companies'][-1]
+        keyword = self.post('/api/catalog', dict(kind='keyword', value='Marchio', company_id=first['id'])).json['keywords'][0]
+        other = self.post('/api/catalog', dict(kind='keyword', value='Altro')).json['keywords'][0]
+        base = '/developer/etichette/api/catalog/'
+        for company in (first, second):
+            self.client.patch(base+'company/'+str(company['id']), json=dict(active=False))
+        path = base+'keyword/'+str(keyword['id'])
+        self.client.patch(path, json=dict(active=False))
+        self.assertEqual(self.client.patch(path, json=dict(value='Rinominato', company_id=first['id'])).status_code, 200)
+        self.assertFalse(db.session.get(LabelCatalogKeyword, keyword['id']).is_active)
+        self.assertEqual(self.client.patch(path, json=dict(value='Non salvare', company_id=second['id'])).status_code, 400)
+        self.assertEqual(db.session.get(LabelCatalogKeyword, keyword['id']).keyword, 'Rinominato')
+        self.assertEqual(self.client.patch(path, json=dict(value='Altro')).status_code, 409)
+        self.assertEqual(self.client.patch(base+'company/'+str(first['id']), json=dict(value='Seconda')).status_code, 409)
+        self.assertEqual(self.client.patch(path, json=dict(value='')).status_code, 400)
+        self.user.max_role_weight = 20
+        self.user.active_roles = [SimpleNamespace(id=20, name='customer', weight=20)]
+        self.assertEqual(self.client.delete(path, headers={'Content-Type':'application/json'}).status_code, 403)
+        self.assertEqual(self.client.patch(path, json=dict(value='Vietato')).status_code, 403)
+
     def test_archive_suggestions_are_not_automatically_linked(self):
         db.session.add(LabelArchive(source_row=2,riga_1='Vino Lampato',riga_2='',riga_3='',riga_4='75cl',prezzo=None));db.session.commit()
         response=self.get('/api/archive?q=Lampato')

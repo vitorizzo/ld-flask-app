@@ -11,11 +11,18 @@ class Element {
   focus(){this.focused=true;}
   reset(){}
 }
-const keys=['editor','fields','status','save','preview','classification','article','reuse','price-note','current-price','archive-results','results','classify','queue','count','refresh','clear','archive-clear','companies','keywords','company-form','keyword-form'];
+const keys=['editor','fields','status','save','preview','classification','article','reuse','price-note','current-price','archive-results','results','classify','queue','count','refresh','clear','archive-clear','companies','keywords','company-form','keyword-form','company-save','company-cancel','keyword-save','keyword-cancel'];
 const nodes=Object.fromEntries(keys.map(key=>[key,new Element()]));
-const inputs=Object.fromEntries(['labelSearch','labelScan','labelArchiveScan','labelArchive','labelCompany','labelKeyword'].map(key=>[key,new Element()]));
+const inputs=Object.fromEntries(['labelSearch','labelScan','labelArchiveScan','labelArchive','labelCompany','labelCompanyName','labelKeyword'].map(key=>[key,new Element()]));
 const fields=Object.fromEntries(['riga_1','riga_2','riga_3','riga_4','prezzo','copies','layout'].map(key=>[key,new Element()]));
 nodes.editor.elements={namedItem:key=>fields[key]};
+for(const kind of ['company','keyword']){
+ const input=inputs[kind==='company'?'labelCompanyName':'labelKeyword'];
+ nodes[kind+'-form'].elements={namedItem:key=>key==='value'?input:inputs.labelCompany};
+ nodes[kind+'-form'].reset=()=>{input.value='';if(kind==='keyword')inputs.labelCompany.value='';};
+}
+const catalog={companies:[{id:7,name:'Azienda',active:true}],keywords:[{id:9,keyword:'Marchio',company_id:7,active:true}]};
+const catalogCalls=[];
 const root={dataset:{url:'/developer/etichette',search:'/search/prezzi-rapidi/dati'},querySelector:selector=>nodes[selector.match(/data-label-([\w-]+)/)[1]]};
 const lifecycle={};let scannerSetup=[],scannerStopped=false,printFailed=false,processFailed=false;
 const timers=new Map(),pending=[],posted=[];let sequence=0,queue=[],allowDiscard=false,failSave=false;
@@ -29,7 +36,20 @@ const context={console,AbortController,document:{querySelector:()=>root,getEleme
    if(queue.length && queue[0].status==='queued'){queue[0].status='printing';queue[0].job_id=42;queue[0].printer_state=5;data={completed:0};}
    else if(queue.length && processFailed){queue[0].status='error';queue[0].error='Stampante in errore';queue[0].printer_state=8;data={completed:0};}
    else if(queue.length){queue=[];data={completed:1};}
-  }else if(url.endsWith('/api/catalog'))data={companies:[],keywords:[]};
+  }else if(/\/api\/catalog\/(company|keyword)\/\d+$/.test(url)){
+   const [,kind,id]=url.match(/\/api\/catalog\/(company|keyword)\/(\d+)$/);
+   const rows=kind==='company'?catalog.companies:catalog.keywords;
+   const row=rows.find(value=>value.id===Number(id));
+   const body=options.body?JSON.parse(options.body):{};
+   catalogCalls.push({url,method:options.method,body});
+   if(options.method==='DELETE')rows.splice(rows.indexOf(row),1);
+   else {
+    if('active'in body)row.active=body.active;
+    if('value'in body)row[kind==='company'?'name':'keyword']=body.value;
+    if('company_id'in body)row.company_id=body.company_id;
+   }
+   data={ok:true};
+  }else if(url.endsWith('/api/catalog'))data=JSON.parse(JSON.stringify(catalog));
   else if(url.includes('/api/article/'))data={article:{code:'WINE-24',name:'Vino di prova',detail:'75cl',base_code:'WINE',current_price:'10.00'},revision:0,label:null};
   else if(url.endsWith('/api/classify'))return new Promise(resolve=>pending.push({url,options,resolve}));
   else if(url.endsWith('/api/queue')&&options.method==='POST'){
@@ -136,5 +156,31 @@ fields.riga_3.value='Azienda';nodes.editor.handlers.input();flushClassification(
 fields.layout.value='normale';fields.layout.handlers.change();
 resolve(pending.length-1,{layout:'catalogo',matches:['Azienda']});await tick();
 assert.match(nodes.preview.className,/--normale/,'A classification response must preserve explicit Standard');
+// Both catalog types expose three icon-only, accessible actions and edit by ID.
+for(const kind of ['company','keyword']){
+ const row=nodes[kind==='company'?'companies':'keywords'].children[0];
+ const actions=row.children[1];assert.equal(actions.children.length,3);
+ assert.match(actions.children[0]['aria-label'],/^Modifica /);
+ assert.equal(actions.children[0].textContent,'');assert.equal(actions.children[0].children.length,1);
+ actions.children[0].handlers.click();
+ const input=inputs[kind==='company'?'labelCompanyName':'labelKeyword'];
+ input.value=kind==='company'?'Azienda rinominata':'Marchio rinominato';
+ nodes[kind+'-form'].handlers.submit({preventDefault(){},target:nodes[kind+'-form']});await tick();
+ const call=catalogCalls.at(-1);assert.equal(call.method,'PATCH');
+ assert.match(call.url,new RegExp('/'+kind+'/'+(kind==='company'?7:9)+'$'));
+ assert.equal(nodes[kind+'-cancel'].hidden,true);
+}
+nodes.companies.children[0].children[1].children[1].handlers.click();await tick();
+assert.equal(catalog.companies[0].active,false);
+assert.match(nodes.companies.children[0].children[1].children[1]['aria-label'],/^Riattiva /);
+allowDiscard=false;
+const beforeDelete=catalogCalls.length;
+nodes.keywords.children[0].children[1].children[2].handlers.click();await tick();
+assert.equal(catalogCalls.length,beforeDelete,'Declining deletion must not call DELETE');
+allowDiscard=true;
+nodes.keywords.children[0].children[1].children[2].handlers.click();await tick();
+assert.equal(catalogCalls.at(-1).method,'DELETE');assert.equal(nodes.keywords.children.length,0);
+nodes.companies.children[0].children[1].children[2].handlers.click();await tick();
+assert.equal(catalogCalls.at(-1).method,'DELETE');assert.equal(nodes.companies.children.length,0);
 lifecycle.pagehide();assert.equal(scannerStopped,true);
 console.log('PASS native labels: live search, hiding/cancelling results, scanner setup/cleanup, clear, dirty guard, preview, queue printing/recovery and layout races');

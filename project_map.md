@@ -1,3 +1,10 @@
+## Azioni aziende/parole chiave (2026-12-07)
+
+- routes/product_labels.py: catalog/<kind>/<id> supporta PATCH per nome/testo/associazione/stato e DELETE, conservando endpoint e accesso staff. Validazione atomica dei campi, delete azienda bloccato se referenziata da keyword.
+- static/js/product_labels.js: tre icon button con title/aria-label per entrambe le liste, editing dei form per ID, annullamento, conferma delete e refresh/classificazione. Form keyword conserva associazioni inattive gia' presenti senza permettere nuovi collegamenti inattivi.
+- templates/product_labels/index.html e static/css/product_labels.css: form Salva/Annulla modifica, azioni compatte accessibili e cache labels-catalog3. Nessuna modifica DB/schema.
+- tests/test_product_labels.py/.mjs: modifica senza duplicare, stati, cancellazioni/riferimenti, invalidi/conflitti/permessi, icone/conferma e snapshot conservati.
+
 ## Classificazione automatica layout (2026-12-07)
 
 - tools/product_labels.py: classify combina nomi aziende attive e parole chiave abilitate nelle righe 1-3, normalizzando accenti/case e deduplicando i match. Nessuna modifica schema.
