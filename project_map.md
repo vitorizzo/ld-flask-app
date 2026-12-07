@@ -1,3 +1,11 @@
+## Rilascio etichette a staff (2026-12-07)
+
+- routes/product_labels.py: staff_access applicato a pagina, archivio/articoli, coda/stampa/processo e catalogo, con ruolo staff live e criteri configurabili standard. Coda resta privata.
+- templates/product_labels/index.html: lookup search.quick_prices_data al posto dell'API Developer; static/js/product_labels.js: messaggio staff e cache labels-staff1.
+- migrations/versions/zk9f0a1b2c3d_release_label_printing_to_staff.py, parent zj8e9f0a1b2c: weight/minimum_role_id menu e policy product_labels allineati a staff. Nessuna modifica alle autorizzazioni delle altre funzioni.
+- tests/test_product_labels.py: accesso completo staff/office/dev, soglia live, esclusione profili inferiori, datasource operativo e migrazione criteri. Prezzi rapidi gia' staff/agenti, regressioni confermate.
+- new_chat_codex.md: esplicitata la promozione coerente da bozza Developer a funzione operativa con ruolo corretto.
+
 ## Navigazione Bacheche e Strumenti (2026-12-07)
 
 - migrations/versions/zj8e9f0a1b2c_reorganize_board_and_label_menus.py, parent zi7d8e9f0a1b: nuova radice Bacheche con Bacheca Ordini Fornitori (/supplier-orders/board), Bacheca Pacchi Aziendali (/holiday-orders/board) e Bacheca Ordini Clienti (/kiosk/kiosk-ordini). Soglia padre dai ruoli live dei figli, permessi/route figli invariati, categoria esistente riusata.

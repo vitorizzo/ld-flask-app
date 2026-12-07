@@ -1,3 +1,12 @@
+## 2026-12-07 - Stampa etichette accessibile allo staff
+
+- Corretto il rilascio incompleto: lo spostamento menu aveva conservato il backend dev e il lookup della vecchia API Developer. Tutte le route product_labels ora usano soglia live staff configurabile; ricerca articoli collegata a search.quick_prices_data gia' operativa per staff/agenti. Messaggio sessione client aggiornato, cache JS labels-staff1. URL storico invariato e coda privata per utente preservata.
+- Migrazione zk9f0a1b2c3d dopo zj8e9f0a1b2c allinea sia weight sia minimum_role_id della voce Stampa etichette al ruolo staff del DB; normalizza eventuali FunctionAccessPolicy product_labels a minimo staff senza vecchie allowlist dev. Non altera policy di altre funzioni.
+- Diagnosi live read-only: il menu etichette era gia' staff dopo la correzione manuale dell'utente; nessuna policy specifica etichette/Prezzi rapidi trovata. Prezzi rapidi operativo gia' staff/agenti: regressioni di accesso passate, vecchia prova Developer rimane separata.
+- Verifiche: 47 test Python etichette/Prezzi rapidi/IPP/raster e suite Node etichette/ricerca prezzi passati. Coperti pagina/API e ciclo stampa per staff/office/dev, peso staff modificato, esclusione sotto soglia, datasource operativo, migrazione menu+policy/idempotenza/downgrade e policy estranee preservate. Sintassi/head/Jinja/diff check.
+- Regola concordata aggiunta a new_chat_codex.md: bozza in Developer; al rilascio adeguare insieme menu/FK ruolo, backend, policy e API dipendenti al ruolo operativo corretto. Per Stampa etichette e Prezzi rapidi accesso staff; eventuali ruoli aggiuntivi gia' previsti restano.
+- Nessun deploy o aggiornamento DB operativo eseguito. Attivazione: aggiornare codice, flask --app app db upgrade, riavvio web; non occorre correggere manualmente il pannello ruoli. Prossimo riscontro accesso con un account staff reale.
+
 ## 2026-12-07 - Menu Bacheche e Stampa etichette in Strumenti
 
 - Verifica DB operativo read-only via SSH: Ordini fornitori (/supplier-orders) e Bacheca fornitori (/supplier-orders/board) sono voci distinte. Chiarimento esplicito utente: spostare Bacheca fornitori, mantenere la gestione Ordini fornitori in Strumenti.

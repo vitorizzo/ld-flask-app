@@ -16,7 +16,7 @@ const nodes=Object.fromEntries(keys.map(key=>[key,new Element()]));
 const inputs=Object.fromEntries(['labelSearch','labelScan','labelArchiveScan','labelArchive','labelCompany','labelKeyword'].map(key=>[key,new Element()]));
 const fields=Object.fromEntries(['riga_1','riga_2','riga_3','riga_4','prezzo','copies','layout'].map(key=>[key,new Element()]));
 nodes.editor.elements={namedItem:key=>fields[key]};
-const root={dataset:{url:'/developer/etichette',search:'/developer/prezzi-rapidi/dati'},querySelector:selector=>nodes[selector.match(/data-label-([\w-]+)/)[1]]};
+const root={dataset:{url:'/developer/etichette',search:'/search/prezzi-rapidi/dati'},querySelector:selector=>nodes[selector.match(/data-label-([\w-]+)/)[1]]};
 const lifecycle={};let scannerSetup=[],scannerStopped=false,printFailed=false,processFailed=false;
 const timers=new Map(),pending=[],posted=[];let sequence=0,queue=[],allowDiscard=false,failSave=false;
 const context={console,AbortController,document:{querySelector:()=>root,getElementById:id=>inputs[id],createElement:()=>new Element(),addEventListener(){}},

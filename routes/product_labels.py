@@ -15,8 +15,8 @@ from tools.role_required import role_required
 labels_bp = Blueprint('product_labels', __name__)
 
 
-def developer_only(view):
-    return login_required(role_required('dev', configurable=False)(view))
+def staff_access(view):
+    return login_required(role_required('staff')(view))
 
 
 @labels_bp.after_request
@@ -46,14 +46,14 @@ def payload():
 
 
 @labels_bp.get('')
-@developer_only
+@staff_access
 def index():
-    logger.info('Apertura bozza etichette user=%s', current_user.id)
+    logger.info('Apertura stampa etichette user=%s', current_user.id)
     return render_template('product_labels/index.html')
 
 
 @labels_bp.get('/api/article/<path:code>')
-@developer_only
+@staff_access
 def article(code):
     item = Articoli.query.filter_by(cod_art=code).first_or_404()
     template = ProductLabel.query.filter_by(base_code=base_code(code)).first()
@@ -65,7 +65,7 @@ def article(code):
 
 
 @labels_bp.get('/api/archive')
-@developer_only
+@staff_access
 def archive():
     query = (request.args.get('q') or '').strip()[:160]
     if len(query) < 2:
@@ -88,7 +88,7 @@ def archive():
 
 
 @labels_bp.post('/api/classify')
-@developer_only
+@staff_access
 def classification():
     data = payload()
     lines = {key: str(data.get(key, ''))[:255] for key in LINES}
@@ -97,7 +97,7 @@ def classification():
 
 
 @labels_bp.post('/api/queue')
-@developer_only
+@staff_access
 def add():
     data = payload()
     code = str(data.get('article_code') or '')
@@ -139,7 +139,7 @@ def add():
 
 
 @labels_bp.get('/api/queue')
-@developer_only
+@staff_access
 def queue():
     rows = LabelPrintItem.query.filter_by(user_id=current_user.id).order_by(LabelPrintItem.id).all()
     return jsonify(rows=[dict(id=row.id, article_code=row.article_code, copies=row.copies,
@@ -147,7 +147,7 @@ def queue():
 
 
 @labels_bp.route('/api/queue/<int:item_id>', methods=['PATCH', 'DELETE'])
-@developer_only
+@staff_access
 def queue_item(item_id):
     row = LabelPrintItem.query.filter_by(id=item_id, user_id=current_user.id).with_for_update().first_or_404()
     data = payload()
@@ -172,7 +172,7 @@ def queue_item(item_id):
 
 
 @labels_bp.post('/api/queue/<int:item_id>/print')
-@developer_only
+@staff_access
 def print_queue_item(item_id):
     from tools.product_label_queue import start_print
     data = payload()
@@ -186,7 +186,7 @@ def print_queue_item(item_id):
 
 
 @labels_bp.post('/api/queue/process')
-@developer_only
+@staff_access
 def process_print_queue():
     from tools.product_label_queue import process_queue
     completed = process_queue(current_user.id)
@@ -194,7 +194,7 @@ def process_print_queue():
 
 
 @labels_bp.route('/api/catalog', methods=['GET', 'POST'])
-@developer_only
+@staff_access
 def catalog():
     if request.method == 'POST':
         data = payload()
@@ -219,7 +219,7 @@ def catalog():
 
 
 @labels_bp.patch('/api/catalog/<kind>/<int:record_id>')
-@developer_only
+@staff_access
 def toggle_catalog(kind,record_id):
     model={'company':LabelCatalogCompany,'keyword':LabelCatalogKeyword}.get(kind)
     if model is None: raise ValueError('Tipo record non valido.')

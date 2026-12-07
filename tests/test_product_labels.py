@@ -13,7 +13,7 @@ from sqlalchemy import text
 
 from extensions import db
 from models import (Articoli, Role, Menu, ProductLabel, ProductLabelArticle, LabelPrintItem,
-                    LabelCatalogCompany, LabelCatalogKeyword, LabelArchive, Barcode, User)
+                    LabelCatalogCompany, LabelCatalogKeyword, LabelArchive, Barcode, User, FunctionAccessPolicy)
 from routes.product_labels import labels_bp
 from tools.product_labels import base_code, clean_label, normalize, classify
 from tests import test_warehouse_price_filters as fixtures
@@ -127,7 +127,7 @@ class ProductLabelTests(unittest.TestCase):
         self.assertEqual(self.client.delete(path,json=dict(revision=1)).status_code,409)
         self.assertEqual(self.client.delete(path,json=dict(revision=2)).status_code,200)
         self.assertEqual(ProductLabel.query.count(),1)
-        self.user.max_role_weight=40;self.user.active_roles=[Role.query.filter_by(name='office').one()]
+        self.user.max_role_weight=20;self.user.active_roles=[SimpleNamespace(id=20,name='customer',weight=20)]
         self.assertEqual(self.get('/api/queue').status_code,403)
         self.assertEqual(self.post('/api/queue',self.data()).status_code,403)
         self.assertEqual(self.get('/export/normale.xls').status_code,404)
@@ -144,6 +144,8 @@ class ProductLabelTests(unittest.TestCase):
             url_for=lambda endpoint, **kwargs: '/' + endpoint, app_version='test')
         self.assertIn('Stampa Etichette', page)
         self.assertIn('labelScan', page)
+        self.assertIn('data-search="/search.quick_prices_data"', page)
+        self.assertNotIn('developer.quick_prices_data', page)
         self.assertNotIn('.lbx', page)
         self.assertNotIn('.xls', page)
         self.assertNotIn('P-touch', page)
@@ -180,8 +182,8 @@ class ProductLabelTests(unittest.TestCase):
             self.assertEqual(self.post(path, dict(revision=row['revision'])).status_code, 409)
             printer.assert_called_once()
         self.assertEqual(LabelPrintItem.query.count(), 1)
-        self.user.max_role_weight = 40
-        self.user.active_roles = [Role.query.filter_by(name='office').one()]
+        self.user.max_role_weight = 20
+        self.user.active_roles = [SimpleNamespace(id=20, name='customer', weight=20)]
         self.assertEqual(self.post(path, dict(revision=row['revision'] + 1)).status_code, 403)
 
     def test_archive_barcode_uses_existing_links_without_overwriting_article(self):
@@ -279,6 +281,57 @@ class ProductLabelTests(unittest.TestCase):
             printer.assert_not_called()
         self.user.id = 1
         self.assertEqual(self.get('/api/queue').json['rows'][0]['status'], 'queued')
+
+    def test_staff_release_covers_page_search_editor_catalog_and_printing(self):
+        staff = Role.query.filter_by(name='staff').one()
+        office = Role.query.filter_by(name='office').one()
+        staff.weight, office.weight = 45, 60
+        db.session.commit()
+        for role in (staff, office, Role.query.filter_by(name='dev').one()):
+            self.user.max_role_weight, self.user.active_roles = role.weight, [role]
+            with patch('routes.product_labels.render_template', return_value='labels'):
+                self.assertEqual(self.get('').status_code, 200)
+            for path in ('/api/queue', '/api/article/WINE-19', '/api/archive?q=Vino', '/api/catalog'):
+                self.assertEqual(self.get(path).status_code, 200, (role.name, path))
+            self.assertEqual(self.client.get('/search/prezzi-rapidi/dati?q=Vino',
+                headers={'Content-Type':'application/json'}).status_code, 200)
+        self.user.max_role_weight, self.user.active_roles = staff.weight, [staff]
+        self.assertEqual(self.post('/api/queue', self.data()).status_code, 200)
+        self.assertEqual(self.post('/api/classify', {'riga_1': 'Vino'}).status_code, 200)
+        self.assertEqual(self.post('/api/catalog', {'kind': 'company', 'value': 'Azienda staff'}).status_code, 200)
+        with patch('tools.quick_price_labels.print_label', return_value='IPP job 42'):
+            self.assertEqual(self.post('/api/queue/process', {}).status_code, 200)
+        with patch('tools.product_label_queue.get_label_job', return_value={'job-state': 9}):
+            self.assertEqual(self.post('/api/queue/process', {}).json['completed'], 1)
+        self.user.max_role_weight = staff.weight - 1
+        for path in ('', '/api/queue', '/api/article/WINE-19', '/api/archive?q=Vino', '/api/catalog'):
+            self.assertEqual(self.get(path).status_code, 403, path)
+        for path in ('/api/queue', '/api/classify', '/api/catalog', '/api/queue/process', '/api/queue/1/print'):
+            self.assertEqual(self.post(path, {}).status_code, 403, path)
+
+    def test_staff_menu_and_existing_function_policy_migration(self):
+        staff = Role.query.filter_by(name='staff').one()
+        developer = Role.query.filter_by(name='dev').one()
+        db.session.add(Menu(name='Stampa etichette', route='/developer/etichette',
+                            minimum_role_id=developer.id, weight=developer.weight))
+        db.session.add(FunctionAccessPolicy(function_key='product_labels.queue', label='Coda',
+            mode='roles', minimum_role_id=developer.id, allowed_role_ids=[developer.id]))
+        db.session.add(FunctionAccessPolicy(function_key='search.quick_prices_data', label='Prezzi',
+            mode='minimum', minimum_role_id=staff.id, allowed_role_ids=[]))
+        db.session.commit()
+        path = Path(__file__).parents[1] / 'migrations/versions/zk9f0a1b2c3d_release_label_printing_to_staff.py'
+        spec = importlib.util.spec_from_file_location('release_staff', path)
+        module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        with db.engine.begin() as conn:
+            with Operations.context(MigrationContext.configure(conn)):
+                module.upgrade(); module.upgrade()
+                menu = conn.execute(text("SELECT minimum_role_id,weight FROM menus WHERE route='/developer/etichette'")).first()
+                self.assertEqual((menu.minimum_role_id, menu.weight), (staff.id, staff.weight))
+                policy = conn.execute(text("SELECT mode,minimum_role_id,allowed_role_ids FROM function_access_policies WHERE function_key='product_labels.queue'")).first()
+                self.assertEqual((policy.mode, policy.minimum_role_id), ('minimum', staff.id))
+                self.assertEqual(json.loads(policy.allowed_role_ids), [])
+                self.assertEqual(conn.execute(text("SELECT minimum_role_id FROM function_access_policies WHERE function_key='search.quick_prices_data'")).scalar(), staff.id)
+                module.downgrade(); module.upgrade()
 
     def test_seed_migration_is_idempotent_after_create_all(self):
         path=Path(__file__).parents[1]/'migrations/versions/zg5b6c7d8e9f_product_labels_draft.py'

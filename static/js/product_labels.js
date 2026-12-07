@@ -27,7 +27,7 @@
     const response = await fetch(base + path, { method, credentials: 'same-origin', cache: 'no-store',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-    if (response.redirected || response.status === 401 || response.status === 403) throw Error('Accedi nuovamente con un profilo Developer.');
+    if (response.redirected || response.status === 401 || response.status === 403) throw Error('Accesso non consentito o sessione scaduta. Accedi con un profilo staff abilitato.');
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw Error(data.error || `Operazione non riuscita (${response.status}).`);
     return data;

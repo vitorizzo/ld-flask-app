@@ -282,3 +282,12 @@ Nota operativa 2026-06-14:
 - 2026-06-18 nota operativa: per i circuiti POS il logo va salvato sotto `static/images/pos`; la modale icone non deve piu' dipendere da Bootstrap modal; la relazione `PosDevice.circuits` resta dinamica e non va eager-loaded.
 - 2026-06-18 nota finale: la modale icone POS deve usare Bootstrap modal standard; i logo vanno salvati sotto `static/images/pos`; i circuiti dei device vanno letti con query esplicita sulla tabella di associazione, non tramite la relazione dinamica.
 - 2026-06-18 correzione UI POS: il picker icone va inizializzato in `extra_js` dopo il bundle Bootstrap (non nel blocco content) e i logo dei circuiti vanno renderizzati tramite `settings.pos_circuit_logo`, non con `static` diretto.
+
+
+Regola operativa rilascio funzioni (2026-12-07)
+
+- Una funzione in costruzione viene inizialmente esposta con suffisso " - bozza" nel menu Developer e accesso dev.
+- Quando viene spostata in produzione, Codex deve assegnare il ruolo operativo corretto alla funzione, non limitarsi a spostare o rinominare la voce menu.
+- Il rilascio deve allineare weight e minimum_role_id del menu, decoratori backend di pagina/API, eventuali FunctionAccessPolicy e servizi/API dipendenti usati dal client.
+- Per strumenti come Stampa etichette e Prezzi rapidi deve essere garantito l'accesso a tutto lo staff; restano gli eventuali ruoli aggiuntivi gia' previsti dalla funzione.
+- Usare ruoli nominati e pesi live dal DB, senza fissare in codice valori numerici. Verificare il percorso completo con un account al ruolo minimo previsto e il rifiuto dei profili non abilitati prima di dichiarare concluso il rilascio.

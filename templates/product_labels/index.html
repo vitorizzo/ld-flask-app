@@ -2,7 +2,7 @@
 {% block title %}Stampa Etichette{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static',filename='css/product_labels.css',v=app_version ~ '-labels-queue2') }}">{% endblock %}
 {% block content %}
-<section class="product-labels ld-page-standard" data-labels data-url="{{ url_for('product_labels.index') }}" data-search="{{ url_for('developer.quick_prices_data') }}">
+<section class="product-labels ld-page-standard" data-labels data-url="{{ url_for('product_labels.index') }}" data-search="{{ url_for('search.quick_prices_data') }}">
  <header><span>Strumenti</span><h1>Stampa Etichette</h1><p>Prepara le etichette e le invia alla stampante.</p></header>
  <div data-label-status role="status" aria-live="polite"></div>
  <div class="labels-grid">
@@ -39,5 +39,5 @@
 {% block extra_js %}
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="{{ url_for('static',filename='js/scanner.js',v=app_version ~ '-barcode-choice2') }}"></script>
-<script src="{{ url_for('static',filename='js/product_labels.js',v=app_version ~ '-labels-queue2') }}"></script>
+<script src="{{ url_for('static',filename='js/product_labels.js',v=app_version ~ '-labels-staff1') }}"></script>
 {% endblock %}
