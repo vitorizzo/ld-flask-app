@@ -1581,12 +1581,14 @@ def preview_matrixws_articoli(task_id=None):
 def import_articoli_matrixws(task_id=None):
     """Importa articoli e campi prezzo dal servizio MATRIXWS 500004/1."""
     from tools.redis_utils import clear_task_status, status_string, update_task
+    from models import ImportRun
 
     task_name = "Importazione articoli MATRIXWS"
     update_task(task_id, task_name, 0, status_string["start"])
     counters = {"source": "matrixws:500004/1", "total_rows": 0, "created": 0,
                 "updated": 0, "unchanged": 0, "conflicts": 0, "skipped": 0,
-                "duplicate_codes": 0, "invalid_rows": 0}
+                "duplicate_codes": 0, "invalid_rows": 0,
+                "pending_descriptions": 0, "pending_recodings": 0}
     try:
         db.create_all()
         rows, secret_renewed = _fetch_matrixws_article_rows()
@@ -1629,6 +1631,17 @@ def import_articoli_matrixws(task_id=None):
         if not p3_present:
             counters["warning"] = "M-PREZZO(3) assente: prezzo legacy preservato; importati gli altri campi disponibili."
 
+        run = ImportRun(task_id=str(task_id or "matrixws"), file_name="MATRIXWS 500004/1")
+        db.session.add(run)
+        db.session.flush()
+        # Matching text is only a review candidate, never sufficient for automatic deletion.
+        absent_by_description = {}
+        source_description_counts = Counter(
+            (p["descrizione"].strip(), p["descrizione_aggiuntiva"].strip()) for p in parsed_rows.values())
+        for previous in Articoli.query.filter(~Articoli.cod_art.in_(list(parsed_rows))).all():
+            key = ((previous.descrizione or "").strip(), (previous.descrizione_aggiuntiva or "").strip())
+            absent_by_description.setdefault(key, []).append(previous)
+
         for index, (code, parsed) in enumerate(parsed_rows.items(), 1):
             item = existing.get(code)
             created = item is None
@@ -1640,10 +1653,35 @@ def import_articoli_matrixws(task_id=None):
                 counters["created"] += 1
             elif ((item.descrizione or "") != parsed["descrizione"]
                   or (item.descrizione_aggiuntiva or "") != parsed["descrizione_aggiuntiva"]):
-                counters["conflicts"] += 1
-                continue
-            else:
-                pass
+                incoming = {}
+                previous = {}
+                for field in ("descrizione", "descrizione_aggiuntiva"):
+                    if (getattr(item, field) or "") == parsed[field]:
+                        continue
+                    rule = _find_conflict_rule("CODICE_RIASSEGNATO_O_DESC_DISCORDANTE", code,
+                                               field, parsed[field], getattr(item, field))
+                    if rule and rule.action == "KEEP_CSV":
+                        setattr(item, field, parsed[field])
+                        changed = True
+                    elif not rule or rule.action != "KEEP_DB":
+                        incoming[field] = parsed[field]
+                        previous[field] = getattr(item, field)
+                if incoming:
+                    counters["pending_descriptions"] += 1
+                    _add_import_conflict_once(run, "CODICE_RIASSEGNATO_O_DESC_DISCORDANTE",
+                                             {"cod_art": code, "csv": incoming, "db": previous}, counters)
+
+            key = (parsed["descrizione"].strip(), parsed["descrizione_aggiuntiva"].strip())
+            candidates = absent_by_description.get(key, [])
+            if len(candidates) == 1 and source_description_counts[key] == 1:
+                counters["pending_recodings"] += 1
+                _add_import_conflict_once(run, "RICODIFICA_ARTICOLO", {
+                    "cod_art": code, "old_code": candidates[0].cod_art,
+                    "csv": {"descrizione": parsed["descrizione"],
+                            "descrizione_aggiuntiva": parsed["descrizione_aggiuntiva"]},
+                    "db": {"descrizione": candidates[0].descrizione,
+                           "descrizione_aggiuntiva": candidates[0].descrizione_aggiuntiva},
+                }, counters)
 
             for flag, field, value in (
                 ("has_prezzo_1", "prezzo_1", parsed["prezzo_1"]),
@@ -1665,11 +1703,18 @@ def import_articoli_matrixws(task_id=None):
             if index % 250 == 0:
                 update_task(task_id, task_name, min(95, int(index / len(parsed_rows) * 95)), status_string["update"])
 
+        run.finished_at = datetime.utcnow()
+        run.summary = dict(counters)
         db.session.commit()
         update_task(task_id, task_name, 100, status_string["end"])
         clear_task_status(task_id)
         registra_importazione("articoli", esito=True, messaggio="MATRIXWS 500004/1")
-        return {"success": True, "message": "Articoli MATRIXWS importati.", "summary": counters}
+        pending = counters["pending_descriptions"] + counters["pending_recodings"]
+        message = "Articoli MATRIXWS importati."
+        if pending:
+            message += (f" Da verificare nell'utility: {counters['pending_descriptions']} descrizioni, "
+                        f"{counters['pending_recodings']} possibili ricodifiche. Prezzi aggiornati indipendentemente.")
+        return {"success": True, "partial": bool(pending), "message": message, "summary": counters}
     except Exception as exc:
         db.session.rollback()
         update_task(task_id, task_name, 0, status_string["error"], exc)

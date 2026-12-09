@@ -265,7 +265,7 @@
         <div class="col-12 col-lg-6">
           <div class="card conflict-compare-card csv-card">
             <div class="card-header d-flex align-items-center justify-content-between">
-              <div class="fw-bold">CSV</div>
+              <div class="fw-bold">Importazione</div>
               <span class="badge text-bg-success">Sorgente import</span>
             </div>
             <div class="conflict-fields" id="csv-fields"></div>
@@ -285,17 +285,18 @@
 
       <div class="conflict-actions" id="actions" style="display:none;">
         <button class="btn btn-success" id="btn-keep-csv">
-          <i class="fa-solid fa-file-import me-1"></i>Usa CSV
+          <i class="fa-solid fa-file-import me-1"></i>Usa importazione
         </button>
         <button class="btn btn-secondary" id="btn-keep-db">
           <i class="fa-solid fa-database me-1"></i>Usa DB
         </button>
         <button class="btn btn-outline-success" id="btn-always-csv">
-          <i class="fa-solid fa-check-double me-1"></i>Sempre CSV
+          <i class="fa-solid fa-check-double me-1"></i>Sempre importazione
         </button>
         <button class="btn btn-outline-dark" id="btn-always-db">
           <i class="fa-solid fa-shield-halved me-1"></i>Sempre DB
         </button>
+        <button class="btn btn-warning" id="btn-merge" hidden>Fondi nel nuovo codice</button>
         <button class="btn btn-outline-secondary ms-md-auto" id="btn-skip">
           <i class="fa-solid fa-forward me-1"></i>Salta
         </button>

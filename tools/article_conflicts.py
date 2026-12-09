@@ -1,0 +1,87 @@
+"""Compatibility and transactional reconciliation for article import conflicts."""
+from sqlalchemy import MetaData, Table, delete, inspect, update
+
+from extensions import db
+from models import Articoli, ImportConflictResolution, ProductLabelArticle
+
+
+def normalize_article_conflict(payload):
+    payload = dict(payload or {})
+    if payload.get("cod_art_csv") and payload.get("match_db"):
+        old = payload["match_db"]
+        payload.update(
+            cod_art=payload["cod_art_csv"], old_code=old.get("cod_art"),
+            csv={field: payload.get(field + "_csv") for field in
+                 ("descrizione", "descrizione_aggiuntiva")},
+            db={field: old.get(field) for field in
+                ("descrizione", "descrizione_aggiuntiva")},
+        )
+    # Historical price snapshots must never overwrite current ERP prices.
+    for side in ("csv", "db"):
+        if isinstance(payload.get(side), dict):
+            payload[side] = {k: v for k, v in payload[side].items() if k != "prezzo"}
+    return payload
+
+
+def merge_articles(old_code, new_code):
+    """Move references, preserving the destination's current ERP values. Caller commits."""
+    if not old_code or not new_code or old_code == new_code:
+        raise ValueError("La fusione richiede due codici distinti.")
+    articles = {a.cod_art: a for a in Articoli.query.filter(
+        Articoli.cod_art.in_([old_code, new_code])).order_by(Articoli.cod_art).with_for_update()}
+    old, new = articles.get(old_code), articles.get(new_code)
+    if old is None or new is None or old.id_art is None or new.id_art is None:
+        raise ValueError("Entrambe le anagrafiche devono esistere con un identificativo valido.")
+    if any((getattr(old, f) or "").strip() != (getattr(new, f) or "").strip()
+           for f in ("descrizione", "descrizione_aggiuntiva")):
+        raise ValueError("Descrizioni diverse: verificare le anagrafiche prima della fusione.")
+    for field in ("ppc", "cpp"):
+        before, after = getattr(old, field), getattr(new, field)
+        if before not in (None, 1) and before != after:
+            if after not in (None, 1):
+                raise ValueError("Configurazioni di confezionamento diverse: " + field)
+            setattr(new, field, before)
+
+    old_label = db.session.get(ProductLabelArticle, old_code)
+    new_label = db.session.get(ProductLabelArticle, new_code)
+    if old_label and new_label:
+        if old_label.label_id != new_label.label_id:
+            raise ValueError("I due articoli hanno etichette diverse: riconciliarle prima della fusione.")
+        db.session.delete(old_label)
+        db.session.flush()
+
+    # Inspect the actual database, including references added by later migrations.
+    connection = db.session.connection()
+    inspector = inspect(connection)
+    metadata = MetaData()
+    moved = {}
+    for name in inspector.get_table_names():
+        if name == "articoli":
+            continue
+        replacements = {}
+        for fk in inspector.get_foreign_keys(name):
+            if fk.get("referred_table") != "articoli":
+                continue
+            if len(fk["constrained_columns"]) != 1:
+                raise ValueError("Riferimento composto non supportato: " + name)
+            target = fk["referred_columns"][0]
+            if target in {"cod_art", "id_art"}:
+                replacements[fk["constrained_columns"][0]] = (
+                    getattr(old, target), getattr(new, target))
+        if name in {"import_inventario", "rettifiche_inventario"}:
+            replacements["articolo_id"] = (old_code, new_code)
+        if not replacements:
+            continue
+        table = Table(name, metadata, autoload_with=connection, resolve_fks=False)
+        if "cod_art" in table.c:
+            replacements["cod_art"] = (old_code, new_code)
+        for column, (before, after) in replacements.items():
+            result = connection.execute(update(table).where(table.c[column] == before).values({column: after}))
+            moved[name + "." + column] = result.rowcount
+    ImportConflictResolution.query.filter_by(entity_key=old_code).update(
+        {"entity_key": new_code}, synchronize_session=False)
+    # SQL avoids ORM backrefs setting historical references to NULL on deletion.
+    db.session.execute(delete(Articoli.__table__).where(Articoli.cod_art == old_code))
+    db.session.flush()  # Unique/FK collisions abort the whole transaction; never discard rows.
+    db.session.expire_all()
+    return moved

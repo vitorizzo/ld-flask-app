@@ -2,7 +2,7 @@ let currentConflict = null;
 
 // Puoi impostare un default oppure leggere da querystring (?type=...)
 // Se vuoi, possiamo anche farlo dinamico con una select in pagina.
-const DEFAULT_TYPE = "CODICE_RIASSEGNATO_O_DESC_DISCORDANTE";
+const DEFAULT_TYPE = "";
 
 function qs(name) {
   const url = new URL(window.location.href);
@@ -30,6 +30,7 @@ const btnKeepDb = document.getElementById("btn-keep-db");
 const btnAlwaysCsv = document.getElementById("btn-always-csv");
 const btnAlwaysDb = document.getElementById("btn-always-db");
 const btnSkip = document.getElementById("btn-skip");
+const btnMerge = document.getElementById("btn-merge");
 
 function setStatus(msg) {
   elStatus.textContent = msg || "";
@@ -86,6 +87,9 @@ function renderBoxes(conflict) {
   const payload = conflict.payload || {};
   const csv = payload.csv || {};
   const db = payload.db || {};
+  const recoding = payload.old_code && payload.old_code !== payload.cod_art;
+  btnMerge.hidden = !recoding;
+  [btnKeepCsv, btnKeepDb, btnAlwaysCsv, btnAlwaysDb].forEach(button => { button.hidden = !!recoding; });
 
   // Tipo conflitto
   setTypeLabel(`Tipo: ${conflict.type || "-"}`);
@@ -94,7 +98,7 @@ function renderBoxes(conflict) {
   const codArt = payload.cod_art || null;
   if (codArt) {
     elKeyBox.style.display = "block";
-    elKey.textContent = codArt;
+    elKey.textContent = recoding ? `${payload.old_code} → ${codArt}` : codArt;
   } else {
     elKeyBox.style.display = "none";
     elKey.textContent = "";
@@ -155,7 +159,7 @@ async function loadNext() {
     }
 
     if (!data.conflict) {
-      setTypeLabel(`Tipo: ${TYPE}`, "fa-solid fa-check");
+      setTypeLabel(`Tipo: ${TYPE || "Tutti"}`, "fa-solid fa-check");
       setStatus("Nessun conflitto rimanente.");
       // facoltativo: mostrare confetti / messaggio
       return;
@@ -195,7 +199,7 @@ async function resolve(action, mode = "CONDITIONAL") {
     // setDebug(res);
 
     if (!res.ok) {
-      setStatus("Errore: resolve ok=false");
+      setStatus(res.error || "Errore durante la risoluzione.");
       elDebug.classList.remove("d-none");
       setDebug(res);
       return;
@@ -216,5 +220,10 @@ btnKeepDb.addEventListener("click", () => resolve("KEEP_DB"));
 btnAlwaysCsv.addEventListener("click", () => resolve("KEEP_CSV", "ALWAYS"));
 btnAlwaysDb.addEventListener("click", () => resolve("KEEP_DB", "ALWAYS"));
 btnSkip.addEventListener("click", () => resolve("SKIP"));
+btnMerge.addEventListener("click", () => {
+  if (!currentConflict) return;
+  const p = currentConflict.payload;
+  if (window.confirm(`Confermi che ${p.old_code} è stato sostituito da ${p.cod_art}? La fusione trasferisce i riferimenti e rimuove la vecchia anagrafica, mantenendo i prezzi del nuovo codice.`)) resolve("MERGE");
+});
 
 document.addEventListener("DOMContentLoaded", loadNext);

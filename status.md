@@ -1,3 +1,11 @@
+## 2026-12-09 - Correzione import articoli e fusione guidata ricodifiche
+
+- MatrixWS aggiorna prezzi 1/3, prezzo legacy, costo e IVA indipendentemente dai conflitti descrittivi. Crea ImportRun e conflitti deduplicati, applica le regole descrittive salvate per campo; risultato con partial e conteggi descrizioni/ricodifiche da verificare.
+- Utility senza filtro implicito sul tipo; payload legacy DESCRIZIONE_DIVERGENTE normalizzati. Le decisioni descrittive non ripristinano i prezzi storici presenti nei vecchi payload.
+- Possibili ricodifiche proposte solo con corrispondenza univoca descrizione/aggiuntiva e vecchio codice assente dallo snapshot. Nessuna fusione automatica. Pulsante esplicito con conferma vecchio -> nuovo; utilizzabile anche dai conflitti legacy gia presenti per GA26005 -> GA02603.
+- tools/article_conflicts.py: fusione transazionale con lock articoli, trasferimento FK reali cod_art/id_art e codici legacy nelle tabelle collegate/inventari, regole descrittive, deduplica del collegamento alla stessa etichetta. Conserva valori ERP del nuovo codice e confezionamento personalizzato del vecchio se il nuovo ha default. Blocca descrizioni, etichette o confezionamenti incompatibili; collisioni vincoli provocano rollback completo. Audit nei conflitti risolti con utente, data, codici e conteggi riferimenti.
+- Verifica: 14 test unittest (9 nuovi import/conflitti/fusione, 5 regressione stock/pausa import) su SQLite isolato, chiamate Matrix/Redis simulate; node --check sul client. Nessun import, fusione o modifica al DB operativo eseguito; nessuna nuova migrazione. Dopo deploy, l'import successivo aggiorna i prezzi; le fusioni si confermano nell'utility.
+
 ## 2026-12-09 - Diagnosi articoli non aggiornati e GA26005 -> GA02603
 
 - Richiesta di analisi; verifiche DB/log esclusivamente read-only, nessun import, rinnovo secret Matrix, modifica prezzi/articoli o fusione eseguiti.

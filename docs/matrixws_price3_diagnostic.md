@@ -66,3 +66,11 @@ Prezzo 1, costo e aliquota sono presenti/non vuoti in tutte le righe. **M-PREZZO
 Prima va esposto il prezzo 3 effettivo nel servizio Matrix 500004/1 con chiave M-PREZZO(3), oppure va verificato un diverso servizio/schema ufficiale contenente quel valore. Non cambiare servizio, versione o campi alla cieca; non calcolare un listino commerciale dal prezzo 1.
 
 Sul lato app va valutata una gestione dei conflitti che separi le descrizioni dai prezzi e renda evidente l'import parziale. Poi verifica del tracciato reale e nuova importazione controllata, con confronto di articoli noti nel gestionale e del database. Questa diagnosi non implementa queste modifiche e non modifica il gestionale: evidenze sufficienti per individuare l'interruzione del flusso, non per certificare una correzione ancora da attuare.
+
+## Correzione implementata il 09/12/2026
+
+L'import MatrixWS aggiorna i prezzi anche quando le descrizioni richiedono una decisione, persiste run/conflitti e rispetta le regole descrittive per campo. L'utility mostra tutti i tipi e interpreta anche i vecchi payload flat; i prezzi storici dei conflitti non vengono applicati.
+
+Le ricodifiche sono proposte per verifica, mai fuse automaticamente: vecchio codice assente dal batch e corrispondenza univoca di descrizione/aggiuntiva. Per GA26005 -> GA02603 e le altre coppie legacy l'utility offre una fusione esplicita, con conferma. La transazione trasferisce riferimenti FK e codici legacy, deduplica il link alla stessa etichetta, conserva i valori ERP del nuovo articolo; differenze incompatibili o vincoli univoci interrompono tutto con rollback. I conflitti conservano audit della fusione.
+
+Verificati 14 test locali isolati (import, API, trasferimenti, rollback e regressioni stock/pausa), oltre alla sintassi JavaScript. Nessun import o merge eseguito sui dati di produzione durante lo sviluppo; nessuna migrazione aggiunta. Dopo il deploy usare l'import ordinario e l'utility conflitti per la fusione confermata.

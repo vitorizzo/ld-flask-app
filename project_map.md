@@ -1,3 +1,10 @@
+## Import articoli: conflitti e ricodifiche guidate (2026-12-09)
+
+- tools/importazioni.py:import_articoli_matrixws persiste ImportRun/conflitti, consulta regole per campo descrittivo, importa prezzi/costo/IVA anche con conflitti; partial e contatori pendenti. Propone RICODIFICA_ARTICOLO per coppie univoche con vecchio codice assente dal batch, senza cancellazioni automatiche.
+- tools/article_conflicts.py: normalizzazione payload flat legacy ed esclusione prezzi storici dalle decisioni descrittive; merge_articles trasferisce riferimenti tramite introspezione FK e campi legacy, deduplica etichetta identica, conserva valori nuovi e blocca incompatibilita con rollback.
+- routes/settings.py:next_conflict espone payload normalizzato; resolve_conflict supporta MERGE esplicito, conserva audit nei conflitti risolti e chiude tutte le segnalazioni della stessa coppia. static/js/import_conflicts.js e templates/settings/import_conflicts.html mostrano tutti i tipi e azioni specifiche per ricodifica.
+- tests/test_article_import_conflicts.py: 9 test SQLite isolati per aggiornamento prezzi indipendente, regole, deduplica, proposta ricodifica, riferimenti legacy/etichette, rollback, API/audit e protezione dai prezzi storici. Nessuna migrazione o fusione operativa automatica.
+
 ## Diagnosi import articoli e ricodifiche (2026-12-09)
 
 - config/tasks.py:import_articoli_task -> tools/importazioni.py:import_articoli_matrixws. Guard descrizioni con continue blocca anche i prezzi; manca persistenza ImportRun/ImportConflict e applicazione regole presenti nel vecchio import file.
