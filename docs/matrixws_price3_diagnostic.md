@@ -1,5 +1,45 @@
 # Diagnosi listino 3 MatrixWS — 2026-12-05
 
+## Aggiornamento verificato 2026-12-09
+
+La diagnosi del 5 dicembre riportata sotto e' storica. Nei log correnti M-PREZZO(3) risulta restituito (`prezzo_3_returned=true`), e il DB contiene 8.050 prezzo3 su 12.412 articoli. Non e' stata eseguita una nuova chiamata Matrix in questa sessione: evidenze da DB/log e dal flusso di import letto nel repository.
+
+### Aggiornamenti saltati senza conflitti visibili
+
+Il task operativo usa `import_articoli_matrixws`, che su descrizione o aggiuntiva discordante incrementa il contatore conflicts ed esegue continue prima dei prezzi. Non registra ImportRun/ImportConflict e non usa le regole ImportConflictResolution del vecchio import file. La verifica del DB mostra che gli ultimi ImportRun appartengono ancora a ARTICOLI.CSV del 22 settembre, non agli import Matrix correnti.
+
+Ultimo log letto (9 dicembre, 16:46:03 nel log): 12.111 righe, 8.046 invariate, 4.063 conflitti, 2 scartate, zero creazioni/aggiornamenti. Il risultato e' success=true anche con tutti questi articoli saltati. Cio' spiega prezzi/descrizioni non riallineati senza corrispondenti conflitti nell'utility.
+
+L'utility ha anche due problemi indipendenti:
+
+- Filtro predefinito in import_conflicts.js: CODICE_RIASSEGNATO_O_DESC_DISCORDANTE. Il DB ha invece 4.097 pending DESCRIZIONE_DIVERGENTE: il filtro li esclude tutti. Sono 38 payload distinti, ripetuti in import storici.
+- I payload DESCRIZIONE_DIVERGENTE sono flat (`cod_art_csv`, `descrizione_csv`, `match_db`), mentre renderer e resolver si aspettano `cod_art`, `csv`, `db`. Togliere il filtro non basta a risolverli: vanno supportati esplicitamente.
+
+### Caso GA26005 -> GA02603
+
+Entrambe le anagrafiche esistono e hanno descrizione ASPARAGI SOTT'OLIO 260gr, aggiuntiva L'ORO DELLA TERRA:
+
+| Campo | Vecchio GA26005 | Nuovo GA02603 |
+| --- | --- | --- |
+| id_art locale | 5080 | 12211 |
+| Prezzo legacy | 8,90 | 8,90 |
+| Prezzo 3 | assente | 8,90 |
+| Prezzo 1 | assente | 7,50 |
+| Costo | assente | 5,50 |
+| IVA | assente | 10 |
+
+Il matching Matrix avviene solo per cod_art. id_art e' assegnato dalla sequenza locale, non letto come identificativo stabile ERP. Un codice nuovo crea una nuova riga e il vecchio non viene eliminato o riconciliato. Nei pending storici esistono gia' conflitti per questa coppia, nascosti dal filtro e con il payload non supportato.
+
+Riferimenti verificati per FK: vecchio con 2 import_inventario, 2 rettifiche_inventario e 1 product_label_articles; nuovo con 1 giacenza e 1 product_label_articles. Entrambi i link etichette puntano allo stesso ProductLabel22, gia' basato su GA02603. Inventari/rettifiche hanno anche campi legacy articolo_id non vincolati da FK, da considerare insieme a id_art.
+
+Per la fusione confermata dall'utente, il candidato canonico e' GA02603: prima trasferire i riferimenti inventariali (ID e codici legacy), riconciliare il doppio collegamento etichetta preservando Label22 e i dati storici, poi eliminare la sola vecchia anagrafica. Non si deve estendere la deduzione di ricodifica a prodotti diversi soltanto perche' hanno descrizioni uguali.
+
+### Intervento da attuare
+
+Estendere il percorso esistente: aggiornamento prezzi separato dalla scelta descrittiva; run/conflitti persistenti e regole applicate nell'import Matrix; utility per tutti i tipi/payload; riconciliazione ricodifiche con audit e trasferimento riferimenti, senza cancellazioni alla cieca. In questa sessione e' stata eseguita solo la diagnosi: nessun import, modifica prezzi/articoli, fusione, chiamata Matrix o aggiornamento dati operativi.
+
+---
+
 Verifica richiesta perché articoli con prezzo nel gestionale risultano senza prezzo 3 nell'app. Analisi del codice locale e controlli in sola lettura sul server operativo, revision e064e7b. Nessuna importazione, modifica articoli/prezzi/configurazione Matrix o rinnovo secret.
 
 ## Evidenze operative

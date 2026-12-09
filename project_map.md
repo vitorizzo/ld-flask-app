@@ -1,3 +1,10 @@
+## Diagnosi import articoli e ricodifiche (2026-12-09)
+
+- config/tasks.py:import_articoli_task -> tools/importazioni.py:import_articoli_matrixws. Guard descrizioni con continue blocca anche i prezzi; manca persistenza ImportRun/ImportConflict e applicazione regole presenti nel vecchio import file.
+- static/js/import_conflicts.js: filtro iniziale limitato a CODICE_RIASSEGNATO_O_DESC_DISCORDANTE; routes/settings.py:resolve_conflict e renderer accettano solo payload cod_art/csv/db, non il flat DESCRIZIONE_DIVERGENTE del vecchio import.
+- GA26005/id5080 e GA02603/id12211 duplicati verificati, con riferimenti inventari/rettifiche sul primo, giacenza sul secondo e identico ProductLabel22. Articoli.id_art e' una sequenza locale, non una chiave ERP stabile per riconoscere ricodifiche.
+- Evidenze read-only e piano di estensione dell'architettura esistente in docs/matrixws_price3_diagnostic.md, aggiornamento 09/12. Nessun runtime o dato operativo modificato nella diagnosi.
+
 ## Inoltri Slack e rimozione giri (2026-12-09)
 
 - tools/slack_processor.py:_extract_message_text legge anche attachments di inoltro Slack (is_msg_unfurl/is_share), preserva testo/caption, evita fallback/preview generici e duplicazioni. Mapping del canale di destinazione tramite DeliveryRoute invariato.
