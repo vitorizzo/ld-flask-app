@@ -1,3 +1,10 @@
+## Inoltri Slack e rimozione giri (2026-12-09)
+
+- tools/slack_processor.py:_extract_message_text legge anche attachments di inoltro Slack (is_msg_unfurl/is_share), preserva testo/caption, evita fallback/preview generici e duplicazioni. Mapping del canale di destinazione tramite DeliveryRoute invariato.
+- routes/kiosk.py:kiosk_api_delete_delivery_route ora staff, lock/rollback/JSON; disattivazione se riferimenti SlackOrder/RouteOrderBoardEntry/CustomerOrder/CustomerRouteOrderReminder, altrimenti pulizia DeliveryScheduleRule/DeliveryOverride/DeliveryRouteCustomer e cancellazione SQL del giro senza NULL alle FK ORM.
+- tests/test_slack_delivery_routes.py: 7 test integrazione parser e lifecycle giri, affiancati alla suite stati kiosk. Nessuna nuova migrazione/schema.
+- Riscontro produzione read-only: canali Tivoli/Pescara-Chieti e bot gia' corretti; inoltri text vuoto spiegano gli eventi ignorati, righe Plancia spiegano il delete fallito. Nessuna mutazione operativa durante la diagnosi.
+
 ## Catalogo: cascata aziende/keyword (2026-12-07)
 
 - routes/product_labels.py: disattivazione azienda aggiorna tutte le keyword associate; delete elimina keyword prima dell'azienda in unica transazione. Risposta/log con affected_keywords e lock azienda nelle nuove associazioni.

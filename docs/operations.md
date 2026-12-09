@@ -205,3 +205,16 @@ Celery **non è un servizio unico**:
 - Redis coordina
 
 Confondere i ruoli porta a debug inutili.
+
+
+## Nuovi canali ordini Slack e cancellazione giri (2026-12-09)
+
+Il giro usa DeliveryRoute.slack_channel_id del canale di destinazione; non occorre aggiungere i nuovi canali a una lista nel codice. Il bot deve essere presente nel canale e ricevere gli eventi Slack. La diagnosi read-only ha confermato Tivoli=C0CMMNVJ1CP e pescara-chieti=C0CPW0YQJCC, bot membro di entrambi e messaggi normali correttamente acquisiti su Pescara-Chieti.
+
+Gli inoltri Slack possono arrivare con text vuoto e contenuto in attachments[].text, marcati is_msg_unfurl/is_share. L'estrattore ora legge quel contenuto, oltre a testo/caption, senza usare fallback autore o preview link generiche. Mantiene il canale di destinazione come origine del giro, anche se il messaggio proviene da un altro canale. Eventi di ingresso non sono ordini. La correzione non rilegge automaticamente i messaggi precedentemente ignorati e non importa lo storico antecedente all'ingresso del bot.
+
+Elimina giro: se ci sono ordini Slack, righe Plancia, ordini portale o promemoria, il giro viene disattivato e sparisce dall'elenco attivo, preservando i dati. Un giro senza storico viene eliminato insieme alle sole configurazioni di giro/clienti/variazioni. Il backend evita il distacco ORM dei figli che causava route_id=NULL su campi obbligatori; endpoint staff con lock, rollback e risposte JSON.
+
+Verifica: 16 test Python e suite Node storico kiosk passati. Nessuna migrazione; aggiornare codice e riavviare web/worker. Non sono stati inviati messaggi Slack o eseguiti recuperi/cancellazioni di produzione durante la diagnosi.
+
+Riferimento eventi: [Slack message.channels](https://docs.slack.dev/reference/events/message.channels/).

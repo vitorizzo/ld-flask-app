@@ -7,6 +7,7 @@ import requests
 from flask import Blueprint, request, make_response, jsonify, render_template, current_app, Response, send_file, g
 from flask_login import current_user, login_required
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 from extensions import db
 from tools.log_utils import get_logger
@@ -15,7 +16,9 @@ from tools.slack_api import SlackAPI, SlackAPIConfig
 from tools.order_attachments import local_order_attachment_path
 from tools.order_status_config import validate_status_config, PROTECTED_ORDER_STATUSES
 from tools.role_required import role_required
-from models import SlackOrder, SlackOrderEvent, DeliveryRoute, DeliveryScheduleRule, OrderStatus, RouteOrderBoardEntry
+from models import (SlackOrder, SlackOrderEvent, DeliveryRoute, DeliveryScheduleRule, OrderStatus,
+                    RouteOrderBoardEntry, DeliveryOverride, DeliveryRouteCustomer,
+                    CustomerOrder, CustomerRouteOrderReminder)
 from tools.board_card_history import history_response
 from models import BoardCardEvent
 
@@ -846,18 +849,36 @@ def kiosk_api_update_delivery_route(route_id: int):
 
 @kiosk_bp.delete("/api/delivery-routes/<int:route_id>")
 @login_required
+@role_required('staff')
 def kiosk_api_delete_delivery_route(route_id: int):
-    route = DeliveryRoute.query.get(route_id)
-    if not route:
-        return jsonify({"ok": False, "error": "Giro non trovato"}), 404
-
-    has_orders = SlackOrder.query.filter_by(route_id=route.id).first() is not None
-    if has_orders:
-        route.is_active = False
-    else:
-        db.session.delete(route)
-    db.session.commit()
-    return jsonify({"ok": True, "soft_deleted": has_orders})
+    try:
+        route = DeliveryRoute.query.filter_by(id=route_id).with_for_update().first()
+        if not route:
+            return jsonify({"ok": False, "error": "Giro non trovato"}), 404
+        # Preserve every historical/order reference, including unpublished
+        # board entries. ORM deletion would otherwise NULL non-null route FKs.
+        historical_models = (SlackOrder, RouteOrderBoardEntry, CustomerOrder, CustomerRouteOrderReminder)
+        has_history = any(db.session.query(model.id).filter(model.route_id == route.id).first()
+                          for model in historical_models)
+        if has_history:
+            route.is_active = False
+        else:
+            for model in (DeliveryScheduleRule, DeliveryOverride, DeliveryRouteCustomer):
+                model.query.filter_by(route_id=route.id).delete(synchronize_session=False)
+            # Use explicit SQL after clearing route-only settings. No ORM
+            # backref is allowed to detach children by setting route_id=NULL.
+            db.session.execute(DeliveryRoute.__table__.delete().where(DeliveryRoute.id == route.id))
+        db.session.commit()
+        logger.info('[KIOSK] giro rimosso route_id=%s soft_deleted=%s', route_id, has_history)
+        return jsonify({"ok": True, "soft_deleted": has_history})
+    except IntegrityError:
+        db.session.rollback()
+        logger.exception('[KIOSK] delete delivery route referenced route_id=%s', route_id)
+        return jsonify({"ok": False, "error": "Il giro ha nuovi riferimenti: aggiorna la pagina e riprova."}), 409
+    except Exception:
+        db.session.rollback()
+        logger.exception('[KIOSK] delete delivery route failed route_id=%s', route_id)
+        return jsonify({"ok": False, "error": "Errore durante l\u2019eliminazione del giro. Nessun dato modificato."}), 500
 
 
 @kiosk_bp.delete("/api/delivery-schedule/<int:rule_id>")

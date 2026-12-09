@@ -469,19 +469,29 @@ class SlackProcessor:
 
     def _extract_message_text(self, event: dict) -> str:
         """
-        Slack mette la didascalia dei file_share in campi diversi a seconda
-        del payload. Per gli ordini usiamo solo testo/caption reali.
+        Extract real message/caption text, including forwarded Slack messages.
+        Generic link previews and author-prefixed fallbacks are not order text.
         """
         candidates = [
             event.get("text"),
             (event.get("message") or {}).get("text"),
             (event.get("original_message") or {}).get("text"),
         ]
+        parts = []
         for value in candidates:
-            text = (value or "").strip()
-            if text:
-                return text
-        return ""
+            if isinstance(value, str) and value.strip():
+                parts.append(value.strip())
+                break
+        # Slack forwards messages as message-unfurl/share attachments, often
+        # leaving the root text empty. Do not treat ordinary link previews or
+        # their author-prefixed fallback strings as customer/order text.
+        for attachment in event.get('attachments') or []:
+            if not isinstance(attachment, dict) or not (attachment.get('is_msg_unfurl') or attachment.get('is_share')):
+                continue
+            value = attachment.get('text')
+            if isinstance(value, str) and value.strip() and value.strip() not in parts:
+                parts.append(value.strip())
+        return '\n\n'.join(parts)
 
     def _extract_file_attachments(self, event: dict) -> list[dict]:
         files = event.get("files")

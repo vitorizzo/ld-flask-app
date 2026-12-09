@@ -1,3 +1,12 @@
+## 2026-12-09 - Nuovi canali Slack e cancellazione giri
+
+- Diagnosi operativa esclusivamente read-only: Tivoli (giro 9, C0CMMNVJ1CP) e pescara-chieti (giro 11, C0CPW0YQJCC) attivi, ID corretti, bot gia' membro di entrambi i canali pubblici. Su Pescara-Chieti messaggi normali acquisiti durante la diagnosi (da 0 a 3 ordini); Tivoli aveva solo eventi di ingresso. Nessuna whitelist aggiuntiva richiesta: il resolver giri e' gia' DB-driven.
+- Due eventi Pescara-Chieti gia' ricevuti (17659/17664) hanno text vuoto e contenuto in attachments[].text con is_msg_unfurl/is_share: ignorati dal vecchio estrattore. tools/slack_processor.py ora unisce testo/caption reali e testo degli inoltri Slack, deduplicando parti identiche e ignorando fallback autore e anteprime link generiche. Il giro rimane quello del canale di destinazione.
+- Eliminazione: giro TEST-CREAZIONE (10) con 0 SlackOrder ma 3 associazioni clienti e 2 righe Plancia; log NotNullViolation su route_order_board_entries.route_id. La vecchia cancellazione ORM provava a sganciare quei figli impostando NULL. DELETE ora richiede staff, blocca il record giro e preserva disattivandolo se ha storico Slack/Plancia/portale/promemoria; senza storico rimuove configurazione dipendente e giro con SQL esplicito, senza sganci ORM. Rollback ed errori JSON 409/500.
+- Verifiche: 16 test Python (7 integrazione nuovi + 9 stati kiosk) e suite Node storico kiosk passati. Coperti inoltri/destinazione/replay, commenti e link, eliminazione configurazioni proprie senza toccare altri giri, Plancia senza ordini Slack, conservazione storico, rollback/JSON e accesso staff. Sintassi/diff check.
+- Nessun messaggio/reaction Slack inviato, nessun invito bot, nessun ordine riprocessato o giro modificato in produzione. I messaggi ignorati gia' salvati non sono recuperati automaticamente; presenti anche messaggi precedenti all'ingresso del bot, che non hanno eventi ricevuti.
+- Nessuna migrazione o nuova dipendenza. Aggiornare codice e riavviare web/worker per attivare il parser corretto; poi verificare un nuovo inoltro e riprovare Elimina sul giro errato. Deploy non eseguito nella sessione. API Slack usate solo per info/storico e metadati, token mai esposti.
+
 ## 2026-12-07 - Cascata aziende e parole chiave
 
 - Su istruzione esplicita utente, disattivare un'azienda imposta is_active=False anche su tutte le parole chiave collegate; eliminare l'azienda elimina prima tutte le keyword collegate, comprese quelle inattive. Sostituito il precedente blocco 409 per associazioni.
