@@ -8,7 +8,15 @@ ruoli e API secondo le regole del progetto.
 
 ## Uso
 
-- Cerca/seleziona una delle quattro ricette: Negroni, Margarita, Americano, Spritz.
+- Cerca/seleziona una delle ricette in archivio. Il catalogo iniziale comprende
+  Negroni, Margarita, Americano, Spritz. Se non ci sono corrispondenze locali,
+  dopo 500 ms parte la ricerca su TheCocktailDB; Cerca anche online consente di
+  cercare anche quando sono presenti risultati locali e di riprovare un errore.
+- Scegli Scarica sul risultato desiderato: il server recupera la ricetta per ID
+  dal fornitore e la salva nel DB. Non si importa un risultato senza selezione.
+  Le prossime aperture la ritrovano nell'archivio condiviso; scaricare di nuovo
+  lo stesso ID non effettua una nuova chiamata ne' crea duplicati. Un nome gia'
+  presente conserva la ricetta esistente, incluse le quattro IBA iniziali.
 - Ricetta per un cocktail, preparazione in italiano e link alla fonte IBA.
 - Scegli un numero intero di cocktail (1–100000) per il fabbisogno/spesa, oppure
   calcola le dosi coperte dagli ingredienti disponibili. In quest'ultimo caso
@@ -18,8 +26,10 @@ ruoli e API secondo le regole del progetto.
   spesa e assente nel conteggio coperto da tutti gli ingredienti dosati.
 - Disponibilita in ml/cl/l, g/kg, pezzi, con conversione nella dimensione corretta;
   virgola o punto decimale, niente separatori delle migliaia. Massimo 6 decimali.
-- Per q.b. si puo' specificare la dose manuale per cocktail nell'unita indicata
-  (ml o g). Solo allora si puo' inserire la disponibilita e usarla come limite.
+- Per q.b. e misure non riconosciute si puo' specificare la dose manuale per
+  cocktail scegliendo ml, g o pezzi. Solo allora si puo' inserire la disponibilita
+  e usarla come limite. Cambiare l'unita della dose pulisce la disponibilita
+  precedente per evitare di interpretare litri come grammi.
   Finche' non dosati, tali ingredienti restano evidenziati come da quantificare:
   il numero di dosi non certifica la copertura di ghiaccio/soda q.b.
 - Le guarnizioni dosate sono fette o scorze gia' pronte, non frutti interi.
@@ -32,10 +42,12 @@ ruoli e API secondo le regole del progetto.
 
 ## Catalogo e fonti
 
-Ricettario iniziale locale versionato in `config/cocktail_recipes.json`, senza
-nuove tabelle dati. Funziona senza chiamate a servizi di ricette. L'aggiunta o
-la modifica delle ricette in questa prima bozza avviene nel file; non c'e' CRUD.
-Le dosi q.b. non sono trasformate in valori numerici arbitrari.
+Ricettario iniziale locale versionato in `config/cocktail_recipes.json`; archivio
+scaricato nel DB esistente `AppPreference`, una ricetta JSON per chiave
+`cocktails.recipe.<provider_id>`, come i template condivisi gia' esistenti.
+Nessuna nuova tabella/migrazione. L'archivio non usa la cache di processo, quindi
+web worker e aperture successive vedono le nuove ricette. Non c'e' ancora CRUD
+manuale delle ricette. Le dosi q.b. non diventano quantita arbitrarie.
 
 Fonti verificate il 12/12/2026, dosi e metodi riformulati per la UI:
 
@@ -44,11 +56,30 @@ Fonti verificate il 12/12/2026, dosi e metodi riformulati per la UI:
 - https://iba-world.com/iba-cocktail/americano/
 - https://iba-world.com/iba-cocktail/spritz/
 
-Valutata https://www.thecocktaildb.com/api.php: API di base gratuita, chiave 1
+Integrata https://www.thecocktaildb.com/api.php: API di base gratuita, chiave 1
 per sviluppo/educazione; la documentazione distingue chiave di produzione per
-pubblicazione appstore e funzionalita premium. Non integrata in questa bozza:
-catalogo locale approvato e dosi numeriche controllate, senza credenziali,
-dipendenze o import automatici da terzi.
+pubblicazione appstore e funzionalita premium. La chiave si configura in
+Impostazioni > Preferenze, categoria Cocktail, conservata come segreto; default
+di sviluppo 1 per la bozza dev. Nessuna chiave viene inviata al browser o loggata.
+
+GET `/developer/cocktails/online?q=...` cerca senza scrivere; POST `/download`
+riceve soltanto `provider_id`, rilegge la fonte e salva. Stessi guard dev della
+pagina e del calcolo, no-store. Chiamate HTTPS a host fisso, timeout 3/10 secondi,
+redirect disabilitati e risposta limitata a 1 MiB. Errori remoti 502, archivio
+non disponibile 503 e rollback. Doppio download concorrente dello stesso ID
+gestito dal vincolo univoco delle preferenze. Client con debounce, abort,
+generazione per risposte obsolete, cache ricerche limitata alla pagina e blocco
+dei comandi di selezione durante il download, errori e retry espliciti.
+
+Si conserva la misura originale per ogni ingrediente. Riconosciuti decimali,
+frazioni semplici/miste e alcune frazioni Unicode; conversioni ml/cl/l, g/kg,
+pezzi/foglie/fette e oz (oncia fluida USA), tsp/tbsp da 5/15 ml. Queste convenzioni
+sono dichiarate nelle note della ricetta, visibili anche in stampa; quantita
+normalizzate a 6 decimali. Misure come splash/pinch, intervalli o testo non
+riconosciuto richiedono dose e unita manuali. Nessuna resa frutto/succo dedotta.
+Preparazione italiana quando fornita, altrimenti originale inglese; fonte
+TheCocktailDB distinta da IBA. Ghiaccio/guarnizioni nelle istruzioni possono non
+essere presenti fra gli ingredienti della fonte: verificare prima della spesa.
 
 ## Attivazione e verifiche
 
@@ -58,7 +89,10 @@ idempotente; non aggiorna ricette o giacenze operative. Service worker v35
 esclude la pagina dalla cache, anche offline e tra utenti diversi.
 
 Verifiche: `python -m unittest tests.test_cocktails`,
-`node tests/test_cocktails.mjs`, `node tests/test_activity_service_worker.mjs`,
+`python -m unittest tests.test_cocktail_catalog`, `node tests/test_cocktails.mjs`,
+`node tests/test_activity_service_worker.mjs`,
 sintassi Python/JS, head Alembic e diff check. Test su DB SQLite isolato, nessuna
-chiamata di stampa o mutazione di produzione. Verifica visiva nel browser,
+chiamata di stampa o mutazione di produzione. Verificata anche la ricerca live
+read-only Mojito: 4 risultati, prima ricetta normalizzata con 5 ingredienti.
+Verifica visiva nel browser,
 resa su dispositivo e stampa fisica restano da eseguire dopo l'attivazione.

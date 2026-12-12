@@ -55,8 +55,9 @@ class CocktailAccess(unittest.TestCase):
         from tests import test_warehouse_price_filters as fixtures
         from routes.cocktails import cocktails_bp
         from extensions import db
-        from models import Role
+        from models import Role, AppPreference
         fixtures.WarehousePriceFilterTests.setUp(self)
+        db.metadata.create_all(db.engine,tables=[AppPreference.__table__])
         self.client.application.register_blueprint(cocktails_bp, url_prefix='/developer/cocktails')
         db.session.add(Role(name='dev', weight=500)); db.session.commit()
 

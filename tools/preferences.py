@@ -41,6 +41,11 @@ PREFERENCE_CATEGORY_ORDER = [
 
 PREFERENCE_DEFINITIONS: list[PreferenceDefinition] = [
     PreferenceDefinition(
+        key='cocktails.api_key', category='Cocktail', label='Chiave API TheCocktailDB',
+        value_type='secret', default='1', config_key='COCKTAILDB_API_KEY', sort_order=10,
+        description='La chiave 1 è per sviluppo/educazione. Inserire una chiave propria per gli usi previsti dalle condizioni del fornitore.',
+    ),
+    PreferenceDefinition(
         key="nexi_xpay.api_key",
         category="Nexi XPay",
         label="API key Nexi XPay",

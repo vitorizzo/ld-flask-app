@@ -1,14 +1,15 @@
 {% extends 'base.html' %}
 {% block title %}Calcolo cocktail - bozza{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/cocktails.css', v=app_version ~ '-cocktails1') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/cocktails.css', v=app_version ~ '-cocktails2') }}">{% endblock %}
 {% block content %}
-<section class="cocktail-page ld-page-standard" data-calculate-url="{{ url_for('cocktails.calculation') }}">
+<section class="cocktail-page ld-page-standard" data-calculate-url="{{ url_for('cocktails.calculation') }}" data-online-url="{{ url_for('cocktails.online') }}" data-download-url="{{ url_for('cocktails.download') }}">
   <header><h1>Calcolo cocktail <small>— bozza</small></h1><p>Ricetta, quantità da preparare e lista della spesa.</p></header>
   <div class="cocktail-controls">
-    <label>Cerca cocktail<input id="cocktail-search" type="search" class="form-control" placeholder="Nome del cocktail"></label>
+    <label>Cerca cocktail<input id="cocktail-search" type="search" class="form-control" maxlength="80" placeholder="Nome del cocktail"></label>
     <label>Scegli cocktail<select id="cocktail-select" class="form-select">{% for recipe in recipes %}<option value="{{ recipe.id }}">{{ recipe.name }}</option>{% endfor %}</select></label>
   </div>
-  <article class="cocktail-panel" id="cocktail-recipe"><h2 id="cocktail-name"></h2><p id="cocktail-method"></p><a id="cocktail-source" target="_blank" rel="noopener">Fonte della ricetta: IBA</a></article>
+  <div class="cocktail-online"><button class="btn cocktail-primary" id="cocktail-online-button" type="button">Cerca anche online</button><p id="cocktail-online-status" role="status" aria-live="polite"></p><div id="cocktail-online-results"></div></div>
+  <article class="cocktail-panel" id="cocktail-recipe"><h2 id="cocktail-name"></h2><p id="cocktail-method"></p><p id="cocktail-notes"></p><a id="cocktail-source" target="_blank" rel="noopener">Fonte della ricetta: IBA</a></article>
   <form id="cocktail-form" novalidate>
     <fieldset class="cocktail-panel cocktail-controls"><legend>Come vuoi calcolare?</legend>
       <label>Modalità<select id="cocktail-mode" class="form-select"><option value="target">Lista della spesa per un numero di cocktail</option><option value="stock">Quanti cocktail coprono gli ingredienti che ho?</option></select></label>
@@ -23,8 +24,8 @@
     <p id="cocktail-error" role="alert" hidden></p>
   </form>
   <section id="cocktail-result" class="cocktail-panel" aria-live="polite" hidden></section>
-  <p class="cocktail-footnote">Ricettario locale iniziale: 4 ricette, dosi verificate il 12/12/2026. Calcolo teorico senza scarti o diluizione; ghiaccio e guarnizioni vanno inclusi nella preparazione. Nessuna modifica alle giacenze dell’app.</p>
+  <p class="cocktail-footnote">Ricettario locale con ricette IBA e ricette scaricate da TheCocktailDB. Quando un nome non è in archivio viene cercato online: scegli un risultato per scaricarlo e conservarlo. Le dosi non riconosciute richiedono quantità e unità manuali. Calcolo teorico senza scarti o diluizione; ghiaccio e guarnizioni nelle istruzioni vanno considerati anche se non elencati. Nessuna modifica alle giacenze dell’app.</p>
 </section>
 <script id="cocktail-data" type="application/json">{{ recipes | tojson }}</script>
 {% endblock %}
-{% block extra_js %}<script src="{{ url_for('static', filename='js/cocktails.js', v=app_version ~ '-cocktails1') }}"></script>{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/cocktails.js', v=app_version ~ '-cocktails2') }}"></script>{% endblock %}

@@ -1,3 +1,10 @@
+## Archivio cocktail e provider online (2026-12-12)
+
+- tools/cocktail_catalog.py: adapter TheCocktailDB search/lookup, normalizzazione con misura originale, conversioni/frazioni e q.b. non inventati; timeout/host fisso/limite risposta. Persistenza JSON condivisa in AppPreference con prefisso cocktails.recipe., deduplica e riuso senza chiamata remota. tools/cocktails.py combina catalogo iniziale e archivio DB senza cache di processo; calcolo esteso alle unita manuali.
+- routes/cocktails.py aggiunge GET /online e POST /download sotto /developer/cocktails, stessi guard dev e no-store; errori CatalogError 502 e SQLAlchemy 503/rollback. tools/preferences.py definisce cocktails.api_key come segreto/config COCKTAILDB_API_KEY (default sviluppo 1).
+- cocktails.html/js/css: ricerca online automatica su zero risultati locali e pulsante dedicato, selezione Scarica/salvataggio, fonte e dose originale/note, unita manuali; abort/generazione/cache ricerca limitata alla pagina e serializzazione download. Asset cocktails2, esclusione PWA gia' coperta dal prefisso esistente.
+- tests/test_cocktail_catalog.py verifica parsing/provider/archive/permessi/errori/rollback e riuso nei calcoli; test_cocktails.mjs esteso al flusso online. Nessuna nuova tabella/migrazione/dipendenza; dettagli e condizioni fornitore in docs/cocktails.md.
+
 ## Calcolo cocktail - bozza (2026-12-12)
 
 - routes/cocktails.py: GET /developer/cocktails e POST /calculate, login e soglia dev live non configurabile, no-store e logger dedicato. Registrato da tools/app_factory.py.

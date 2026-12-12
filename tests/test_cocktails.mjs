@@ -6,15 +6,16 @@ class Element {
   addEventListener(name,fn) { this.handlers[name]=fn; }
   querySelector(selector) { return selector==='[data-print]' ? printButton : submit; }
   replaceChildren() { this.innerHTML=''; }
+  querySelectorAll() { return []; }
   removeAttribute(name) { delete this[name]; }
   scrollIntoView() { this.scrolled=true; }
 }
-const nodes=Object.fromEntries(['select','result','error','form','name','method','source','ingredients','search','mode','count','count-label'].map(id=>[id,new Element()]));
+const nodes=Object.fromEntries(['select','result','error','form','name','method','source','notes','ingredients','search','mode','count','count-label','online-button','online-results','online-status'].map(id=>[id,new Element()]));
 nodes.select.value='negroni';nodes.mode.value='target';nodes.count.value='23';
 const submit=new Element(),printButton=new Element(),pending=[],events={};let start,prints=0;
 const recipes=JSON.parse(fs.readFileSync('config/cocktail_recipes.json','utf8'));
 const page=new Element();page.dataset.calculateUrl='/developer/cocktails/calculate';page.querySelectorAll=()=>[];
-const context={console,AbortController,document:{
+const context={console,AbortController,URLSearchParams,setTimeout,clearTimeout,document:{
   addEventListener:(name,fn)=>{start=fn;},querySelector:s=>s==='.cocktail-page'?page:null,
   getElementById:id=>id==='cocktail-data'?{textContent:JSON.stringify(recipes)}:nodes[id.replace('cocktail-','')]},
   window:{addEventListener:(name,fn)=>events[name]=fn,print:()=>prints++},
@@ -38,4 +39,31 @@ send();pending[3].reject(Error('Rete non disponibile'));await tick();assert.matc
 send();pending[4].resolve({ok:false,headers:{get:()=> 'text/html'}});await tick();assert.match(nodes.error.textContent,/Sessione/);
 events.pagehide();assert.equal(pending[4].options.signal.aborted,true);
 nodes.select.value='';send();assert.match(nodes.error.textContent,/Seleziona/);
+page.dataset.onlineUrl='/developer/cocktails/online';page.dataset.downloadUrl='/developer/cocktails/download';
+nodes.search.value='mojito';
+let index=pending.length;nodes['online-button'].handlers.click();
+assert.match(pending[index].url,/q=mojito/);
+respond(index,{results:[{provider_id:'11000',name:'Test <cocktail>'}]});await tick();
+assert.match(nodes['online-results'].innerHTML,/Test &lt;cocktail&gt;/);
+const before=pending.length;await nodes['online-button'].handlers.click();assert.equal(pending.length,before,'Repeated searches use page cache');
+const downloadEvent={target:{closest:()=>({dataset:{download:'11000'}})}};
+index=pending.length;nodes['online-results'].handlers.click(downloadEvent);
+assert.equal(nodes.search.disabled,true);assert.equal(JSON.parse(pending[index].options.body).provider_id,'11000');
+const imported={id:'tcdb-11000',name:'Test drink',method:'Agita',source:'https://www.thecocktaildb.com/drink/11000',source_label:'TheCocktailDB',notes:'Dosi da controllare',ingredients:[{id:'i1',name:'Rum',amount:'30',unit:'ml',source_measure:'1 <oz>'}]};
+respond(index,{recipe:imported});await tick();
+assert.equal(nodes.select.value,'tcdb-11000');assert.equal(nodes.search.disabled,false);
+assert.equal(nodes.source.textContent,'Fonte della ricetta: TheCocktailDB');assert.match(nodes.ingredients.innerHTML,/1 &lt;oz&gt;/);
+index=pending.length;nodes['online-results'].handlers.click(downloadEvent);respond(index,{error:'Archivio non disponibile'},false);await tick();
+assert.equal(nodes.select.disabled,false);assert.match(nodes['online-status'].textContent,/Archivio/);
+nodes.search.value='unknown';index=pending.length;nodes['online-button'].handlers.click();
+nodes.search.value='other';nodes.search.handlers.input();
+assert.equal(pending[index].options.signal.aborted,true);
+respond(index,{results:[{provider_id:'12',name:'Obsoleto'}]});await tick();
+assert.doesNotMatch(nodes['online-results'].innerHTML,/Obsoleto/);
+index=pending.length;nodes['online-button'].handlers.click();respond(index,{results:[]});await tick();
+assert.match(nodes['online-status'].textContent,/Nessun cocktail/);
+nodes.search.value='failure';index=pending.length;nodes['online-button'].handlers.click();pending[index].reject(Error('Servizio offline'));await tick();
+assert.match(nodes['online-status'].textContent,/offline/);
+events.pagehide();
 console.log('PASS cocktail client: recipe, payload, stale response, abort, escaped output, print, modes, validation, network/session error and retry');
+console.log('PASS online recipes: search/cache, escaping, selection/download, archive failure/retry, source, stale search, empty/error states');

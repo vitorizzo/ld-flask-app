@@ -4,6 +4,7 @@ import re
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR
 from functools import lru_cache
 from pathlib import Path
+from flask import has_app_context
 
 FACTORS = {'ml': ('volume', Decimal(1)), 'cl': ('volume', Decimal(10)),
            'l': ('volume', Decimal(1000)), 'g': ('mass', Decimal(1)),
@@ -12,8 +13,22 @@ LIMIT = Decimal('10000000')
 
 
 @lru_cache(maxsize=1)
-def recipes():
+def local_recipes():
     return json.loads((Path(__file__).resolve().parents[1] / 'config/cocktail_recipes.json').read_text(encoding='utf-8'))
+
+
+def recipes():
+    base = list(local_recipes())
+    if has_app_context():
+        from models import AppPreference
+        saved = AppPreference.query.filter(AppPreference.key.startswith('cocktails.recipe.')).order_by(AppPreference.label).all()
+        names = {r['name'].casefold() for r in base}
+        for row in saved:
+            recipe = row.value_json
+            if isinstance(recipe, dict) and recipe.get('name', '').casefold() not in names:
+                base.append(recipe)
+                names.add(recipe['name'].casefold())
+    return base
 
 
 def number(value, label, *, positive=False):
@@ -51,20 +66,24 @@ def calculate(data):
         if not isinstance(entry, dict):
             raise ValueError('Dati ingrediente non validi.')
         dose = item['amount']
+        dose_unit = item['unit']
         manual = dose is None and not blank(entry.get('dose'))
         if manual:
             dose = number(entry['dose'], item['name'] + ': dose', positive=True)
+            dose_unit = entry.get('dose_unit') or dose_unit
+            if dose_unit not in ('ml', 'g', 'pz'):
+                raise ValueError(f"{item['name']}: unità della dose non valida.")
         dose = Decimal(str(dose)) if dose is not None else None
         stock = None
         if not blank(entry.get('stock')):
-            unit = entry.get('unit', item['unit'])
-            if unit not in FACTORS or FACTORS[unit][0] != FACTORS[item['unit']][0]:
+            unit = entry.get('unit', dose_unit)
+            if unit not in FACTORS or FACTORS[unit][0] != FACTORS[dose_unit][0]:
                 raise ValueError(f"{item['name']}: unità incompatibile.")
-            stock = number(entry['stock'], item['name']) * FACTORS[unit][1] / FACTORS[item['unit']][1]
+            stock = number(entry['stock'], item['name']) * FACTORS[unit][1] / FACTORS[dose_unit][1]
             if dose is None:
                 raise ValueError(f"{item['name']}: indica prima la dose per cocktail.")
             capacities.append((int((stock / dose).to_integral_value(rounding=ROUND_FLOOR)), item['name']))
-        rows.append(dict(id=item['id'], name=item['name'], unit=item['unit'],
+        rows.append(dict(id=item['id'], name=item['name'], unit=dose_unit,
                          dose=dose, available=stock, manual_dose=manual))
     if mode == 'target':
         count = number(data.get('count'), 'Numero cocktail', positive=True)

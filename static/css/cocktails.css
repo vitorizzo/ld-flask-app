@@ -17,6 +17,9 @@
 .cocktail-table table { width:100%; border-collapse:collapse; }
 .cocktail-table :is(td,th) { padding:.7em; border-bottom:1px solid currentColor; text-align:left; color:inherit; background:transparent; }
 .cocktail-footnote { margin-top:1em; }
+.cocktail-online { margin:1em 0; }
+#cocktail-online-results { display:flex; flex-wrap:wrap; gap:.6em; }
+.cocktail-ingredient small { display:block; font-weight:normal; }
 [data-responsive-mode="mobile"] .cocktail-controls { grid-template-columns:1fr; }
 [data-responsive-mode="mobile"] .cocktail-ingredient { grid-template-columns:repeat(2,minmax(0,1fr)); }
 [data-responsive-mode="mobile"] .cocktail-ingredient strong { grid-column:1/-1; }
@@ -24,7 +27,7 @@
   body * { visibility:hidden; }
   .cocktail-page, .cocktail-page * { visibility:visible; }
   .cocktail-page { position:absolute; inset:0; background:#fff !important; color:#000 !important; width:100%; font-size:11pt; padding:0 !important; }
-  .cocktail-page :is(form,.cocktail-controls,button,.cocktail-footnote) { display:none !important; }
+  .cocktail-page :is(form,.cocktail-controls,button,.cocktail-footnote,.cocktail-online) { display:none !important; }
   .cocktail-panel { border:0; padding:0; }
   .cocktail-table { overflow:visible; }
   .cocktail-table tr { break-inside:avoid; }
