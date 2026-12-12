@@ -1,0 +1,41 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+class Element {
+  constructor(value='') { this.value=value;this.handlers={};this.hidden=true;this.disabled=false;this.dataset={}; }
+  addEventListener(name,fn) { this.handlers[name]=fn; }
+  querySelector(selector) { return selector==='[data-print]' ? printButton : submit; }
+  replaceChildren() { this.innerHTML=''; }
+  removeAttribute(name) { delete this[name]; }
+  scrollIntoView() { this.scrolled=true; }
+}
+const nodes=Object.fromEntries(['select','result','error','form','name','method','source','ingredients','search','mode','count','count-label'].map(id=>[id,new Element()]));
+nodes.select.value='negroni';nodes.mode.value='target';nodes.count.value='23';
+const submit=new Element(),printButton=new Element(),pending=[],events={};let start,prints=0;
+const recipes=JSON.parse(fs.readFileSync('config/cocktail_recipes.json','utf8'));
+const page=new Element();page.dataset.calculateUrl='/developer/cocktails/calculate';page.querySelectorAll=()=>[];
+const context={console,AbortController,document:{
+  addEventListener:(name,fn)=>{start=fn;},querySelector:s=>s==='.cocktail-page'?page:null,
+  getElementById:id=>id==='cocktail-data'?{textContent:JSON.stringify(recipes)}:nodes[id.replace('cocktail-','')]},
+  window:{addEventListener:(name,fn)=>events[name]=fn,print:()=>prints++},
+  fetch:(url,options)=>new Promise((resolve,reject)=>pending.push({url,options,resolve,reject}))};
+vm.createContext(context);vm.runInContext(fs.readFileSync('static/js/cocktails.js','utf8'),context);start();
+assert.equal(nodes.name.textContent,'Negroni');assert.match(nodes.ingredients.innerHTML,/data-dose/);
+const send=()=>nodes.form.handlers.submit({preventDefault(){}});
+const data={name:'<img src=x>',count:23,mode:'stock',complete_dosed:0,unquantified:['Ghiaccio'],limiting:['Gin'],rows:[{name:'Gin',unit:'ml',needed:'690',available:'700',missing:'0',remaining:'10'}]};
+const respond=(i,payload=data,ok=true)=>pending[i].resolve({ok,headers:{get:()=> 'application/json'},json:async()=>payload});
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+send();assert.equal(submit.disabled,true);
+assert.equal(JSON.parse(pending[0].options.body).count,'23');
+nodes.form.handlers.input({target:{matches:()=>false}});
+assert.equal(pending[0].options.signal.aborted,true);
+send();respond(1);await tick();respond(0,{...data,name:'Obsoleto'});await tick();
+assert.equal(nodes.result.hidden,false);assert.match(nodes.result.innerHTML,/&lt;img src=x&gt;/);assert.doesNotMatch(nodes.result.innerHTML,/Obsoleto/);
+printButton.handlers.click();assert.equal(prints,1);
+nodes.mode.value='stock';nodes.mode.handlers.change();assert.equal(nodes['count-label'].hidden,true);assert.equal(nodes.result.hidden,true);
+send();respond(2,{error:'Inserisci disponibilità'},false);await tick();assert.equal(nodes.error.hidden,false);assert.equal(submit.disabled,false);
+send();pending[3].reject(Error('Rete non disponibile'));await tick();assert.match(nodes.error.textContent,/Rete/);
+send();pending[4].resolve({ok:false,headers:{get:()=> 'text/html'}});await tick();assert.match(nodes.error.textContent,/Sessione/);
+events.pagehide();assert.equal(pending[4].options.signal.aborted,true);
+nodes.select.value='';send();assert.match(nodes.error.textContent,/Seleziona/);
+console.log('PASS cocktail client: recipe, payload, stale response, abort, escaped output, print, modes, validation, network/session error and retry');

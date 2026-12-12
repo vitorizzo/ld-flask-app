@@ -1,3 +1,12 @@
+## Calcolo cocktail - bozza (2026-12-12)
+
+- routes/cocktails.py: GET /developer/cocktails e POST /calculate, login e soglia dev live non configurabile, no-store e logger dedicato. Registrato da tools/app_factory.py.
+- tools/cocktails.py: catalogo JSON locale e calcolo Decimal, target/disponibilita, conversioni dimensionali, dosi manuali q.b., ingredienti limitanti, spesa/avanzi e copertura dei dosati. Nessuna scrittura DB/ERP o API esterna.
+- config/cocktail_recipes.json: quattro ricette iniziali con dosi numeriche/null per q.b., istruzioni italiane e URL fonte IBA. Nessun CRUD nella bozza.
+- templates/functions/cocktails.html, static/js/cocktails.js e static/css/cocktails.css: ricerca/selezione, ricetta, disponibilita e unita, risultati invalidati agli input, abort/generazione, stampa browser/PDF, tema/scala e mobile comuni.
+- migrations/versions/zl0a1b2c3d4e_cocktails_draft_menu.py: voce Developer Calcolo cocktail - bozza dopo zk9f0a1b2c3d; link Dashboard Developer. Destinazione Strumenti/staff al rilascio. Service worker v35 esclude pagina protetta dalla cache.
+- tests/test_cocktails.py e tests/test_cocktails.mjs: calcoli, input, unita/q.b., permessi/policy, migrazione/template, client/errori/stale/stampa. Cache verificata nella suite test_activity_service_worker.mjs; limiti e procedura in docs/cocktails.md.
+
 ## Import articoli: conflitti e ricodifiche guidate (2026-12-09)
 
 - tools/importazioni.py:import_articoli_matrixws persiste ImportRun/conflitti, consulta regole per campo descrittivo, importa prezzi/costo/IVA anche con conflitti; partial e contatori pendenti. Propone RICODIFICA_ARTICOLO per coppie univoche con vecchio codice assente dal batch, senza cancellazioni automatiche.

@@ -1,0 +1,33 @@
+.cocktail-page { color:var(--ld-text); background:var(--ld-surface-muted); overflow-wrap:anywhere; font-size:calc(var(--ld-base-font-size) * var(--ld-ui-scale, 1)); }
+.cocktail-page [hidden] { display:none !important; }
+.cocktail-page h1, .cocktail-page h2 { text-align:left; }
+.cocktail-page h1 small { font-size:.65em; }
+.cocktail-panel { padding:calc(var(--ld-page-padding) * var(--ld-ui-scale, 1)); border:1px solid currentColor; border-radius:var(--ld-radius); margin:1em 0; min-width:0; }
+.cocktail-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1em; }
+.cocktail-page label { display:grid; gap:.4em; min-width:0; align-content:start; }
+.cocktail-page :is(input,select) { background:#fff; color:#202020; font:inherit; width:100%; min-width:0; }
+.cocktail-page input::placeholder { color:#646464; }
+.cocktail-page :is(input,select,.btn) { min-height:calc(var(--ld-touch-size) * var(--ld-ui-scale, 1)); }
+.cocktail-page input:disabled { background:#e9e9e9; }
+.cocktail-ingredient { display:grid; grid-template-columns:2fr 1.5fr 1.5fr .7fr; align-items:center; gap:1em; padding:1em 0; border-bottom:1px solid currentColor; }
+.cocktail-primary { background:var(--ld-brand-accent); color:var(--ld-brand-primary); font:inherit; }
+.cocktail-page a { color:inherit; text-decoration:underline; }
+#cocktail-error { color:#7c1720; background:#ffe5e8; padding:1em; }
+.cocktail-table { overflow-x:auto; }
+.cocktail-table table { width:100%; border-collapse:collapse; }
+.cocktail-table :is(td,th) { padding:.7em; border-bottom:1px solid currentColor; text-align:left; color:inherit; background:transparent; }
+.cocktail-footnote { margin-top:1em; }
+[data-responsive-mode="mobile"] .cocktail-controls { grid-template-columns:1fr; }
+[data-responsive-mode="mobile"] .cocktail-ingredient { grid-template-columns:repeat(2,minmax(0,1fr)); }
+[data-responsive-mode="mobile"] .cocktail-ingredient strong { grid-column:1/-1; }
+@media print {
+  body * { visibility:hidden; }
+  .cocktail-page, .cocktail-page * { visibility:visible; }
+  .cocktail-page { position:absolute; inset:0; background:#fff !important; color:#000 !important; width:100%; font-size:11pt; padding:0 !important; }
+  .cocktail-page :is(form,.cocktail-controls,button,.cocktail-footnote) { display:none !important; }
+  .cocktail-panel { border:0; padding:0; }
+  .cocktail-table { overflow:visible; }
+  .cocktail-table tr { break-inside:avoid; }
+  .cocktail-page a::after { content:' (' attr(href) ')'; font-size:9pt; }
+  html, body, main, .app-content { height:auto !important; overflow:visible !important; }
+}

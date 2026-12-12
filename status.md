@@ -1,3 +1,12 @@
+## 2026-12-12 - Calcolo cocktail, prima bozza
+
+- Nuova /developer/cocktails e voce Developer Calcolo cocktail - bozza, collegamento Dashboard. Accesso dev live non configurabile su pagina/API, destinazione Strumenti/staff al rilascio. Migrazione menu zl0a1b2c3d4e dopo zk9f0a1b2c3d, idempotente; nessuna tabella dati aggiunta.
+- Ricettario locale versionato di quattro ricette IBA verificate (Negroni, Margarita, Americano, Spritz), selezione/ricerca, dosi e preparazione/fonte. TheCocktailDB valutato ma non collegato: questa bozza usa il catalogo locale approvato senza dipendenze online runtime.
+- Calcolo Decimal per numero richiesto o minimo disponibilita/dose fra ingredienti inseriti; distingue dosi coperte da ingredienti parziali e copertura di tutti i dosati. Vuoto sconosciuto/da acquistare, zero assente; ml/cl/l, g/kg, pezzi. Q.b. espliciti, dose manuale facoltativa prima di usare la disponibilita; nessuna resa peso/volume/frutto dedotta.
+- Tabella necessario/ho/mancante/avanzo e stampa browser/PDF con ricetta/fonte; tema/scala condivisi, responsive, errori/retry, invalidazione risultati e risposte obsolete. No-store e service worker v35 senza fallback cache per pagina protetta. Logger cocktails dedicato/aggregato; nessun dato delle disponibilita nei log.
+- Verifiche: 7 test Python (calcoli, limiti/input invalidi, unita/decimali, q.b., guard dev/policy/login, migrazione ripetuta/downgrade e template); suite Node client e regressione cache PWA. Sintassi/head Alembic/diff check. QA visiva dispositivo e stampa fisica non eseguite.
+- Nessun deploy o aggiornamento DB operativo. Attivazione: codice aggiornato, flask --app app db upgrade, riavvio web. Ripartenza: provare la bozza con account dev, validare flusso/stampa e ampliare il ricettario prima del rilascio in Strumenti. Dettagli in docs/cocktails.md.
+
 ## 2026-12-09 - Correzione import articoli e fusione guidata ricodifiche
 
 - MatrixWS aggiorna prezzi 1/3, prezzo legacy, costo e IVA indipendentemente dai conflitti descrittivi. Crea ImportRun e conflitti deduplicati, applica le regole descrittive salvate per campo; risultato con partial e conteggi descrizioni/ricodifiche da verificare.
