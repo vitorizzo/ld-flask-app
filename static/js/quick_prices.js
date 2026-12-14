@@ -199,7 +199,7 @@
         }
         results.append(row);
       });
-      status.textContent = data.products.length ? `${data.products.length} risultati${data.has_more ? ' · altri disponibili' : ''}` : 'Nessun prodotto trovato.';
+      status.textContent = data.products.length ? `${data.barcode_search ? 'Barcode riconosciuto: scegli l’annata / prodotto dai risultati. ' : ''}${data.products.length} risultati${data.has_more ? ' · altri disponibili' : ''}` : 'Nessun prodotto trovato.';
       previous.hidden = page <= 1; next.hidden = !data.has_more;
       find('page').textContent = page > 1 || data.has_more ? `Pagina ${page}` : '';
     } catch (error) {

@@ -84,6 +84,36 @@ class QuickPricesTests(unittest.TestCase):
         self.assertFalse(second['has_more'])
         self.assertEqual(self.get(q='prosecco',page=-1).json['page'],1)
 
+    def test_barcode_expands_family_from_base_and_year_with_canonical_priority(self):
+        db.session.execute(Articoli.__table__.insert(), [
+            dict(id_art=201,cod_art='VINO',descrizione='Vino base',prezzo_3=11),
+            dict(id_art=202,cod_art='VINO-21',descrizione='Vino 2021',prezzo_3=12),
+            dict(id_art=203,cod_art='VINO-24',descrizione='Vino 2024',prezzo_3=15),
+            dict(id_art=204,cod_art='ALTRO-24',descrizione='Altra famiglia 800001',prezzo_3=99),
+        ])
+        db.session.execute(Barcode.__table__.insert(), [
+            dict(id=1,cod_bar='800001',cod_art='ALTRO-24',id_art=202),
+            dict(id=2,cod_bar='800002',cod_art='VINO',id_art=None),
+            dict(id=3,cod_bar='800001',cod_art='VINO-24',id_art=None),
+        ]);db.session.commit()
+        for code in ('800001','800002'):
+            result = self.get(q=code).json
+            self.assertTrue(result['barcode_search'])
+            self.assertEqual({p['code'] for p in result['products']},{'VINO','VINO-21','VINO-24'})
+            self.assertEqual(next(p['price'] for p in result['products'] if p['code']=='VINO-24'),'€. 15,000')
+        self.assertFalse(self.get(q='Vino').json['barcode_search'])
+
+    def test_barcode_family_escapes_wildcards_and_paginates_all_years(self):
+        db.session.execute(Articoli.__table__.insert(), [
+            dict(id_art=300+i,cod_art=f'V_%-{i:02}',descrizione=f'Annata {i:02}',prezzo_3=i)
+            for i in range(25)] + [dict(id_art=400,cod_art='V_AB-24',descrizione='Estraneo',prezzo_3=99)])
+        db.session.execute(Barcode.__table__.insert().values(id=1,cod_bar='800003',cod_art='V_%-00',id_art=None))
+        db.session.commit()
+        first=self.get(q='800003').json;second=self.get(q='800003',page=2).json
+        self.assertEqual(len(first['products']),20);self.assertTrue(first['has_more'])
+        self.assertEqual(len(second['products']),5);self.assertFalse(second['has_more'])
+        self.assertEqual(len({p['code'] for p in first['products']+second['products']}),25)
+
     def test_staff_and_policy_override_cannot_access_trial(self):
         self.user.max_role_weight = 40
         self.user.active_roles = [Role.query.filter_by(name='office').one()]

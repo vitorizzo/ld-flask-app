@@ -307,7 +307,8 @@ class ProductLabelTests(unittest.TestCase):
             self.assertEqual(result.status_code, 200)
             self.assertEqual(result.json['rows'][0]['source'], 'saved')
             self.assertEqual(result.json['rows'][0]['riga_1'], 'Vino Lampato')
-        self.assertEqual(self.get('/api/archive?q=800333').json['rows'], [])
+        # A barcode on another vintage must recover the shared family label too.
+        self.assertEqual(self.get('/api/archive?q=800333').json['rows'][0]['riga_1'], 'Vino Lampato')
         self.assertEqual(ProductLabelArticle.query.count(), 1)
 
     def test_queue_polling_only_removes_confirmed_success(self):

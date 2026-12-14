@@ -1,3 +1,10 @@
+## Ricerca barcode con annate per prezzi/etichette (2026-12-14)
+
+- tools/article_barcodes.py: barcode_family_filter risolve tutte le associazioni tramite id_art canonico o cod_art legacy e genera il filtro base/base-* con escape dei caratteri LIKE, secondo la convenzione di Informazioni articoli.
+- tools/quick_prices.py usa il resolver per entrambe le viste prezzi e il lookup articoli delle etichette; metadata barcode_search e paginazione, listini/IVA/permessi invariati. routes/product_labels.py:archive usa lo stesso filtro sulle associazioni ProductLabelArticle per recuperare schede delle altre annate.
+- static/js/quick_prices.js e product_labels.js: invito a scegliere l'annata dai risultati; ricerca etichette estesa a pagine precedenti/successive. Template con cache prices-vintages1/labels-vintages1; scanner.js e Informazioni articoli invariati.
+- Test Python e Node estesi a espansione famiglia, precedenza canonica, wildcard, famiglie estranee, 25 annate/paginazione e selezione esplicita. Nessuna migrazione/dipendenza; procedure in docs/quick_prices.md e docs/product_labels.md.
+
 ## Archivio cocktail e provider online (2026-12-12)
 
 - tools/cocktail_catalog.py: adapter TheCocktailDB search/lookup, normalizzazione con misura originale, conversioni/frazioni e q.b. non inventati; timeout/host fisso/limite risposta. Persistenza JSON condivisa in AppPreference con prefisso cocktails.recipe., deduplica e riuso senza chiamata remota. tools/cocktails.py combina catalogo iniziale e archivio DB senza cache di processo; calcolo esteso alle unita manuali.

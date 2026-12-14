@@ -189,5 +189,14 @@ nodes.companies.children[0].children[1].children[2].handlers.click();await tick(
 assert.match(confirmationMessage,/1 parole chiave associate/);
 assert.equal(catalog.keywords.length,0);assert.equal(nodes['keyword-cancel'].hidden,true);
 assert.equal(catalogCalls.at(-1).method,'DELETE');assert.equal(nodes.companies.children.length,0);
+inputs.labelSearch.value='800123';inputs.labelSearch.handlers.input();flush();
+resolve(pending.length-1,{barcode_search:true,has_more:true,products:[{code:'WINE-19',name:'Vino 2019'},{code:'WINE-24',name:'Vino 2024'}]});await tick();
+assert.match(nodes.results.children[0].textContent,/scegli l’annata/);
+assert.match(nodes.results.children[2].children[0].textContent,/WINE-24/);
+nodes.results.children[3].handlers.click();
+assert.match(pending[pending.length-1].url,/page=2/);
+resolve(pending.length-1,{barcode_search:true,has_more:false,products:[{code:'WINE-25',name:'Vino 2025'}]});await tick();
+assert.match(nodes.results.children[1].children[0].textContent,/WINE-25/);
+assert.equal(nodes.results.children[2].textContent,'Risultati precedenti');
 lifecycle.pagehide();assert.equal(scannerStopped,true);
 console.log('PASS native labels: live search, hiding/cancelling results, scanner setup/cleanup, clear, dirty guard, preview, queue printing/recovery and layout races');

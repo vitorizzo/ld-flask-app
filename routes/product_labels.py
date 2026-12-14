@@ -2,15 +2,16 @@ from datetime import datetime
 
 from flask import Blueprint, jsonify, render_template, request
 from flask_login import current_user, login_required
-from sqlalchemy import or_, and_, func
+from sqlalchemy import or_, func
 from sqlalchemy.exc import IntegrityError
 
 from extensions import db
 from models import (Articoli, ProductLabel, ProductLabelArticle, LabelPrintItem,
-                    LabelCatalogCompany, LabelCatalogKeyword, LabelArchive, Barcode)
+                    LabelCatalogCompany, LabelCatalogKeyword, LabelArchive)
 from tools.product_labels import (base_code, normalize, clean_label, integer, classify,
                                   label_data, LINES, logger)
 from tools.role_required import role_required
+from tools.article_barcodes import barcode_family_filter
 
 labels_bp = Blueprint('product_labels', __name__)
 
@@ -71,11 +72,10 @@ def archive():
     if len(query) < 2:
         return jsonify(rows=[])
     pattern = '%' + query.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
-    barcode_match = db.session.query(Barcode.id).join(Articoli, or_(
-        Barcode.id_art == Articoli.id_art,
-        and_(Barcode.id_art.is_(None), Barcode.cod_art == Articoli.cod_art),
-    )).join(ProductLabelArticle, ProductLabelArticle.article_code == Articoli.cod_art).filter(
-        Barcode.cod_bar == query, ProductLabelArticle.label_id == ProductLabel.id).exists()
+    family_match, _ = barcode_family_filter(query)
+    barcode_match = db.session.query(ProductLabelArticle.article_code).join(
+        Articoli, ProductLabelArticle.article_code == Articoli.cod_art).filter(
+        family_match, ProductLabelArticle.label_id == ProductLabel.id).exists()
     saved = ProductLabel.query.filter(or_(barcode_match,
         ProductLabel.base_code.ilike(pattern, escape='\\'),
         *[getattr(ProductLabel, key).ilike(pattern, escape='\\') for key in LINES]

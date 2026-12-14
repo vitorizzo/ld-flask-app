@@ -143,18 +143,20 @@
     const search = (immediate = false) => {
       cancel(); const own = generation;
       const query = input.value.trim(); if (query.length < 2) return;
-      const run = async () => {
+      const run = async (page = 1) => {
         controller = new AbortController(); container.textContent = 'Ricerca…';
         container.hidden = false;
         try {
-          const response = await fetch(endpoint + encodeURIComponent(query), { cache: 'no-store', credentials: 'same-origin', signal: controller.signal, headers: { 'Content-Type': 'application/json', Accept: 'application/json' } });
+          const response = await fetch(endpoint + encodeURIComponent(query) + (page > 1 ? '&page=' + page : ''), { cache: 'no-store', credentials: 'same-origin', signal: controller.signal, headers: { 'Content-Type': 'application/json', Accept: 'application/json' } });
           if (!response.ok || response.redirected) throw Error('Ricerca non disponibile. Verifica l’accesso.');
           const data = await response.json(); if (own !== generation) return;
           container.replaceChildren(); render(data);
           if (!container.childNodes.length) container.textContent = 'Nessun risultato.';
+          if (page > 1) container.append(button('Risultati precedenti', () => run(page - 1)));
+          if (data.has_more) container.append(button('Altre annate / risultati', () => run(page + 1)));
         } catch (error) { if (own === generation && error.name !== 'AbortError') container.textContent = error.message; }
       };
-      if (immediate) run(); else timer = setTimeout(run, 220);
+      if (immediate) run(); else timer = setTimeout(() => run(), 220);
     };
     input.addEventListener('input', () => search());
     input.addEventListener('keydown', event => {
@@ -163,6 +165,7 @@
     return cancel;
   }
   const cancelProductSearch = activeSearch(searchInput, el('results'), root.dataset.search + '?q=', data => {
+    if (data.barcode_search) el('results').append(node('p', 'Barcode riconosciuto: scegli l’annata / prodotto da usare per l’etichetta.'));
     data.products.forEach(product => {
       const row = node('div', '', 'label-result');
       row.append(button(`${product.code} · ${product.name} · ${product.detail || ''}`, () => choose(product.code))); el('results').append(row);

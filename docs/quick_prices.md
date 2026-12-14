@@ -1,5 +1,20 @@
 # Prezzi rapidi
 
+## Scansione e scelta annata (2026-12-14)
+
+- Un barcode esatto recupera tutte le annate/versioni della famiglia dell'articolo,
+  con la convenzione di Informazioni articoli (codice prima del primo trattino,
+  articolo base e codici base-*). Funziona da fotocamera, lettore e digitazione.
+  Tutte le associazioni reali vengono considerate, con precedenza id_art sul codice
+  legacy; duplicati rimossi e wildcard nei codici trattate letteralmente.
+  Un barcode riconosciuto cerca solo nelle famiglie trovate.
+- Il messaggio invita a scegliere annata/prodotto dai risultati: ogni riga mantiene
+  prezzo/listino autorizzato e pulsante etichetta dell'articolo corrispondente.
+  La paginazione rende disponibili anche famiglie con oltre 20 versioni.
+- Resolver condiviso in tools/article_barcodes.py con la ricerca archivio etichette;
+  nessuna modifica a listini, barcode, giacenze o autorizzazioni.
+
+
 ## Accesso operativo da Home e dispositivo (2026-12-05)
 
 - **Home LDApp → Prezzi rapidi** per staff e agenti. URL stabile `/search/prezzi-rapidi`, API `/search/prezzi-rapidi/dati`; stessa autorizzazione staff/agente delle funzioni di catalogo. I clienti non sono abilitati per default. Il listino rimane quello autorizzato per il profilo e non cambia aprendo un collegamento. Flask-Login conserva la destinazione nel parametro `next` quando richiede il login.

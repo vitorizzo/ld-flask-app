@@ -1,5 +1,20 @@
 # Stampa Etichette
 
+## Scansione con scelta annata (2026-12-14)
+
+- La ricerca articoli condivisa con Prezzi rapidi espande il barcode alle annate
+  della famiglia, come Informazioni articoli. Si sceglie esplicitamente la riga
+  col codice/descrizione desiderati prima di caricare l'editor; prezzo3 e codice
+  restano quelli dell'articolo selezionato. Nessuna stampa o selezione automatica.
+- Messaggio Barcode riconosciuto: scegli l'annata/prodotto. Altre annate/risultati
+  e Risultati precedenti consentono di consultare tutte le pagine da 20 righe.
+  Camera, lettore e digitazione usano lo stesso percorso di ricerca.
+- Anche lo scanner nell'archivio recupera etichette collegate a un'altra annata
+  della famiglia. L'archivio conserva il prezzo dell'articolo gia' scelto, come prima.
+- tools/article_barcodes.py risolve tutte le associazioni con precedenza id_art;
+  nessuna modifica a dati o schema. Asset JS labels-vintages1/prices-vintages1.
+
+
 ## Accesso e uso
 
 Strumenti -> Stampa etichette, URL `/developer/etichette`, accesso staff e ruoli superiori. La schermata mostra **Stampa Etichette** e **Prepara le etichette e le invia alla stampante.**
