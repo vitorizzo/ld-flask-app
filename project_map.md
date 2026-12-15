@@ -1,3 +1,9 @@
+## Diagnosi import articoli e problemi esterni (2026-12-15)
+
+- docs/import_errors_20261215.md: evidenze read-only, riproduzione isolata e piano P0/P1/P2. tools/importazioni.py:_parse_matrixws_article_row rende None l'aggiuntiva facoltativa; import_articoli_matrixws introdotto in d55c8a6 la usa con .strip non protetto nel Counter e nel matching ricodifiche. Crash confermato prima degli aggiornamenti; 326 errori dal09/12 17:02, nessun successo successivo allo snapshot15/12.
+- Nessuna modifica runtime: diagnosi separa bug null da Matrix AlreadyLocked/502 e Poleepo invalid client/secret dal15/12. Controlli anche su zeri numerici del parser e cron live */15 con expires240s, senza variazioni operative. Artefatti sanitizzati/script read-only e riproduzione in .codex_tmp, riferimenti nel documento.
+- Stato di lavoro: cocktail sospesi dopo008f1c9, in attesa di integrare ulteriori informazioni utente per il piano importazioni.
+
 ## Ricettario selettivo, preparazioni e costi cocktail (2026-12-15)
 
 - tools/cocktail_catalog.py: preview_recipe/read_preview con token firmato a 1 ora, salvataggio esplicito da anteprima, omonimi distinti senza sovrascrivere IBA. tools/cocktails.py: esclusione seed da AppPreference, prepared_recipe, dosi personalizzabili e costing.
