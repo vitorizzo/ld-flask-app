@@ -7,6 +7,46 @@ document.addEventListener('DOMContentLoaded', () => {
   let generation = 0, controller;
   let searchGeneration = 0, searchController, searchTimer, downloading = false;
   const searchCache = new Map();
+  let photoGeneration = 0, photoController;
+  const photoCache = new Map();
+  const safePhoto = value => typeof value === 'string' && /^https:\/\/www\.thecocktaildb\.com\/images\/media\/drink\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png)(?:\/(?:small|medium|large))?$/.test(value);
+  function clearPhoto() {
+    photoGeneration++; photoController?.abort();
+    $('photo').onload = $('photo').onerror = null;
+    $('photo').removeAttribute('src'); $('photo').alt = '';
+    $('photo-figure').hidden = true; $('photo-status').textContent = '';
+  }
+  async function loadPhoto(recipe) {
+    clearPhoto();
+    const ticket = photoGeneration;
+    function display(url) {
+      if (ticket !== photoGeneration) return;
+      if (!safePhoto(url)) { $('photo-status').textContent = 'Foto non disponibile.'; return; }
+      const img = $('photo');
+      img.alt = `Foto indicativa del cocktail ${recipe.name}`;
+      img.onload = () => {
+        if (ticket !== photoGeneration) return;
+        $('photo-figure').hidden = false; $('photo-status').textContent = '';
+      };
+      img.onerror = () => {
+        if (ticket !== photoGeneration) return;
+        $('photo-figure').hidden = true; $('photo-status').textContent = 'Foto non disponibile.';
+      };
+      img.src = url;
+    }
+    if (safePhoto(recipe.image_url)) { display(recipe.image_url); return; }
+    if (photoCache.has(recipe.id)) { display(photoCache.get(recipe.id)); return; }
+    if (!page.dataset.photoUrl) return;
+    $('photo-status').textContent = 'Caricamento foto…';
+    photoController = new AbortController();
+    try {
+      const data = await jsonResponse(await fetch(`${page.dataset.photoUrl}?${new URLSearchParams({recipe_id:recipe.id})}`, {cache:'no-store', credentials:'same-origin', signal:photoController.signal}));
+      if (ticket !== photoGeneration) return;
+      photoCache.set(recipe.id, data.image_url); display(data.image_url);
+    } catch (failure) {
+      if (ticket === photoGeneration && failure.name !== 'AbortError') $('photo-status').textContent = 'Foto temporaneamente non disponibile. La ricetta e i calcoli restano utilizzabili.';
+    }
+  }
   const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const format = value => Number(value).toLocaleString('it-IT', {maximumFractionDigits: 6});
   const quantity = (value, unit) => value === null ? 'Da quantificare' : `${format(value)} ${unit}${unit === 'ml' && Number(value) >= 1000 ? ` (${format(Number(value) / 1000)} l)` : ''}`;
@@ -21,6 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderRecipe() {
     invalidate();
     const recipe = current();
+    loadPhoto(recipe);
     $('name').textContent = recipe.name;
     $('method').textContent = recipe.method;
     $('notes').textContent = recipe.notes || '';
@@ -101,6 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (matched.length) renderRecipe();
     else {
       invalidate(); select.innerHTML = '<option value="">Nessun cocktail trovato</option>';
+      clearPhoto();
       $('name').textContent = 'Nessun cocktail trovato'; $('method').textContent = '';
       $('notes').textContent = '';
       $('ingredients').replaceChildren(); $('source').removeAttribute('href');
@@ -159,6 +201,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (ticket === generation && failure.name !== 'AbortError') { error.textContent = failure.message; error.hidden = false; }
     } finally { if (ticket === generation) button.disabled = false; }
   });
-  window.addEventListener('pagehide', () => { controller?.abort(); cancelOnline(); });
+  window.addEventListener('pagehide', () => { controller?.abort(); cancelOnline(); clearPhoto(); });
   renderRecipe();
 });

@@ -4,7 +4,7 @@ from flask_login import login_required
 from tools.role_required import role_required
 from tools.cocktails import calculate, recipes
 from tools.log_utils import get_logger
-from tools.cocktail_catalog import CatalogError, search_online, download_recipe
+from tools.cocktail_catalog import CatalogError, search_online, download_recipe, recipe_photo
 from sqlalchemy.exc import SQLAlchemyError
 from extensions import db
 
@@ -36,6 +36,16 @@ def archive_error(error):
 def online():
     try:
         return jsonify(results=search_online(request.args.get('q', '')))
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+
+
+@cocktails_bp.get('/photo')
+@login_required
+@role_required('dev', configurable=False)
+def photo():
+    try:
+        return jsonify(image_url=recipe_photo(request.args.get('recipe_id', '')))
     except ValueError as error:
         return jsonify(error=str(error)), 400
 

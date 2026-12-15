@@ -5,7 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from extensions import db
 from models import AppPreference
 from tools.cocktails import recipes, calculate
-from tools.cocktail_catalog import measure, normalize, remote, CatalogError, download_recipe
+from tools.cocktail_catalog import measure, normalize, remote, CatalogError, download_recipe, image_url, recipe_photo
 from tests import test_cocktails
 
 
@@ -15,6 +15,11 @@ DRINK = dict(idDrink='11000', strDrink='Test drink', strInstructions='Shake with
 
 
 class CatalogMeasures(unittest.TestCase):
+    def test_photo_url_validation_and_normalization(self):
+        url='https://www.thecocktaildb.com/images/media/drink/test123.jpg'
+        self.assertEqual(normalize(dict(DRINK,strDrinkThumb=url))['image_url'],url)
+        for value in [None,'http://www.thecocktaildb.com/images/media/drink/test.jpg','https://evil.test/image.jpg','javascript:alert(1)','https://www.thecocktaildb.com.evil.test/images/media/drink/test.jpg']:
+            self.assertIsNone(image_url(value))
     def test_exact_conversions_and_unknowns(self):
         for raw, expected in [('1 1/2 oz',('44.360294','ml')),('½ oz',('14.786765','ml')),
                               ('0,5 l',('500','ml')),('1/2 kg',('500','g')),('2 tsp',('10','ml')),
@@ -43,6 +48,25 @@ class CatalogArchive(test_cocktails.CocktailAccess):
     def setUp(self):
         super().setUp()
         self.user.max_role_weight = 500
+
+    def test_photos_for_local_existing_and_new_recipes(self):
+        url='https://www.thecocktaildb.com/images/media/drink/test123.jpg'
+        with patch('tools.cocktail_catalog.remote',return_value=[dict(DRINK,strDrink='Negroni',strDrinkThumb=url)]):
+            self.assertEqual(self.client.get('/developer/cocktails/photo?recipe_id=negroni').json['image_url'],url)
+        with patch('tools.cocktail_catalog.remote',return_value=[dict(DRINK,strDrink='Wrong cocktail',strDrinkThumb=url)]):
+            self.assertIsNone(recipe_photo('negroni'))
+        with patch('tools.cocktail_catalog.remote',return_value=[dict(DRINK,strDrinkThumb=url)]):
+            download_recipe('11000')
+        with patch('tools.cocktail_catalog.remote') as provider:
+            self.assertEqual(recipe_photo('tcdb-11000'),url);provider.assert_not_called()
+        row=AppPreference.query.filter_by(key='cocktails.recipe.11000').one()
+        old=dict(row.value_json);old.pop('image_url');row.value_json=old;db.session.commit()
+        with patch('tools.cocktail_catalog.remote',return_value=[dict(DRINK,strDrinkThumb=url)]) as provider:
+            self.assertEqual(recipe_photo('tcdb-11000'),url)
+            provider.assert_called_once_with('lookup',{'i':'11000'})
+        self.assertEqual(self.client.get('/developer/cocktails/photo?recipe_id=unknown').status_code,400)
+        self.user.max_role_weight=40
+        self.assertEqual(self.client.get('/developer/cocktails/photo?recipe_id=negroni',headers={'Content-Type':'application/json'}).status_code,403)
 
     def test_search_does_not_save_then_download_persists_and_calculates(self):
         with patch('tools.cocktail_catalog.remote',return_value=[DRINK]) as provider:

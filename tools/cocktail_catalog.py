@@ -14,6 +14,35 @@ from tools.cocktails import recipes
 PREFIX = 'cocktails.recipe.'
 
 
+def image_url(value):
+    """Accept only the provider's public cocktail thumbnails."""
+    if not isinstance(value, str):
+        return None
+    if not re.fullmatch(r'https://www\.thecocktaildb\.com/images/media/drink/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png)(?:/(?:small|medium|large))?', value):
+        return None
+    return value
+
+
+def recipe_photo(recipe_id):
+    recipe = next((r for r in recipes() if r['id'] == recipe_id), None)
+    if recipe is None:
+        raise ValueError('Cocktail non trovato in archivio.')
+    saved = image_url(recipe.get('image_url'))
+    if saved:
+        return saved
+    provider_id = recipe.get('provider_id')
+    if provider_id and re.fullmatch(r'\d{1,12}', str(provider_id)):
+        drinks = remote('lookup', {'i':str(provider_id)})
+        match = next((d for d in drinks if isinstance(d, dict) and str(d.get('idDrink')) == str(provider_id)), None)
+    else:
+        drinks = remote('search', {'s':recipe['name']})
+        names = {recipe['name'].strip().casefold()}
+        if recipe_id == 'spritz':
+            names.add('aperol spritz')
+        match = next((d for d in drinks if isinstance(d, dict) and str(d.get('strDrink') or '').strip().casefold() in names), None)
+    return image_url(match.get('strDrinkThumb')) if match else None
+
+
 class CatalogError(Exception):
     pass
 
@@ -87,6 +116,7 @@ def normalize(drink):
     italian = str(drink.get('strInstructionsIT') or '').strip()
     method = italian or str(drink.get('strInstructions') or '').strip()
     return dict(id='tcdb-' + provider_id, provider_id=provider_id, name=name,
+                image_url=image_url(drink.get('strDrinkThumb')),
                 source=f'https://www.thecocktaildb.com/drink/{provider_id}', source_label='TheCocktailDB',
                 method=method[:12000] or 'Preparazione non disponibile nella fonte.',
                 language='it' if italian else 'en', ingredients=ingredients,

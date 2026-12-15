@@ -10,7 +10,7 @@ class Element {
   removeAttribute(name) { delete this[name]; }
   scrollIntoView() { this.scrolled=true; }
 }
-const nodes=Object.fromEntries(['select','result','error','form','name','method','source','notes','ingredients','search','mode','count','count-label','online-button','online-results','online-status'].map(id=>[id,new Element()]));
+const nodes=Object.fromEntries(['select','result','error','form','name','method','source','notes','ingredients','search','mode','count','count-label','online-button','online-results','online-status','photo','photo-figure','photo-status'].map(id=>[id,new Element()]));
 nodes.select.value='negroni';nodes.mode.value='target';nodes.count.value='23';
 const submit=new Element(),printButton=new Element(),pending=[],events={};let start,prints=0;
 const recipes=JSON.parse(fs.readFileSync('config/cocktail_recipes.json','utf8'));
@@ -65,5 +65,21 @@ assert.match(nodes['online-status'].textContent,/Nessun cocktail/);
 nodes.search.value='failure';index=pending.length;nodes['online-button'].handlers.click();pending[index].reject(Error('Servizio offline'));await tick();
 assert.match(nodes['online-status'].textContent,/offline/);
 events.pagehide();
+page.dataset.photoUrl='/developer/cocktails/photo';
+nodes.select.value='negroni';index=pending.length;nodes.select.handlers.change();
+assert.match(pending[index].url,/recipe_id=negroni/);
+nodes.select.value='margarita';const nextPhoto=pending.length;nodes.select.handlers.change();
+assert.equal(pending[index].options.signal.aborted,true);
+const photo='https://www.thecocktaildb.com/images/media/drink/test123.jpg';
+respond(nextPhoto,{image_url:photo});await tick();
+respond(index,{image_url:'https://www.thecocktaildb.com/images/media/drink/obsolete.jpg'});await tick();
+assert.equal(nodes.photo.src,photo);assert.match(nodes.photo.alt,/Margarita/);
+nodes.photo.onload();assert.equal(nodes['photo-figure'].hidden,false);
+nodes.photo.onerror();assert.equal(nodes['photo-figure'].hidden,true);assert.match(nodes['photo-status'].textContent,/non disponibile/);
+const photoRequests=pending.length;nodes.select.handlers.change();assert.equal(pending.length,photoRequests,'Photo metadata reused within the page');
+nodes.select.value='americano';index=pending.length;nodes.select.handlers.change();pending[index].reject(Error('Offline'));await tick();
+assert.match(nodes['photo-status'].textContent,/calcoli restano utilizzabili/);
+events.pagehide();assert.equal(nodes.photo.src,undefined);
 console.log('PASS cocktail client: recipe, payload, stale response, abort, escaped output, print, modes, validation, network/session error and retry');
 console.log('PASS online recipes: search/cache, escaping, selection/download, archive failure/retry, source, stale search, empty/error states');
+console.log('PASS cocktail photos: source/alt, load/error fallback, metadata cache, aborted/stale replies and cleanup');

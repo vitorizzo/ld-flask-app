@@ -1,3 +1,10 @@
+## 2026-12-15 - Foto cocktail nella scheda e stampa
+
+- Scheda cocktail con foto indicativa TheCocktailDB, alt e attribuzione separata dalla fonte della ricetta. Le nuove importazioni conservano image_url dal campo strDrinkThumb; le ricette gia' importate recuperano la foto per ID, le quattro iniziali tramite nome esatto (Spritz anche Aperol Spritz). Dosi/preparazioni restano quelle archiviate.
+- GET /developer/cocktails/photo con guard dev/no-store risolve solo ricette note senza scritture DB, usando l'adapter remoto con timeout/limite risposta gia' esistente. URL immagini limitati a HTTPS e percorso drink del provider; browser senza Referer, nessun download binario server. Metadata memorizzati nella pagina, abort/generazione e fallback per foto assente/errore, senza bloccare calcoli.
+- Layout foto/testo responsive, foto anche nella stampa fino a 40 mm; asset cocktails3. Nessuna migrazione o dipendenza. Verifiche: 15 test Python cocktail/catalogo, suite Node estesa a foto/load/error/alt/cache/stale/cleanup; sintassi e diff check. QA visiva/dispositivo e stampa fisica non eseguite.
+- Attivazione: aggiornare codice e riavviare web. Nessun deploy o modifica al DB operativo eseguiti. Ripartenza: controllare foto su ricetta iniziale e precedentemente scaricata, cambio cocktail e stampa. Dettagli in docs/cocktails.md.
+
 ## 2026-12-14 - Scansione annate in Prezzi rapidi e Stampa etichette
 
 - Causa verificata: Informazioni articoli espande la famiglia dal barcode; ricerca Prezzi rapidi (usata anche dal selettore articoli etichette) confrontava solo associazioni dirette. Nuovo tools/article_barcodes.py riusa la convenzione base/primo trattino + base-* e tutte le associazioni reali, con precedenza id_art sul codice legacy, escape wildcard e deduplica.

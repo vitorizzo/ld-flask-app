@@ -1,5 +1,29 @@
 # Calcolo cocktail — bozza
 
+## Foto del cocktail (2026-12-15)
+
+La scheda mostra la foto indicativa fornita da TheCocktailDB, con testo alternativo
+e attribuzione distinta dalla fonte della ricetta (le dosi IBA restano IBA).
+Le nuove importazioni conservano `image_url` dal campo `strDrinkThumb` nel JSON
+archiviato. Per le ricette gia' salvate prive di immagine si effettua un lookup
+per ID; per le quattro iniziali una ricerca per nome esatto (Spritz ammette anche
+il nome Aperol Spritz). Non si sceglie una foto da una corrispondenza parziale.
+
+GET `/developer/cocktails/photo?recipe_id=...`, con gli stessi guard dev e no-store,
+restituisce solo metadata da un cocktail presente in archivio. Questa lettura
+non scrive dati e non cambia ricette/dosi. Le immagini sono riferimenti HTTPS al
+percorso `/images/media/drink/` del provider; URL esterni e schemi diversi sono
+rifiutati. Non vengono scaricati binari sul server. L'immagine viene caricata dal
+browser senza Referer ed e' inclusa nella stampa, con dimensione massima di 40 mm.
+
+Client con stato caricamento, cache metadata per pagina, abort/generazione per
+cambi di selezione e fallback per foto assente, errore immagine o servizio offline.
+Le ricette e i calcoli restano disponibili anche senza foto. Asset cocktails3;
+nessuna nuova migrazione o dipendenza, basta aggiornare codice e riavviare web.
+Test Python su normalizzazione/URL e recupero di foto locali/archiviate/nuove,
+permessi e assenza di match; test Node su load/error, alt, cache e risposte obsolete.
+Resa visiva e stampa fisica da verificare su dispositivo dopo attivazione.
+
 Pagina `/developer/cocktails`, menu Developer e collegamento dalla sua dashboard.
 Accesso dev con peso live, pagina e POST `/developer/cocktails/calculate` non
 configurabili dalle policy: la bozza non e' ancora rilasciata allo staff.

@@ -1,3 +1,9 @@
+## Foto ricettario cocktail (2026-12-15)
+
+- tools/cocktail_catalog.py: normalizzazione image_url da strDrinkThumb e validazione URL HTTPS drink del provider; recipe_photo recupera metadata per ricette note, con lookup ID o nome esatto per quelle iniziali, senza scritture DB.
+- routes/cocktails.py: GET /developer/cocktails/photo con guard dev e no-store. templates/functions/cocktails.html e static/js/cocktails.js: figura con alt/attribuzione, stato e fallback, metadata cache per pagina e abort/generazione al cambio cocktail. CSS responsive foto/testo e stampa 40 mm, asset cocktails3.
+- Test catalogo/client estesi a foto nuove/pregresse/locali, validazione URL, accesso, cambio selezione/load/error e cleanup. Nessuna nuova tabella/migrazione/dipendenza; note in docs/cocktails.md.
+
 ## Ricerca barcode con annate per prezzi/etichette (2026-12-14)
 
 - tools/article_barcodes.py: barcode_family_filter risolve tutte le associazioni tramite id_art canonico o cod_art legacy e genera il filtro base/base-* con escape dei caratteri LIKE, secondo la convenzione di Informazioni articoli.

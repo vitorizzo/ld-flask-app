@@ -3,6 +3,10 @@
 .cocktail-page h1, .cocktail-page h2 { text-align:left; }
 .cocktail-page h1 small { font-size:.65em; }
 .cocktail-panel { padding:calc(var(--ld-page-padding) * var(--ld-ui-scale, 1)); border:1px solid currentColor; border-radius:var(--ld-radius); margin:1em 0; min-width:0; }
+.cocktail-recipe-grid { display:grid; grid-template-columns:minmax(0,220px) minmax(0,1fr); gap:1.5em; align-items:start; }
+#cocktail-photo-figure { margin:0; }
+#cocktail-photo { display:block; width:100%; height:auto; aspect-ratio:1; object-fit:contain; border-radius:var(--ld-radius); }
+#cocktail-photo-figure figcaption { margin-top:.4em; font-size:.8em; }
 .cocktail-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1em; }
 .cocktail-page label { display:grid; gap:.4em; min-width:0; align-content:start; }
 .cocktail-page :is(input,select) { background:#fff; color:#202020; font:inherit; width:100%; min-width:0; }
@@ -21,6 +25,8 @@
 #cocktail-online-results { display:flex; flex-wrap:wrap; gap:.6em; }
 .cocktail-ingredient small { display:block; font-weight:normal; }
 [data-responsive-mode="mobile"] .cocktail-controls { grid-template-columns:1fr; }
+[data-responsive-mode="mobile"] .cocktail-recipe-grid { grid-template-columns:1fr; }
+[data-responsive-mode="mobile"] #cocktail-photo-figure { max-width:280px; }
 [data-responsive-mode="mobile"] .cocktail-ingredient { grid-template-columns:repeat(2,minmax(0,1fr)); }
 [data-responsive-mode="mobile"] .cocktail-ingredient strong { grid-column:1/-1; }
 @media print {
@@ -29,6 +35,9 @@
   .cocktail-page { position:absolute; inset:0; background:#fff !important; color:#000 !important; width:100%; font-size:11pt; padding:0 !important; }
   .cocktail-page :is(form,.cocktail-controls,button,.cocktail-footnote,.cocktail-online) { display:none !important; }
   .cocktail-panel { border:0; padding:0; }
+  .cocktail-recipe-grid { grid-template-columns:40mm minmax(0,1fr); break-inside:avoid; }
+  #cocktail-photo-figure { max-width:40mm; }
+  #cocktail-photo-status { display:none !important; }
   .cocktail-table { overflow:visible; }
   .cocktail-table tr { break-inside:avoid; }
   .cocktail-page a::after { content:' (' attr(href) ')'; font-size:9pt; }
