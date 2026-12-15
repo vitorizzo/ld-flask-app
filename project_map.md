@@ -1,3 +1,11 @@
+## Ricettario selettivo, preparazioni e costi cocktail (2026-12-15)
+
+- tools/cocktail_catalog.py: preview_recipe/read_preview con token firmato a 1 ora, salvataggio esplicito da anteprima, omonimi distinti senza sovrascrivere IBA. tools/cocktails.py: esclusione seed da AppPreference, prepared_recipe, dosi personalizzabili e costing.
+- tools/cocktail_planning.py: valori base per sinonimi/dosi, aggiunta ghiaccio opzionale, piani ingredienti/prodotti, quote e formati dimensionali, lookup Articoli e prezzi autorizzati dal resolver centrale. Costing Decimal: consumo, per-cocktail, confezioni aggregate/arrotondate, costi incompleti espliciti. Persistenza AppPreference cocktails.defaults/plan.<id>/hidden.<id>, revisioni e lock; nessuna migrazione.
+- routes/cocktails.py: nuovi GET /preview, DELETE /recipes/<id>, GET/POST /defaults, POST /plan, GET /products (tutti sotto /developer/cocktails), guard dev non configurabile/no-store, errori 400/409/502/503. Index espone defaults/piani/fonti autorizzate; calculate accetta anteprima firmata e prodotti.
+- static/js/cocktail_planner.js: modale ingranaggio con lifecycle/busy, ricerca/selezione esplicita prodotti, quote/formati/prezzi e salvataggio piani. cocktails.js: anteprima vs archivio, delete, dosi e prodotti, risultati/print dei costi; template e CSS aggiornati, cache cocktails4. Nessuna scrittura a prodotti/stock/ordini.
+- tests/test_cocktail_planning.py e test_cocktail_planner.mjs con regressioni cocktail/catalogo/client/cache. Fixture visuale locale .codex_tmp/test_cocktail_planning_ui.py (Edge senza risultati DOM nella sessione); documentazione corrente docs/cocktails.md.
+
 ## Foto ricettario cocktail (2026-12-15)
 
 - tools/cocktail_catalog.py: normalizzazione image_url da strDrinkThumb e validazione URL HTTPS drink del provider; recipe_photo recupera metadata per ricette note, con lookup ID o nome esatto per quelle iniziali, senza scritture DB.

@@ -30,7 +30,7 @@ class CocktailCalculations(unittest.TestCase):
         self.assertEqual(zero['rows'][0]['missing'], '0')
 
     def test_all_available_complete(self):
-        items = {i['id']:dict(stock=10000, dose=100 if i['amount'] is None else None)
+        items = {i['id']:dict(stock=10000, dose=100 if i['amount'] is None else i['amount'])
                  for i in recipes()[0]['ingredients']}
         r = calculate(dict(recipe_id='negroni', mode='stock', ingredients=items))
         self.assertEqual(r['count'], 100)

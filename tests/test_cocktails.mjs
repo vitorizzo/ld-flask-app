@@ -10,7 +10,7 @@ class Element {
   removeAttribute(name) { delete this[name]; }
   scrollIntoView() { this.scrolled=true; }
 }
-const nodes=Object.fromEntries(['select','result','error','form','name','method','source','notes','ingredients','search','mode','count','count-label','online-button','online-results','online-status','photo','photo-figure','photo-status'].map(id=>[id,new Element()]));
+const nodes=Object.fromEntries(['select','result','error','form','name','method','source','notes','ingredients','search','mode','count','count-label','online-button','online-results','online-status','photo','photo-figure','photo-status','save-recipe','delete-recipe','archive-state'].map(id=>[id,new Element()]));
 nodes.select.value='negroni';nodes.mode.value='target';nodes.count.value='23';
 const submit=new Element(),printButton=new Element(),pending=[],events={};let start,prints=0;
 const recipes=JSON.parse(fs.readFileSync('config/cocktail_recipes.json','utf8'));
@@ -18,7 +18,7 @@ const page=new Element();page.dataset.calculateUrl='/developer/cocktails/calcula
 const context={console,AbortController,URLSearchParams,setTimeout,clearTimeout,document:{
   addEventListener:(name,fn)=>{start=fn;},querySelector:s=>s==='.cocktail-page'?page:null,
   getElementById:id=>id==='cocktail-data'?{textContent:JSON.stringify(recipes)}:nodes[id.replace('cocktail-','')]},
-  window:{addEventListener:(name,fn)=>events[name]=fn,print:()=>prints++},
+  window:{addEventListener:(name,fn)=>events[name]=fn,print:()=>prints++,confirm:()=>true},
   fetch:(url,options)=>new Promise((resolve,reject)=>pending.push({url,options,resolve,reject}))};
 vm.createContext(context);vm.runInContext(fs.readFileSync('static/js/cocktails.js','utf8'),context);start();
 assert.equal(nodes.name.textContent,'Negroni');assert.match(nodes.ingredients.innerHTML,/data-dose/);
@@ -48,11 +48,15 @@ assert.match(nodes['online-results'].innerHTML,/Test &lt;cocktail&gt;/);
 const before=pending.length;await nodes['online-button'].handlers.click();assert.equal(pending.length,before,'Repeated searches use page cache');
 const downloadEvent={target:{closest:()=>({dataset:{download:'11000'}})}};
 index=pending.length;nodes['online-results'].handlers.click(downloadEvent);
-assert.equal(nodes.search.disabled,true);assert.equal(JSON.parse(pending[index].options.body).provider_id,'11000');
-const imported={id:'tcdb-11000',name:'Test drink',method:'Agita',source:'https://www.thecocktaildb.com/drink/11000',source_label:'TheCocktailDB',notes:'Dosi da controllare',ingredients:[{id:'i1',name:'Rum',amount:'30',unit:'ml',source_measure:'1 <oz>'}]};
-respond(index,{recipe:imported});await tick();
-assert.equal(nodes.select.value,'tcdb-11000');assert.equal(nodes.search.disabled,false);
+assert.equal(nodes.search.disabled,true);assert.match(pending[index].url,/preview\?provider_id=11000/);
+const imported={id:'tcdb-11000',provider_id:'11000',name:'Test drink',method:'Agita',source:'https://www.thecocktaildb.com/drink/11000',source_label:'TheCocktailDB',notes:'Dosi da controllare',ingredients:[{id:'i1',name:'Rum',amount:'30',unit:'ml',source_measure:'1 <oz>'}]};
+respond(index,{recipe:imported,preview_token:'signed-test'});await tick();
+assert.equal(nodes.select.value,'__preview__');assert.equal(nodes.search.disabled,false);
+assert.equal(nodes['save-recipe'].hidden,false);assert.equal(nodes['delete-recipe'].disabled,true);
 assert.equal(nodes.source.textContent,'Fonte della ricetta: TheCocktailDB');assert.match(nodes.ingredients.innerHTML,/1 &lt;oz&gt;/);
+index=pending.length;nodes['save-recipe'].handlers.click();
+assert.equal(JSON.parse(pending[index].options.body).preview_token,'signed-test');
+respond(index,{recipe:imported});await tick();assert.equal(nodes.select.value,'tcdb-11000');assert.equal(nodes['save-recipe'].hidden,true);
 index=pending.length;nodes['online-results'].handlers.click(downloadEvent);respond(index,{error:'Archivio non disponibile'},false);await tick();
 assert.equal(nodes.select.disabled,false);assert.match(nodes['online-status'].textContent,/Archivio/);
 nodes.search.value='unknown';index=pending.length;nodes['online-button'].handlers.click();
@@ -80,6 +84,11 @@ const photoRequests=pending.length;nodes.select.handlers.change();assert.equal(p
 nodes.select.value='americano';index=pending.length;nodes.select.handlers.change();pending[index].reject(Error('Offline'));await tick();
 assert.match(nodes['photo-status'].textContent,/calcoli restano utilizzabili/);
 events.pagehide();assert.equal(nodes.photo.src,undefined);
+page.dataset.photoUrl='';nodes.select.value='tcdb-11000';nodes.select.handlers.change();
+index=pending.length;nodes['delete-recipe'].handlers.click();assert.equal(pending[index].options.method,'DELETE');
+respond(index,{recipes});await tick();assert.equal(nodes.select.value,'negroni');assert.match(nodes['online-status'].textContent,/eliminata/);
+index=pending.length;send();respond(index,{...data,shopping:[{code:'A',name:'Gin',unit:'ml',needed:'690',missing:'0',package_amount:'700',packages:0,package_price:'10',price_source:'costo',purchase_cost:'0'}],cost_complete:false,cost_issues:['Ghiaccio: dose mancante'],cocktail_cost:null,consumption_cost:null,purchase_cost:null,known_consumption_cost:'9',known_purchase_cost:'0'});await tick();
+assert.match(nodes.result.innerHTML,/Stima incompleta/);assert.match(nodes.result.innerHTML,/Confezioni da comprare/);
 console.log('PASS cocktail client: recipe, payload, stale response, abort, escaped output, print, modes, validation, network/session error and retry');
 console.log('PASS online recipes: search/cache, escaping, selection/download, archive failure/retry, source, stale search, empty/error states');
 console.log('PASS cocktail photos: source/alt, load/error fallback, metadata cache, aborted/stale replies and cleanup');

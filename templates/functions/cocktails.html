@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
 {% block title %}Calcolo cocktail - bozza{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/cocktails.css', v=app_version ~ '-cocktails3') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/cocktails.css', v=app_version ~ '-cocktails4') }}">{% endblock %}
 {% block content %}
-<section class="cocktail-page ld-page-standard" data-calculate-url="{{ url_for('cocktails.calculation') }}" data-online-url="{{ url_for('cocktails.online') }}" data-download-url="{{ url_for('cocktails.download') }}" data-photo-url="{{ url_for('cocktails.photo') }}">
-  <header><h1>Calcolo cocktail <small>— bozza</small></h1><p>Ricetta, quantità da preparare e lista della spesa.</p></header>
+<section class="cocktail-page ld-page-standard" data-base-url="{{ url_for('cocktails.index') }}" data-calculate-url="{{ url_for('cocktails.calculation') }}" data-online-url="{{ url_for('cocktails.online') }}" data-download-url="{{ url_for('cocktails.download') }}" data-photo-url="{{ url_for('cocktails.photo') }}">
+  <header><h1>Calcolo cocktail <small>— bozza</small></h1><p>Ricetta, prodotti, lista della spesa e costo della preparazione.</p><button class="btn cocktail-primary" type="button" id="cocktail-settings" title="Valori base cocktail" aria-label="Impostazioni valori base"><i class="fa-solid fa-gear" aria-hidden="true"></i> Valori base</button></header>
   <div class="cocktail-controls">
     <label>Cerca cocktail<input id="cocktail-search" type="search" class="form-control" maxlength="80" placeholder="Nome del cocktail"></label>
     <label>Scegli cocktail<select id="cocktail-select" class="form-select">{% for recipe in recipes %}<option value="{{ recipe.id }}">{{ recipe.name }}</option>{% endfor %}</select></label>
@@ -13,22 +13,30 @@
     <div><figure id="cocktail-photo-figure" hidden><img id="cocktail-photo" alt="" width="350" height="350" decoding="async" referrerpolicy="no-referrer"><figcaption>Foto indicativa · TheCocktailDB</figcaption></figure><p id="cocktail-photo-status" role="status" aria-live="polite"></p></div>
     <div><h2 id="cocktail-name"></h2><p id="cocktail-method"></p><p id="cocktail-notes"></p><a id="cocktail-source" target="_blank" rel="noopener">Fonte della ricetta: IBA</a></div>
   </article>
+  <div class="cocktail-recipe-actions"><span id="cocktail-archive-state" role="status"></span><button type="button" class="btn cocktail-primary" id="cocktail-save-recipe" hidden>Salva nel ricettario</button><button type="button" class="btn btn-outline-danger" id="cocktail-delete-recipe">Elimina dal ricettario</button></div>
   <form id="cocktail-form" novalidate>
     <fieldset class="cocktail-panel cocktail-controls"><legend>Come vuoi calcolare?</legend>
       <label>Modalità<select id="cocktail-mode" class="form-select"><option value="target">Lista della spesa per un numero di cocktail</option><option value="stock">Quanti cocktail coprono gli ingredienti che ho?</option></select></label>
       <label id="cocktail-count-label">Numero cocktail<input id="cocktail-count" type="text" inputmode="numeric" value="10" class="form-control"></label>
     </fieldset>
     <div class="cocktail-panel"><h2>Ricetta per 1 cocktail e disponibilità</h2>
-      <p>Inserisci quello che hai. Vuoto = disponibilità non indicata; 0 = ingrediente assente. Le quantità mancanti entrano nella lista della spesa. Per “q.b.” puoi specificare la dose per cocktail nell’unità indicata.</p>
+      <p>Modifica le dosi per la tua variante e abbina liberamente i prodotti dell’app (es. Aperol, Select, P31 o Limoncello). Se usi più prodotti per un ingrediente, ripartisci la dose con percentuali che sommino 100%. La ricetta originale rimane il riferimento.</p><p>Indica il contenuto della confezione a cui si riferisce l’importo ERP o manuale: il formato non viene dedotto dal nome. Costo, Prezzo 1 e Prezzo 3 conservano le rispettive basi IVA; usa fonti coerenti per un totale confrontabile.</p><p>Disponibile vuoto = non indicato/da acquistare; zero = assente. La disponibilità è dell’ingrediente e viene ripartita fra i prodotti nelle stesse percentuali.</p>
       <div id="cocktail-ingredients"></div>
       <p>Le fette e le scorze sono pezzi già preparati, non frutti interi. Per il Margarita, considera anche il sale se desideri il bordo.</p>
+      <button type="button" class="btn btn-outline-secondary" id="cocktail-save-plan">Salva dosi e abbinamenti per questo cocktail</button><p id="cocktail-plan-status" role="status" aria-live="polite"></p>
     </div>
     <button class="btn cocktail-primary" type="submit">Calcola</button>
     <p id="cocktail-error" role="alert" hidden></p>
   </form>
   <section id="cocktail-result" class="cocktail-panel" aria-live="polite" hidden></section>
-  <p class="cocktail-footnote">Ricettario locale con ricette IBA e ricette scaricate da TheCocktailDB. Quando un nome non è in archivio viene cercato online: scegli un risultato per scaricarlo e conservarlo. Le dosi non riconosciute richiedono quantità e unità manuali. Calcolo teorico senza scarti o diluizione; ghiaccio e guarnizioni nelle istruzioni vanno considerati anche se non elencati. Nessuna modifica alle giacenze dell’app.</p>
+  <p class="cocktail-footnote">Le ricette online si aprono in anteprima: salvarle nel ricettario è una scelta esplicita. Le dosi non riconosciute richiedono quantità e unità manuali. Calcolo teorico senza scarti o diluizione; ghiaccio e guarnizioni vanno considerati anche se non elencati. Nessuna modifica alle giacenze, nessun ordine o acquisto generato.</p>
 </section>
+<div class="modal fade ld-modal ld-modal-standard" id="cocktail-settings-modal" tabindex="-1" aria-labelledby="cocktail-settings-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title" id="cocktail-settings-title">Valori base cocktail</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+    <form id="cocktail-settings-form"><div class="modal-body"><p>Valori condivisi. Le regole completano solo dosi non quantificate; una dose personalizzata ha priorità. Nessuna quantità viene presunta: lascia vuoto ciò che va verificato.</p><div id="cocktail-rules"></div><button type="button" class="btn btn-outline-secondary" id="cocktail-add-rule">Aggiungi valore base</button><label><input id="cocktail-add-ice" type="checkbox"> Aggiungi ghiaccio quando manca dalla lista, usando la regola “ghiaccio” se configurata</label><p id="cocktail-settings-status" role="alert"></p></div><div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annulla</button><button class="btn btn-info" type="submit" id="cocktail-settings-save">Salva valori base</button></div></form>
+  </div></div>
+</div>
 <script id="cocktail-data" type="application/json">{{ recipes | tojson }}</script>
+<script id="cocktail-planning-data" type="application/json">{{ {'defaults':cocktail_defaults|default({}), 'plans':cocktail_plans|default({}), 'sources':price_sources|default({})}|tojson }}</script>
 {% endblock %}
-{% block extra_js %}<script src="{{ url_for('static', filename='js/cocktails.js', v=app_version ~ '-cocktails3') }}"></script>{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/cocktail_planner.js', v=app_version ~ '-cocktails4') }}"></script><script src="{{ url_for('static', filename='js/cocktails.js', v=app_version ~ '-cocktails4') }}"></script>{% endblock %}

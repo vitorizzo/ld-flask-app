@@ -10,8 +10,31 @@ from sqlalchemy.exc import IntegrityError
 from extensions import db
 from models import AppPreference
 from tools.cocktails import recipes
+from itsdangerous import URLSafeTimedSerializer, BadSignature
 
 PREFIX = 'cocktails.recipe.'
+
+
+def preview_recipe(provider_id):
+    if not isinstance(provider_id,str) or not re.fullmatch(r'\d{1,12}',provider_id):
+        raise ValueError('Seleziona un risultato online valido.')
+    drinks=remote('lookup',{'i':provider_id})
+    if not drinks:
+        raise ValueError('Ricetta non più disponibile.')
+    recipe=normalize(drinks[0])
+    if recipe['provider_id']!=provider_id:
+        raise CatalogError('Risposta non coerente con la ricetta selezionata.')
+    token=URLSafeTimedSerializer(current_app.secret_key,salt='cocktail-preview-v1').dumps(recipe)
+    return dict(recipe=recipe,preview_token=token)
+
+
+def read_preview(token):
+    if not isinstance(token,str) or len(token)>100000:
+        raise ValueError('Anteprima non valida.')
+    try:
+        return URLSafeTimedSerializer(current_app.secret_key,salt='cocktail-preview-v1').loads(token,max_age=3600)
+    except BadSignature:
+        raise ValueError('Anteprima scaduta o non valida. Riapri la ricetta online.') from None
 
 
 def image_url(value):
@@ -138,21 +161,24 @@ def search_online(query):
     return found
 
 
-def download_recipe(provider_id):
+def download_recipe(provider_id, preview_token=None):
     if not isinstance(provider_id, str) or not re.fullmatch(r'\d{1,12}', provider_id):
         raise ValueError('Seleziona un risultato online valido.')
     key = PREFIX + provider_id
     saved = AppPreference.query.filter_by(key=key).first()
     if saved:
         return saved.value_json
-    drinks = remote('lookup', {'i':provider_id})
-    if not drinks:
-        raise ValueError('La ricetta selezionata non è più disponibile.')
-    recipe = normalize(drinks[0])
+    if preview_token:
+        recipe = read_preview(preview_token)
+    else:
+        drinks = remote('lookup', {'i':provider_id})
+        if not drinks:
+            raise ValueError('La ricetta selezionata non è più disponibile.')
+        recipe = normalize(drinks[0])
     if recipe['provider_id'] != provider_id:
         raise CatalogError('La banca dati ha restituito una ricetta diversa da quella selezionata.')
     existing = next((r for r in recipes() if r['name'].strip().casefold() == recipe['name'].casefold()), None)
-    if existing:
+    if existing and not preview_token:
         return existing
     db.session.add(AppPreference(key=key, category='Ricettario cocktail', label=recipe['name'],
                                  value_type='json', value_json=recipe))

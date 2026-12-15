@@ -21,13 +21,15 @@ def recipes():
     base = list(local_recipes())
     if has_app_context():
         from models import AppPreference
+        hidden = {row.key[len('cocktails.hidden.'):] for row in AppPreference.query.filter(AppPreference.key.startswith('cocktails.hidden.')).all()}
+        base = [r for r in base if r['id'] not in hidden]
         saved = AppPreference.query.filter(AppPreference.key.startswith('cocktails.recipe.')).order_by(AppPreference.label).all()
-        names = {r['name'].casefold() for r in base}
+        ids = {r['id'] for r in base}
         for row in saved:
             recipe = row.value_json
-            if isinstance(recipe, dict) and recipe.get('name', '').casefold() not in names:
+            if isinstance(recipe, dict) and recipe.get('id') not in ids:
                 base.append(recipe)
-                names.add(recipe['name'].casefold())
+                ids.add(recipe['id'])
     return base
 
 
@@ -51,7 +53,8 @@ def blank(value):
 def calculate(data):
     if not isinstance(data, dict):
         raise ValueError('Richiesta non valida.')
-    recipe = next((r for r in recipes() if r['id'] == data.get('recipe_id')), None)
+    from tools.cocktail_planning import prepared_recipe, costing
+    recipe = prepared_recipe(data)
     if recipe is None:
         raise ValueError('Seleziona un cocktail valido.')
     mode = data.get('mode')
@@ -67,24 +70,27 @@ def calculate(data):
             raise ValueError('Dati ingrediente non validi.')
         dose = item['amount']
         dose_unit = item['unit']
-        manual = dose is None and not blank(entry.get('dose'))
+        if 'dose' in entry and blank(entry['dose']):
+            dose = None
+        manual = not blank(entry.get('dose'))
         if manual:
             dose = number(entry['dose'], item['name'] + ': dose', positive=True)
             dose_unit = entry.get('dose_unit') or dose_unit
             if dose_unit not in ('ml', 'g', 'pz'):
                 raise ValueError(f"{item['name']}: unità della dose non valida.")
+            manual = item['amount'] is None or dose!=Decimal(str(item['amount'])) or dose_unit!=item['unit']
         dose = Decimal(str(dose)) if dose is not None else None
         stock = None
         if not blank(entry.get('stock')):
             unit = entry.get('unit', dose_unit)
-            if unit not in FACTORS or FACTORS[unit][0] != FACTORS[dose_unit][0]:
+            if not isinstance(unit,str) or unit not in FACTORS or FACTORS[unit][0] != FACTORS[dose_unit][0]:
                 raise ValueError(f"{item['name']}: unità incompatibile.")
             stock = number(entry['stock'], item['name']) * FACTORS[unit][1] / FACTORS[dose_unit][1]
             if dose is None:
                 raise ValueError(f"{item['name']}: indica prima la dose per cocktail.")
             capacities.append((int((stock / dose).to_integral_value(rounding=ROUND_FLOOR)), item['name']))
         rows.append(dict(id=item['id'], name=item['name'], unit=dose_unit,
-                         dose=dose, available=stock, manual_dose=manual))
+                         dose=dose, available=stock, manual_dose=manual, default_dose=bool(item.get('default_dose'))))
     if mode == 'target':
         count = number(data.get('count'), 'Numero cocktail', positive=True)
         if count != count.to_integral_value() or count > 100000:
@@ -106,6 +112,8 @@ def calculate(data):
         for field in ('dose', 'available', 'needed', 'missing', 'remaining'):
             if row[field] is not None:
                 row[field] = format(row[field], 'f')
-    return dict(recipe_id=recipe['id'], name=recipe['name'], mode=mode, count=count,
+    result = dict(recipe_id=recipe['id'], name=recipe['name'], mode=mode, count=count,
                 complete_dosed=complete, unquantified=[r['name'] for r in rows if r['dose'] is None],
                 limiting=[name for n, name in capacities if n == count] if mode == 'stock' else [], rows=rows)
+    result.update(costing(result, supplied))
+    return result
