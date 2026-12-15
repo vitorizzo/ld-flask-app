@@ -40,6 +40,8 @@ PREFERENCE_CATEGORY_ORDER = [
 ]
 
 PREFERENCE_DEFINITIONS: list[PreferenceDefinition] = [
+    PreferenceDefinition(key='matrixws.poll_retries',category='TeamSystem MATRIXWS',label='Retry lettura batch transitori',value_type='int',default=2,config_key='MATRIXWS_POLL_RETRIES',sort_order=91,description='Da 0 a 5: ritenta solo la lettura dello stesso UUID per errori transitori. Non riavvia batch senza UUID.'),
+    PreferenceDefinition(key='matrixws.poll_retry_delay',category='TeamSystem MATRIXWS',label='Attesa base retry batch (secondi)',value_type='float',default=2,config_key='MATRIXWS_POLL_RETRY_DELAY',sort_order=92,description='Da 0,1 a 30 secondi, attesa esponenziale e limite complessivo del batch preservato.'),
     PreferenceDefinition(
         key='cocktails.api_key', category='Cocktail', label='Chiave API TheCocktailDB',
         value_type='secret', default='1', config_key='COCKTAILDB_API_KEY', sort_order=10,

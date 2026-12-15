@@ -21,7 +21,7 @@ class MatrixWSError(RuntimeError):
         """Espone metadati e messaggi d'errore, senza riversare record o credenziali nei log."""
         details = self.details if isinstance(self.details, dict) else {}
         result = {"kind": self.kind}
-        for key in ("status_code", "batch_uuid", "elapsed"):
+        for key in ("status_code", "batch_uuid", "elapsed", "retry_count"):
             if key in details:
                 result[key] = details[key]
         messages = []
@@ -70,15 +70,24 @@ class MatrixWSConfig:
     start: str
     application: str
     secret: str
+    poll_retries: int = 2
+    poll_retry_delay: float = 2.0
 
     @classmethod
     def from_app_config(cls, config) -> "MatrixWSConfig":
+        try:
+            retries=int(config.get('MATRIXWS_POLL_RETRIES',2))
+            delay=float(config.get('MATRIXWS_POLL_RETRY_DELAY',2))
+            if not 0<=retries<=5 or not .1<=delay<=30:raise ValueError()
+        except (ValueError,TypeError,OverflowError):
+            raise MatrixWSError('Parametri retry MATRIXWS non validi.',kind='configuration') from None
         result = cls(
             base_url=str(config.get("MATRIXWS_BASE_URL") or "").strip().rstrip("/"),
             environment=str(config.get("MATRIXWS_ENVIRONMENT") or "").strip(),
             start=str(config.get("MATRIXWS_START") or "").strip(),
             application=str(config.get("MATRIXWS_APPLICATION") or "").strip(),
             secret=str(config.get("MATRIXWS_SECRET") or "").strip(),
+            poll_retries=retries,poll_retry_delay=delay,
         )
         result.validate()
         return result
@@ -418,11 +427,24 @@ def wait_for_batch_result(
     started_at = monotonic()
     interval = max(float(poll_interval), 0.1)
     deadline = started_at + max(float(max_wait), interval)
+    retries=0
+
+    def retry_read():
+        nonlocal retries
+        delay=config.poll_retry_delay*(2**retries)
+        if retries>=config.poll_retries or monotonic()+delay>=deadline:return False
+        retries+=1
+        sleep(delay)
+        return True
     if progress_callback:
         progress_callback(batch_uuid, 0.0)
 
     while True:
-        result = call_batch_response(config, batch_uuid, timeout=poll_timeout)
+        try:
+            result = call_batch_response(config, batch_uuid, timeout=poll_timeout)
+        except MatrixWSError as exc:
+            if exc.kind in {'timeout','transport'} and retry_read():continue
+            raise
         elapsed = max(monotonic() - started_at, 0.0)
         if is_batch_not_finished(result):
             if progress_callback:
@@ -438,6 +460,8 @@ def wait_for_batch_result(
         if result["status_code"] == 401:
             raise MatrixWSError("Secret MATRIXWS scaduto durante il polling.", kind="unauthorized")
         if not result["ok"]:
+            transient=result['status_code'] in {429,502,503,504} or _contains_text(result.get('json'),'AlreadyLocked')
+            if transient and retry_read():continue
             raise MatrixWSError(
                 f"Lettura batch MATRIXWS fallita con HTTP {result['status_code']}.",
                 kind="async_response",
@@ -445,6 +469,7 @@ def wait_for_batch_result(
                     "batch_uuid": batch_uuid,
                     "status_code": result["status_code"],
                     "response": result.get("json") if result.get("json") is not None else result.get("text"),
+                    "retry_count": retries,
                 },
             )
         if progress_callback:

@@ -30,14 +30,17 @@ class ArticleImportConflictTests(unittest.TestCase):
         self.ctx.push()
         default = Articoli.__table__.c.id_art.server_default
         resolution_id_type = ImportConflictResolution.__table__.c.id.type
+        action_id_type = ImportConflictAction.__table__.c.id.type
         try:
             Articoli.__table__.c.id_art.server_default = None
             ImportConflictResolution.__table__.c.id.type = Integer()
+            ImportConflictAction.__table__.c.id.type = Integer()
             db.metadata.create_all(db.engine, tables=[m.__table__ for m in (
                 Articoli, ImportRun, ImportConflict, ImportConflictAction, ImportConflictResolution, ProductLabel, ProductLabelArticle)])
         finally:
             Articoli.__table__.c.id_art.server_default = default
             ImportConflictResolution.__table__.c.id.type = resolution_id_type
+            ImportConflictAction.__table__.c.id.type = action_id_type
         db.session.execute(text("CREATE TABLE import_inventario (id INTEGER PRIMARY KEY, articolo_id TEXT, id_art BIGINT REFERENCES articoli(id_art))"))
         db.session.execute(text("CREATE TABLE zbarcode_test (id INTEGER PRIMARY KEY, cod_art TEXT, id_art BIGINT REFERENCES articoli(id_art), UNIQUE(id_art))"))
         db.session.add_all([
@@ -137,7 +140,7 @@ class ArticleImportConflictTests(unittest.TestCase):
         self.assertEqual(data["pending_count"], 2)
         self.assertEqual(data["conflict"]["payload"]["old_code"], "OLD")
         with current_app.test_request_context("/settings/resolve_conflict", method="POST",
-                json={"id": data["conflict"]["id"], "action": "MERGE"}), patch(
+                json={"id": data["conflict"]["id"], "revision":data['conflict']['revision'], "action": "MERGE"}), patch(
                 "routes.settings.current_user", SimpleNamespace(id=1, is_authenticated=True)):
             result = inspect.unwrap(resolve_conflict)().get_json()
         self.assertTrue(result["ok"], result)
@@ -166,8 +169,10 @@ class ArticleImportConflictTests(unittest.TestCase):
                      "db": {"descrizione": "Same", "prezzo": 2}})
         db.session.add(conflict)
         db.session.commit()
+        from tools.article_conflict_workflow import conflict_view
+        revision=conflict_view(conflict)['revision']
         with current_app.test_request_context("/settings/resolve_conflict", method="POST",
-                json={"id": conflict.id, "action": "KEEP_CSV"}):
+                json={"id": conflict.id, "revision":revision, "action": "KEEP_CSV"}),patch('routes.settings.current_user',SimpleNamespace(id=1,is_authenticated=True)):
             result = inspect.unwrap(resolve_conflict)().get_json()
         self.assertTrue(result["ok"], result)
         self.assertEqual(db.session.get(Articoli, "NEW").descrizione, "Updated")

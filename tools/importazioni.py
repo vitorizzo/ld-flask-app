@@ -97,8 +97,10 @@ def _sha256_text(value) -> str | None:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def _find_conflict_rule(conflict_type, entity_key, field, csv_value, db_value):
+def _find_conflict_rule(conflict_type, entity_key, field, csv_value, db_value, context=None):
     from models import ImportConflictResolution
+    if context is not None:
+        return context.rule(conflict_type,entity_key,field,csv_value,db_value)
 
     db_hash = _sha256_text(db_value)
     csv_hash = _sha256_text(csv_value)
@@ -114,10 +116,7 @@ def _find_conflict_rule(conflict_type, entity_key, field, csv_value, db_value):
         .order_by(ImportConflictResolution.created_at.desc(), ImportConflictResolution.id.desc())
         .first()
     )
-    if always_rule:
-        return always_rule
-
-    return (
+    conditional_rule = (
         ImportConflictResolution.query
         .filter_by(
             type=conflict_type,
@@ -130,6 +129,8 @@ def _find_conflict_rule(conflict_type, entity_key, field, csv_value, db_value):
         .order_by(ImportConflictResolution.created_at.desc(), ImportConflictResolution.id.desc())
         .first()
     )
+    candidates=[r for r in (always_rule,conditional_rule) if r is not None]
+    return max(candidates,key=lambda r:(r.created_at,r.id)) if candidates else None
 
 
 def _apply_import_conflict_resolution_if_available(conflict_type, entity_key, csv_obj, db_obj, articolo, counters):
@@ -166,10 +167,10 @@ def _apply_import_conflict_resolution_if_available(conflict_type, entity_key, cs
     return False
 
 
-def _add_import_conflict_once(run, conflict_type, payload, counters):
+def _add_import_conflict_once(run, conflict_type, payload, counters, context=None):
     from models import ImportConflict
 
-    existing = (
+    existing = context.pending(conflict_type,payload) if context is not None else (
         ImportConflict.query
         .filter(
             ImportConflict.status == "pending",
@@ -190,6 +191,8 @@ def _add_import_conflict_once(run, conflict_type, payload, counters):
         created_at=datetime.utcnow(),
     )
     db.session.add(conflict)
+    if context is not None:
+        context.remember(conflict)
     counters["conflicts"] += 1
     return conflict, True
 
@@ -1136,7 +1139,7 @@ def compare_matrixws_customer_statements(response_body):
 
 def _parse_matrixws_article_decimal(value):
     """Converte i decimali MATRIXWS (virgola italiana) senza perdita silenziosa."""
-    raw = str(value or "").strip().replace(" ", "")
+    raw = str(value if value is not None else "").strip().replace(" ", "")
     if not raw:
         return Decimal("0.00")
     if "," in raw and "." in raw:
@@ -1144,7 +1147,10 @@ def _parse_matrixws_article_decimal(value):
     else:
         raw = raw.replace(",", ".")
     try:
-        return Decimal(raw)
+        result = Decimal(raw)
+        if not result.is_finite():
+            raise ValueError('Valore non finito')
+        return result
     except (InvalidOperation, ValueError) as exc:
         raise ValueError(f"Valore decimale MATRIXWS non valido: {value!r}") from exc
 
@@ -1153,16 +1159,16 @@ def _parse_matrixws_article_row(row):
     """Mappa il tracciato reale 500004/1 sui campi prezzo separati."""
     code = _clean_registry_text(row.get("M-CODMAG"))
     description = _clean_registry_text(row.get("M-DESCRIZIONE"))
-    additional = _clean_registry_text(row.get("M-DESCRAGG"))
+    additional = _clean_registry_text(row.get("M-DESCRAGG")) or ""
     if not code or not description:
         return None
     prezzo_1 = _parse_matrixws_article_decimal(row.get("M-PREZZO(1)"))
     prezzo_3_raw = row.get("M-PREZZO(3)")
-    prezzo_3 = _parse_matrixws_article_decimal(prezzo_3_raw) if str(prezzo_3_raw or "").strip() else None
+    prezzo_3 = _parse_matrixws_article_decimal(prezzo_3_raw) if prezzo_3_raw is not None and str(prezzo_3_raw).strip() else None
     costo_raw = row.get("M-COSTOULA")
-    costo = _parse_matrixws_article_decimal(costo_raw) if str(costo_raw or "").strip() else None
+    costo = _parse_matrixws_article_decimal(costo_raw) if costo_raw is not None and str(costo_raw).strip() else None
     iva_raw = row.get("M-ALIVA")
-    aliquota_iva = _parse_matrixws_article_decimal(iva_raw) if str(iva_raw or "").strip() else None
+    aliquota_iva = _parse_matrixws_article_decimal(iva_raw) if iva_raw is not None and str(iva_raw).strip() else None
     return {
         "cod_art": code,
         "descrizione": description,
@@ -1634,12 +1640,14 @@ def import_articoli_matrixws(task_id=None):
         run = ImportRun(task_id=str(task_id or "matrixws"), file_name="MATRIXWS 500004/1")
         db.session.add(run)
         db.session.flush()
+        from tools.article_conflict_workflow import ConflictContext, description_key
+        conflict_context = ConflictContext()
         # Matching text is only a review candidate, never sufficient for automatic deletion.
         absent_by_description = {}
         source_description_counts = Counter(
-            (p["descrizione"].strip(), p["descrizione_aggiuntiva"].strip()) for p in parsed_rows.values())
+            description_key(p["descrizione"],p["descrizione_aggiuntiva"]) for p in parsed_rows.values())
         for previous in Articoli.query.filter(~Articoli.cod_art.in_(list(parsed_rows))).all():
-            key = ((previous.descrizione or "").strip(), (previous.descrizione_aggiuntiva or "").strip())
+            key = description_key(previous.descrizione,previous.descrizione_aggiuntiva)
             absent_by_description.setdefault(key, []).append(previous)
 
         for index, (code, parsed) in enumerate(parsed_rows.items(), 1):
@@ -1659,7 +1667,7 @@ def import_articoli_matrixws(task_id=None):
                     if (getattr(item, field) or "") == parsed[field]:
                         continue
                     rule = _find_conflict_rule("CODICE_RIASSEGNATO_O_DESC_DISCORDANTE", code,
-                                               field, parsed[field], getattr(item, field))
+                                               field, parsed[field], getattr(item, field), conflict_context)
                     if rule and rule.action == "KEEP_CSV":
                         setattr(item, field, parsed[field])
                         changed = True
@@ -1669,10 +1677,14 @@ def import_articoli_matrixws(task_id=None):
                 if incoming:
                     counters["pending_descriptions"] += 1
                     _add_import_conflict_once(run, "CODICE_RIASSEGNATO_O_DESC_DISCORDANTE",
-                                             {"cod_art": code, "csv": incoming, "db": previous}, counters)
+                                             {"cod_art": code, "csv": incoming, "db": previous}, counters, conflict_context)
 
-            key = (parsed["descrizione"].strip(), parsed["descrizione_aggiuntiva"].strip())
+            key = description_key(parsed["descrizione"],parsed["descrizione_aggiuntiva"])
             candidates = absent_by_description.get(key, [])
+            if len(candidates) == 1 and source_description_counts[key] == 1:
+                separate_rule=conflict_context.rule('RICODIFICA_ARTICOLO',code,'old_code',candidates[0].cod_art,candidates[0].cod_art)
+                if separate_rule and separate_rule.action=='KEEP_DB':
+                    candidates=[]
             if len(candidates) == 1 and source_description_counts[key] == 1:
                 counters["pending_recodings"] += 1
                 _add_import_conflict_once(run, "RICODIFICA_ARTICOLO", {
@@ -1681,7 +1693,7 @@ def import_articoli_matrixws(task_id=None):
                             "descrizione_aggiuntiva": parsed["descrizione_aggiuntiva"]},
                     "db": {"descrizione": candidates[0].descrizione,
                            "descrizione_aggiuntiva": candidates[0].descrizione_aggiuntiva},
-                }, counters)
+                }, counters, conflict_context)
 
             for flag, field, value in (
                 ("has_prezzo_1", "prezzo_1", parsed["prezzo_1"]),

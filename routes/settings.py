@@ -3301,57 +3301,24 @@ def import_conflicts_page():
     return render_template("settings/import_conflicts.html")
 
 
+@settings_bp.after_request
+def conflict_responses_no_store(response):
+    if request.endpoint in {'settings.import_conflicts_page','settings.api_import_conflicts_next','settings.resolve_conflict','settings.deduplicate_import_conflicts'}:
+        response.headers['Cache-Control']='no-store'
+    return response
+
+
 @settings_bp.route("/next_conflict", methods=["GET"])
 @login_required
 @role_required("office")
 def api_import_conflicts_next():
-    from tools.article_conflicts import normalize_article_conflict
-    ctype = request.args.get("type")
-
-    q = ImportConflict.query.filter(ImportConflict.status == "pending")
-    if ctype:
-        q = q.filter(ImportConflict.type == ctype)
-
-    pending_count = q.count()
-    conflict = q.order_by(ImportConflict.created_at.asc(), ImportConflict.id.asc()).first()
-
-    if not conflict:
-        return jsonify({"ok": True, "conflict": None, "pending_count": pending_count})
-
-    duplicate_count = (
-        ImportConflict.query
-        .filter(
-            ImportConflict.status == "pending",
-            ImportConflict.type == conflict.type,
-            ImportConflict.payload == conflict.payload,
-        )
-        .count()
-    )
-    current_position = (
-        q.filter(
-            or_(
-                ImportConflict.created_at < conflict.created_at,
-                and_(
-                    ImportConflict.created_at == conflict.created_at,
-                    ImportConflict.id <= conflict.id,
-                ),
-            )
-        )
-        .count()
-    )
-
-    return jsonify({
-        "ok": True,
-        "pending_count": pending_count,
-        "current_position": current_position,
-        "duplicate_count": duplicate_count,
-        "conflict": {
-            "id": conflict.id,
-            "type": conflict.type,
-            "payload": normalize_article_conflict(conflict.payload),
-            "created_at": conflict.created_at.isoformat() if conflict.created_at else None,
-        }
-    })
+    from tools.article_conflict_workflow import pending_groups, conflict_view
+    groups=pending_groups(request.args.get('type') or None)
+    total=sum(len(g) for g in groups)
+    return jsonify(ok=True,pending_count=total,unique_count=len(groups),
+                   current_position=1 if groups else 0,
+                   duplicate_count=len(groups[0]) if groups else 0,
+                   conflict=conflict_view(groups[0][0]) if groups else None)
 
 
 import hashlib
@@ -3376,126 +3343,32 @@ def _sha256_text(value) -> str | None:
 @login_required
 @role_required("office")
 def resolve_conflict():
-    data = request.get_json(silent=True) or {}
-    conflict_id = data.get("id")
-    action = (data.get("action") or "").strip().upper()
-    mode = (data.get("mode") or "CONDITIONAL").strip().upper()
-    resolve_identical = bool(data.get("resolve_identical", True))
+    from tools.article_conflict_workflow import resolve_instruction, ConflictChanged
+    try:
+        return jsonify(resolve_instruction(request.get_json(silent=True),current_user.id if current_user.is_authenticated else None))
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify(ok=False,error=str(exc)),409 if isinstance(exc,ConflictChanged) else 400
+    except Exception:
+        db.session.rollback()
+        logger.exception('Risoluzione conflitto annullata')
+        return jsonify(ok=False,error='Risoluzione annullata. Nessun dato modificato; riprova dopo aver aggiornato la coda.'),500
 
-    if not conflict_id or action not in {"KEEP_CSV", "KEEP_DB", "SKIP", "MERGE"}:
-        return jsonify(ok=False, error="Payload non valido: servono id e action (KEEP_CSV|KEEP_DB|SKIP|MERGE)."), 400
 
-    c = ImportConflict.query.get(conflict_id)
-    if not c:
-        return jsonify(ok=False, error="Conflitto non trovato."), 404
-    if c.status != "pending":
-        return jsonify(ok=False, error="Conflitto gia risolto: aggiornare la pagina."), 409
-
-    from tools.article_conflicts import normalize_article_conflict, merge_articles
-    payload = normalize_article_conflict(c.payload)
-    old_code, new_code = payload.get("old_code"), payload.get("cod_art")
-    if action == "MERGE":
-        if not old_code or not new_code:
-            return jsonify(ok=False, error="Questo conflitto non identifica una ricodifica."), 400
-        try:
-            moved = merge_articles(old_code, new_code)
-            resolved = 0
-            for pending in ImportConflict.query.filter_by(status="pending").all():
-                candidate = normalize_article_conflict(pending.payload)
-                if candidate.get("old_code") == old_code and candidate.get("cod_art") == new_code:
-                    pending.status = "resolved"
-                    pending.resolved_at = datetime.utcnow()
-                    pending.resolved_by = current_user.id
-                    pending.payload = {**(pending.payload or {}), "merge_result": {
-                        "old_code": old_code, "new_code": new_code, "references": moved}}
-                    resolved += 1
-            db.session.commit()
-            return jsonify(ok=True, duplicates_resolved=resolved, merged=True)
-        except ValueError as exc:
-            db.session.rollback()
-            return jsonify(ok=False, error=str(exc)), 409
-        except Exception:
-            db.session.rollback()
-            logger.exception("Fusione articoli fallita")
-            return jsonify(ok=False, error="Fusione annullata: riferimenti incompatibili. Nessun dato modificato."), 409
-    if old_code and old_code != new_code and action not in {"SKIP", "KEEP_DB"}:
-        return jsonify(ok=False, error="Per una ricodifica usare la fusione esplicita."), 400
-
-    duplicate_q = ImportConflict.query.filter(
-        ImportConflict.status == "pending",
-        ImportConflict.type == c.type,
-        ImportConflict.payload == c.payload,
-    )
-    duplicate_conflicts = duplicate_q.all() if resolve_identical else [c]
-
-    if action == "SKIP" or (old_code and old_code != new_code and action == "KEEP_DB"):
-        for conflict in duplicate_conflicts:
-            conflict.status = "skipped"
-            conflict.resolved_at = datetime.utcnow()
-            conflict.resolved_by = current_user.id if current_user.is_authenticated else None
+@settings_bp.route('/deduplicate_conflicts',methods=['POST'])
+@login_required
+@role_required('office')
+def deduplicate_import_conflicts():
+    from tools.article_conflict_workflow import deduplicate_pending
+    try:
+        result=deduplicate_pending(current_user.id)
         db.session.commit()
-        return jsonify(ok=True, skipped=True, id=c.id, duplicates_resolved=len(duplicate_conflicts))
-
-    payload = normalize_article_conflict(c.payload)
-    cod_art = payload.get("cod_art") or payload.get("entity_key")
-    csv_obj = payload.get("csv") or {}
-    db_obj = payload.get("db") or {}
-
-    if not cod_art:
-        return jsonify(ok=False, error="Payload conflitto senza cod_art/entity_key."), 400
-
-    all_fields = sorted(set(list(csv_obj.keys()) + list(db_obj.keys())))
-    if not all_fields:
-        return jsonify(ok=False, error="Payload conflitto senza campi csv/db."), 400
-
-    rule_mode = mode if mode in {"CONDITIONAL", "ALWAYS"} else "CONDITIONAL"
-    created = 0
-    for conflict in duplicate_conflicts:
-        duplicate_payload = normalize_article_conflict(conflict.payload)
-        duplicate_cod_art = duplicate_payload.get("cod_art") or duplicate_payload.get("entity_key") or cod_art
-        duplicate_csv = duplicate_payload.get("csv") or csv_obj
-        duplicate_db = duplicate_payload.get("db") or db_obj
-        duplicate_fields = sorted(set(list(duplicate_csv.keys()) + list(duplicate_db.keys())))
-
-        for field in duplicate_fields:
-            csv_val = duplicate_csv.get(field)
-            db_val = duplicate_db.get(field)
-            db.session.add(ImportConflictResolution(
-                type=conflict.type,
-                entity_key=str(duplicate_cod_art),
-                field=str(field),
-                db_value=None if db_val is None else str(db_val),
-                csv_value=None if csv_val is None else str(csv_val),
-                db_value_hash=_sha256_text(db_val),
-                csv_value_hash=_sha256_text(csv_val),
-                action=action,
-                mode=rule_mode,
-            ))
-            created += 1
-
-    if action == "KEEP_CSV":
-        art = Articoli.query.filter_by(cod_art=cod_art).first()
-        if not art:
-            return jsonify(ok=False, error=f"Articolo not found for cod_art={cod_art}"), 404
-        if "descrizione" in csv_obj:
-            art.descrizione = csv_obj.get("descrizione")
-        if "descrizione_aggiuntiva" in csv_obj:
-            art.descrizione_aggiuntiva = csv_obj.get("descrizione_aggiuntiva")
-        if "prezzo" in csv_obj:
-            art.prezzo = csv_obj.get("prezzo")
-
-    for conflict in duplicate_conflicts:
-        db.session.delete(conflict)
-    db.session.commit()
-
-    return jsonify(
-        ok=True,
-        resolved=True,
-        action=action,
-        mode=rule_mode,
-        rules_created=created,
-        duplicates_resolved=len(duplicate_conflicts),
-    )
+        logger.info('Deduplica conflitti: %s',result)
+        return jsonify(ok=True,**result)
+    except Exception:
+        db.session.rollback()
+        logger.exception('Deduplica conflitti annullata')
+        return jsonify(ok=False,error='Pulizia annullata: nessuna segnalazione modificata.'),500
 
 
 @settings_bp.route("/get_menu_structure", methods=["GET"])

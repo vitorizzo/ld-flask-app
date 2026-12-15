@@ -1,8 +1,11 @@
-## Diagnosi import articoli e problemi esterni (2026-12-15)
+## Import articoli, conflitti e retry MatrixWS (2026-12-15)
 
-- docs/import_errors_20261215.md: evidenze read-only, riproduzione isolata e piano P0/P1/P2. tools/importazioni.py:_parse_matrixws_article_row rende None l'aggiuntiva facoltativa; import_articoli_matrixws introdotto in d55c8a6 la usa con .strip non protetto nel Counter e nel matching ricodifiche. Crash confermato prima degli aggiornamenti; 326 errori dal09/12 17:02, nessun successo successivo allo snapshot15/12.
-- Nessuna modifica runtime: diagnosi separa bug null da Matrix AlreadyLocked/502 e Poleepo invalid client/secret dal15/12. Controlli anche su zeri numerici del parser e cron live */15 con expires240s, senza variazioni operative. Artefatti sanitizzati/script read-only e riproduzione in .codex_tmp, riferimenti nel documento.
-- Stato di lavoro: cocktail sospesi dopo008f1c9, in attesa di integrare ulteriori informazioni utente per il piano importazioni.
+- `docs/import_errors_20261215.md`: diagnosi log; 326 errori per `.strip()` su descrizione facoltativa null, con rollback dell'import. Poleepo invalid client/secret è stato esplicitamente rimandato. Schedule e credenziali non toccate.
+- `tools/importazioni.py`: parser null-safe per testo opzionale, preserva valori numerici zero; `ConflictContext` evita query N+1 e deduplica i conflitti durante l'import. `tools/article_conflict_workflow.py` gestisce fingerprint semantici, regole recenti, istruzioni per campo, ricodifiche da mantenere separate, merge esplicito, revisioni e audit.
+- `routes/settings.py`, `static/js/import_conflicts.js`, `templates/settings/import_conflicts.html`: conteggi unici, risoluzione istruita e deduplica amministrativa con audit. Cache service worker v36 esclude le API sensibili conflitti.
+- Pulizia DB eseguita il 15/12: 3.932 pending -> 37 distinti; rimosse 3.895 copie identiche, backup completo sul server in `.codex_tmp/conflict_dedup_20261215T142030051351Z`, 28 audit. Verificati 165 risolti e 7.722 regole preservati, 0 copie residue. Nessuna modifica ad articoli/prezzi.
+- `tools/matrixws_client.py` e `tools/preferences.py`: retry configurabili e limitati al polling sicuro del medesimo UUID; mai ripetuto l'avvio di un batch ambiguo. Nessuna variazione cron.
+- Test: 28 unittest Python, test Node UI conflitti e service worker passati; profilo sintetico percorso import. Codice in attesa di deploy/restart web+worker; nessuna migrazione schema. Cocktail in pausa.
 
 ## Ricettario selettivo, preparazioni e costi cocktail (2026-12-15)
 

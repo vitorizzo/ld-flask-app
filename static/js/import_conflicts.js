@@ -1,4 +1,5 @@
 let currentConflict = null;
+let busy=false, generation=0;
 
 // Puoi impostare un default oppure leggere da querystring (?type=...)
 // Se vuoi, possiamo anche farlo dinamico con una select in pagina.
@@ -31,6 +32,13 @@ const btnAlwaysCsv = document.getElementById("btn-always-csv");
 const btnAlwaysDb = document.getElementById("btn-always-db");
 const btnSkip = document.getElementById("btn-skip");
 const btnMerge = document.getElementById("btn-merge");
+const btnSeparate=document.getElementById('btn-separate');
+const btnFields=document.getElementById('btn-fields');
+const btnDedup=document.getElementById('btn-dedup-conflicts');
+const btnRefresh=document.getElementById('btn-refresh-conflicts');
+const instructions=document.getElementById('conflict-instructions');
+const fieldMode=document.getElementById('field-mode');
+function setBusy(value){busy=value;[btnKeepCsv,btnKeepDb,btnAlwaysCsv,btnAlwaysDb,btnSkip,btnMerge,btnSeparate,btnFields,btnDedup,btnRefresh].forEach(b=>{b.disabled=value;});}
 
 function setStatus(msg) {
   elStatus.textContent = msg || "";
@@ -62,6 +70,7 @@ function clearUI() {
   elActions.style.display = "none";
   elKeyBox.style.display = "none";
   elKey.textContent = "";
+  instructions.replaceChildren();
 }
 
 function escapeHtml(s) {
@@ -89,6 +98,8 @@ function renderBoxes(conflict) {
   const db = payload.db || {};
   const recoding = payload.old_code && payload.old_code !== payload.cod_art;
   btnMerge.hidden = !recoding;
+  btnSeparate.hidden=!recoding;
+  btnFields.hidden=fieldMode.hidden=!!recoding;
   [btnKeepCsv, btnKeepDb, btnAlwaysCsv, btnAlwaysDb].forEach(button => { button.hidden = !!recoding; });
 
   // Tipo conflitto
@@ -107,6 +118,20 @@ function renderBoxes(conflict) {
   // Campi: prendiamo l’unione delle chiavi (csv + db), ordinata
   const keys = Array.from(new Set([...Object.keys(csv), ...Object.keys(db)]))
     .sort((a, b) => a.localeCompare(b));
+  instructions.replaceChildren();
+  const explanation=document.createElement('p');
+  explanation.textContent=recoding?'Codici diversi: possono essere ricodifiche, annate o prodotti distinti. Mantieni distinti memorizza la coppia; la fusione richiede conferma esplicita e descrizioni attuali compatibili. I valori mostrati sotto sono lo storico, non un nuovo import.':'Scegli per ogni campo Importazione o DB. Solo questi valori vale per questa combinazione; Sempre applica la preferenza ai prossimi import dell’articolo. I prezzi non vengono modificati da queste decisioni.';
+  instructions.append(explanation);
+  if(recoding){
+    for(const [label,article] of [['Articolo sorgente / nuovo attuale',conflict.current_article],['Articolo precedente attuale',conflict.old_article]]){
+      const p=document.createElement('p');p.textContent=label+': '+(article?`${article.cod_art} · ${article.descrizione||''} · ${article.descrizione_aggiuntiva||''}`:'non presente');instructions.append(p);
+    }
+  }else for(const key of keys){
+    const label=document.createElement('label');label.className='d-block mb-2';label.textContent=key+' — ';
+    const select=document.createElement('select');select.className='form-select';select.dataset.conflictField=key;
+    for(const [value,text] of [['','Scegli istruzione'],['KEEP_CSV','Usa importazione'],['KEEP_DB','Mantieni DB attuale']]){const option=document.createElement('option');option.value=value;option.textContent=text;select.append(option);}
+    label.append(select);instructions.append(label);
+  }
 
   if (keys.length === 0) {
     elCsvFields.innerHTML = `<div class="p-3 text-muted">Nessun campo disponibile.</div>`;
@@ -121,7 +146,7 @@ function renderBoxes(conflict) {
 }
 
 async function fetchJson(url, opts) {
-  const res = await fetch(url, opts);
+  const res = await fetch(url, {credentials:'same-origin',cache:'no-store',...opts});
 
   // Se non è JSON (es. redirect a login -> HTML), lo intercettiamo
   const ct = res.headers.get("content-type") || "";
@@ -139,16 +164,19 @@ async function fetchJson(url, opts) {
 }
 
 async function loadNext() {
+  const own=++generation;setBusy(true);
   clearUI();
   setStatus("Caricamento prossimo conflitto...");
 
   try {
     const data = await fetchJson(`/settings/next_conflict?type=${encodeURIComponent(TYPE)}`);
+    if(own!==generation)return;
     setMetrics({
-      pendingCount: data.pending_count,
+      pendingCount: data.unique_count ?? data.pending_count,
       currentPosition: data.current_position,
       duplicateCount: data.duplicate_count,
     });
+    document.getElementById('conflict-raw-count').textContent=`${data.pending_count||0} segnalazioni fisiche · ${data.unique_count ?? data.pending_count ?? 0} casi distinti. Le copie identiche vengono trattate insieme.`;
 
     if (!data.ok) {
       setStatus("Errore: risposta ok=false");
@@ -174,20 +202,26 @@ async function loadNext() {
     renderBoxes(currentConflict);
     setStatus(`Conflitto #${currentConflict.id} pronto. I duplicati identici verranno risolti insieme.`);
   } catch (err) {
+    if(own!==generation)return;
     setTypeLabel("Errore", "fa-solid fa-circle-exclamation");
     setStatus(String(err));
     elDebug.classList.remove("d-none");
     setDebug({ error: String(err) });
-  }
+  }finally{if(own===generation)setBusy(false);}
 }
 
 async function resolve(action, mode = "CONDITIONAL") {
-  if (!currentConflict) return;
+  if (!currentConflict || busy) return;
+  const fields={};
+  if(action==='FIELDS'){
+    for(const select of instructions.querySelectorAll('[data-conflict-field]')){if(!select.value){setStatus('Scegli un’istruzione per tutti i campi.');return;}fields[select.dataset.conflictField]=select.value;}
+  }
+  setBusy(true);
 
   setStatus(`Invio risoluzione: ${action}${mode === "ALWAYS" ? " (sempre)" : ""}...`);
 
   try {
-    const payload = { id: currentConflict.id, action, mode, resolve_identical: true };
+    const payload = { id: currentConflict.id, revision:currentConflict.revision, action, mode, fields, resolve_identical: true };
     const res = await fetchJson("/settings/resolve_conflict", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -212,7 +246,7 @@ async function resolve(action, mode = "CONDITIONAL") {
     setStatus(String(err));
     elDebug.classList.remove("d-none");
     setDebug({ error: String(err) });
-  }
+  }finally{setBusy(false);}
 }
 
 btnKeepCsv.addEventListener("click", () => resolve("KEEP_CSV"));
@@ -220,6 +254,18 @@ btnKeepDb.addEventListener("click", () => resolve("KEEP_DB"));
 btnAlwaysCsv.addEventListener("click", () => resolve("KEEP_CSV", "ALWAYS"));
 btnAlwaysDb.addEventListener("click", () => resolve("KEEP_DB", "ALWAYS"));
 btnSkip.addEventListener("click", () => resolve("SKIP"));
+btnSeparate.addEventListener('click',()=>resolve('KEEP_SEPARATE'));
+btnFields.addEventListener('click',()=>resolve('FIELDS',fieldMode.value));
+btnRefresh.addEventListener('click',()=>{if(!busy)loadNext();});
+btnDedup.addEventListener('click',async()=>{
+  if(busy||!window.confirm('Eliminare solo le copie identiche delle segnalazioni pendenti? Verrà mantenuto un caso per gruppo e un audit recuperabile; nessun articolo sarà fuso o modificato.'))return;
+  setBusy(true);
+  try{
+    const result=await fetchJson('/settings/deduplicate_conflicts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    if(!result.ok)throw Error(result.error||'Deduplica non riuscita.');
+    await loadNext();setStatus(`Copie eliminate: ${result.removed}. Restano ${result.remaining} casi distinti.`);
+  }catch(error){setStatus(error.message);}finally{setBusy(false);}
+});
 btnMerge.addEventListener("click", () => {
   if (!currentConflict) return;
   const p = currentConflict.payload;

@@ -3,8 +3,8 @@
 ## Ambito e stato
 
 Su richiesta dell'utente, sviluppo cocktail sospeso dopo il commit `008f1c9`.
-Questa sessione analizza importazioni/log e prepara il piano, senza applicare
-correzioni runtime. Ulteriori informazioni dell'utente vanno integrate qui.
+La diagnosi iniziale qui sotto e' stata seguita dalle correzioni software e dalla
+deduplica DB descritte nell'appendice. Poleepo e' stato rimandato dall'utente.
 
 Accesso produzione via SSH in sola lettura: log e contatori Redis (GET/SCAN/HGETALL/
 ZRANGEBYSCORE); query aggregate PostgreSQL con `transaction_read_only=on` e
@@ -160,7 +160,7 @@ il flag has_* attivo. Non e' la causa dei 326 crash e non e' stato dimostrato
 che il feed live stia inviando zeri numerici; e' un difetto riproducibile da
 coprire per evitare di cancellare valori zero nel ripristino degli aggiornamenti.
 
-## 5. Piano di correzione, in ordine
+## 5. Piano di correzione iniziale
 
 ### P0 — Ripristinare gli articoli senza perdere le funzioni corrette
 
@@ -214,6 +214,70 @@ Script diagnostici read-only: `diagnose_imports_20261215.py`,
 `probe_import_db_20261215.py`, `probe_import_runtime_20261215.py`;
 riproduzione locale `reproduce_article_null_20261215.py`.
 
-La causa dominante e' accertata; il piano attende le ulteriori informazioni
-annunciate dall'utente. In questo intervento si versionano solo diagnosi e
-coordinamento: **nessuna correzione runtime o azione di produzione applicata**.
+La diagnosi sopra fotografa lo stato iniziale; per lo stato attuale vedere
+l'appendice seguente.
+
+## 6. Correzioni software e pulizia dei conflitti (15/12/2026)
+
+### Import e prestazioni conflitti
+
+`tools/importazioni.py` ora normalizza l'aggiuntiva facoltativa al confine del
+parser articoli, rende null-safe tutte le chiavi usate nel conteggio/matching e
+preserva zero numerico nei campi decimali. Non modifica il cleaner condiviso con
+le anagrafiche. `ConflictContext` pre-carica conflitti pendenti e regole per
+evitare query per ogni singolo articolo; il profilo sintetico 12.000 articoli /
+4.000 conflitti ha misurato 5 SELECT per passata e seconda passata senza nuovi
+aggiornamenti.
+
+### Istruzioni utente e storico
+
+`tools/article_conflict_workflow.py` e gli endpoint/UI impostazioni permettono:
+
+- istruzione per singolo campo descrittivo, scegliendo CSV o DB, oppure una regola
+  condizionale/permanente; la regola piu' recente applicabile prevale;
+- ricodifica da mantenere separata, skip del singolo caso o merge solo su scelta
+  esplicita. Il merge usa il percorso transazionale esistente;
+- controllo della revisione mostrata per evitare risoluzioni su dati cambiati;
+- conteggio casi unici e copie residue, con deduplica amministrativa tracciata.
+
+La risoluzione dei conflitti non modifica i prezzi. Gli esiti vengono conservati
+nello storico/audit; le decisioni non producono merge automatici. Le API sensibili
+sono no-store anche nel service worker.
+
+### Deduplica DB autorizzata
+
+L'utente ha chiesto di eliminare le copie multiple. Prima della transazione e'
+stato creato un backup integrale dei record pending e delle azioni collegate,
+insieme a piano e checksum, sul server:
+`.codex_tmp/conflict_dedup_20261215T142030051351Z`.
+
+Esito verificato dopo commit:
+
+| Voce | Prima | Dopo |
+|---|---:|---:|
+| Conflitti pending | 3.932 | 37 |
+| Copie rimosse | — | 3.895 |
+| Casi distinti | 37 | 37 |
+| Pending risolti storici | 165 | 165 |
+| Regole conflitto | 7.722 | 7.722 |
+| Copie residue | — | 0 |
+| Eventi audit deduplica | — | 28 |
+
+Per ogni gruppo e' stato mantenuto il record piu' vecchio; gli audit collegati
+sono stati riassegnati al keeper, le copie pending eliminate e un audit contiene
+il payload originale. Nessun articolo, prezzo, regola o risoluzione preesistente
+e' stato alterato. La pulizia non ha avviato importazioni.
+
+### Retry MatrixWS e verifiche
+
+Il polling del risultato Matrix puo' ripetere una lettura sullo stesso UUID,
+con budget e ritardo configurabili (default 2 tentativi, 2 secondi), solo per
+errori temporanei/trasporto. Non ripete l'avvio di un batch ambiguo e non ritenta
+errori permanenti o `BATCH_NOT_FOUND`. Preferenze cron invariate.
+
+Verifiche: 28 test Python import, workflow conflitti e polling MatrixWS passati;
+test Node UI conflitti e service worker passati. Riproduzione parser copre null,
+vuoto, spazi e zeri. Profilo prestazioni eseguito su SQLite sintetico; PostgreSQL
+isolato non disponibile localmente. Nessuna importazione reale, richiesta Matrix
+o credenziale Poleepo provata. Le correzioni software non sono ancora distribuite:
+serve aggiornare codice e riavviare web e worker, senza migrazioni schema.

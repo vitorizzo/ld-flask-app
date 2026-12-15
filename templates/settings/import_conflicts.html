@@ -223,6 +223,8 @@
       <a class="btn btn-outline-secondary" href="{{ url_for('settings.settings_index') }}">
         <i class="fa-solid fa-arrow-left me-1"></i>Dashboard
       </a>
+      <button type="button" class="btn btn-outline-secondary" id="btn-refresh-conflicts">Aggiorna coda</button>
+      <button type="button" class="btn btn-outline-warning" id="btn-dedup-conflicts">Elimina copie identiche</button>
     </div>
 
     <div class="card conflict-status-card">
@@ -248,6 +250,7 @@
             <div class="conflict-metric-label">Identici</div>
           </div>
         </div>
+        <p id="conflict-raw-count" class="small mb-0"></p>
       </div>
     </div>
 
@@ -284,6 +287,7 @@
       </div>
 
       <div class="conflict-actions" id="actions" style="display:none;">
+        <div id="conflict-instructions" class="w-100"></div>
         <button class="btn btn-success" id="btn-keep-csv">
           <i class="fa-solid fa-file-import me-1"></i>Usa importazione
         </button>
@@ -297,6 +301,9 @@
           <i class="fa-solid fa-shield-halved me-1"></i>Sempre DB
         </button>
         <button class="btn btn-warning" id="btn-merge" hidden>Fondi nel nuovo codice</button>
+        <button class="btn btn-outline-primary" id="btn-separate" hidden>Mantieni articoli distinti (memorizza)</button>
+        <select id="field-mode" class="form-select w-auto" aria-label="Validità delle istruzioni per campo"><option value="CONDITIONAL">Solo questi valori</option><option value="ALWAYS">Sempre per articolo e campo</option></select>
+        <button class="btn btn-primary" id="btn-fields">Applica scelte per campo</button>
         <button class="btn btn-outline-secondary ms-md-auto" id="btn-skip">
           <i class="fa-solid fa-forward me-1"></i>Salta
         </button>
@@ -311,5 +318,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/import_conflicts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/import_conflicts.js',v=app_version ~ '-conflicts3') }}"></script>
 {% endblock %}
