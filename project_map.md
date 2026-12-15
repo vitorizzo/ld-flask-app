@@ -13,6 +13,11 @@
 - `static/js/import_conflicts.js` conferma chiaramente la scelta e avvisa delle descrizioni discordanti; errori API mostrati nel feedback.
 - `templates/settings/import_conflicts.html`: contrasto esplicito su testo, campi, messaggi, errori JSON e successo, cache JS `conflicts4`. Nessun DB operativo modificato; test non eseguiti in questo intervento.
 
+## Reset pendenti e importazione di confronto (2026-12-15)
+
+- Produzione al commit `7d427e6`. I 77 conflitti pending sono stati marcati `skipped` con 77 audit `RESET_PENDING`; backup record e azioni con checksum: `/home/tecno/ld-flask-app-working/.codex_tmp/article_conflict_reset_20261215T182814922249Z`. Non cancellati risolti né regole.
+- Import MatrixWS successiva (ImportRun 678): 12.128 righe; 12.126 invariate, nessuna creazione/aggiornamento, 2 saltate; zero codici duplicati o righe invalide; prezzo3 presente. Generati nuovamente 77 casi unici (70 descrizioni, 7 ricodifiche), prova che il conteggio riflette il confronto attuale tra feed e anagrafiche.
+
 ## Ricettario selettivo, preparazioni e costi cocktail (2026-12-15)
 
 - tools/cocktail_catalog.py: preview_recipe/read_preview con token firmato a 1 ora, salvataggio esplicito da anteprima, omonimi distinti senza sovrascrivere IBA. tools/cocktails.py: esclusione seed da AppPreference, prepared_recipe, dosi personalizzabili e costing.

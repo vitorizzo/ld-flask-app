@@ -17,6 +17,12 @@
 - `static/js/import_conflicts.js`: gli errori mostrano il messaggio API nel riquadro leggibile. La conferma Fusione avvisa quando le descrizioni divergono e dichiara che verranno conservati i valori correnti del nuovo codice.
 - `tools/article_conflicts.py`: rimosso il blocco sulle descrizioni diverse in `merge_articles`; resta esplicita la decisione dell'utente e sono mantenuti i controlli packaging, etichette, FK e collisioni. Nessun dato operativo modificato in questa sessione. Test non eseguiti.
 
+## 2026-12-15 - Reset conflitti pendenti e reimport articoli
+
+- Produzione verificata al commit `7d427e6`; nessun import articoli attivo. I 77 pending iniziali (70 descrizioni, 7 ricodifiche) sono stati archiviati come `skipped`, non cancellati; 77 audit `RESET_PENDING` e backup record/azioni con checksum in `/home/tecno/ld-flask-app-working/.codex_tmp/article_conflict_reset_20261215T182814922249Z`. Storico risolto e regole preservati.
+- Eseguita una singola importazione MatrixWS, ImportRun id 678: 12.128 righe, 12.126 invariate, 0 create/aggiornate, 2 saltate, 0 codici duplicati/invalidi. Prezzo3 restituito. Esito task success.
+- Dalla coda azzerata sono ricomparsi esattamente **77 conflitti**: 70 descrittivi e 7 possibili ricodifiche. Quindi i 77 casi sono riproducibili dal feed/stato articoli attuale, non solo vecchie copie accumulate. Stato finale: 77 pending, 201 resolved storici, 85 skipped (8 precedenti + 77 archiviati). Nessun'altra importazione avviata.
+
 ## 2026-12-15 - Ricettario selettivo, valori base, prodotti e costi cocktail
 
 - Online: Anteprima senza scritture, utilizzabile per calcolo/stampa tramite token server firmato (1 ora); Salva nel ricettario e' una scelta distinta. Omonimi IBA/online conservabili con ID/fonte distinti. Elimina rimuove ricette importate e piani; per le ricette iniziali registra un'esclusione persistente, senza riscrivere il file e senza ricomparsa al reload.

@@ -291,4 +291,33 @@ al nuovo codice e mantiene descrizioni e prezzi correnti del nuovo articolo;
 la conferma mostra i testi discordanti prima dell'azione. Restano gli altri
 controlli di integrita' (confezioni, etichette, FK e collisioni).
 Il feedback/error JSON usa palette ad alto contrasto e stati distinti.
-Questa correzione non e' stata testata né distribuita in questo intervento.
+Questa correzione non e' stata testata in quell'intervento; il checkout server e'
+stato poi verificato al commit `7d427e6` prima della nuova importazione.
+
+## 7. Reset dei pendenti e reimport MatrixWS (15/12/2026)
+
+Su richiesta dell'utente, sono stati azzerati i 77 conflitti pending visibili,
+archiviandoli come `skipped` per mantenere storico e relazioni di audit. Prima
+della transazione e' stato scritto un backup di tutti i record e delle azioni
+collegate con manifest SHA-256:
+`/home/tecno/ld-flask-app-working/.codex_tmp/article_conflict_reset_20261215T182814922249Z`.
+Sono stati aggiunti 77 eventi `RESET_PENDING`. I conflitti gia' risolti e le
+regole persistenti non sono stati toccati.
+
+Subito dopo e' stata eseguita una singola importazione con codice del server
+`7d427e6`. ImportRun **678**, completata con successo:
+
+| Risultato | Conteggio |
+|---|---:|
+| Righe MatrixWS | 12.128 |
+| Invariate | 12.126 |
+| Create / aggiornate | 0 / 0 |
+| Saltate | 2 |
+| Codici duplicati / righe invalide | 0 / 0 |
+| Conflitti rigenerati | **77** (70 descrizioni, 7 ricodifiche) |
+
+Il prezzo3 era presente nel feed. La nuova coda riproduce esattamente 77 casi
+dopo il reset: non erano solo copie storiche rimaste in attesa, ma differenze
+che il confronto attuale tra MatrixWS e le anagrafiche continua a rilevare.
+Stato finale verificato: 77 pending, 201 resolved storici, 85 skipped (8
+precedenti piu' i 77 archiviati). Nessuna ulteriore importazione e' stata avviata.
