@@ -43,7 +43,7 @@
     <div class="supplier-section-badges">${SupplierBoardSections.badges(card)}</div>
     ${activityBadges(card)}
     ${card.order_pdf_url?`<a class="supplier-card-pdf-link" href="${esc(card.order_pdf_url)}" target="_blank" rel="noopener">PDF ordine allegato</a>`:''}
-    ${cardAttachments(card)}${lotPhotos(card)}
+    ${cardAttachments(card)}
     <div class="supplier-card-footer"><label class="visually-hidden" for="supplierMove${card.id}">Sposta ${esc(card.title)}</label><select class="form-select" id="supplierMove${card.id}" data-move="${card.id}">${options(card.column_id)}</select></div>
    </article>`).join('') || '<div class="kiosk-empty">Nessuna scheda</div>'}</div></div>`).join('');
   $('supplierColumnTabs').querySelectorAll('button').forEach(button=>button.onclick=()=>{

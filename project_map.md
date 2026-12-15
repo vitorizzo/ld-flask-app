@@ -18,6 +18,12 @@
 - Produzione al commit `7d427e6`. I 77 conflitti pending sono stati marcati `skipped` con 77 audit `RESET_PENDING`; backup record e azioni con checksum: `/home/tecno/ld-flask-app-working/.codex_tmp/article_conflict_reset_20261215T182814922249Z`. Non cancellati risolti né regole.
 - Import MatrixWS successiva (ImportRun 678): 12.128 righe; 12.126 invariate, nessuna creazione/aggiornamento, 2 saltate; zero codici duplicati o righe invalide; prezzo3 presente. Generati nuovamente 77 casi unici (70 descrizioni, 7 ricodifiche), prova che il conteggio riflette il confronto attuale tra feed e anagrafiche.
 
+## Pannello conflitti e foto lotti bacheca fornitori (2026-12-15)
+
+- `templates/settings/import_conflicts.html`: foreground/background espliciti e ad alto contrasto per istruzioni, select e pulsanti del pannello azioni; cache client `conflicts5`.
+- `static/js/supplier_board.js`: `lotPhotos` viene renderizzato solo in `#supplierCardLotPhotos` dentro la scheda aperta, non nel frontespizio delle card. Template asset cache `lot-photos-detail1`.
+- Verifica Node: `tests/test_import_conflicts.mjs` e `tests/test_supplier_history_ui.mjs` passano; quest'ultimo verifica assenza foto nella bacheca e presenza nel dettaglio.
+
 ## Ricettario selettivo, preparazioni e costi cocktail (2026-12-15)
 
 - tools/cocktail_catalog.py: preview_recipe/read_preview con token firmato a 1 ora, salvataggio esplicito da anteprima, omonimi distinti senza sovrascrivere IBA. tools/cocktails.py: esclusione seed da AppPreference, prepared_recipe, dosi personalizzabili e costing.

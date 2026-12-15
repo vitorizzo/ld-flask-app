@@ -202,6 +202,60 @@
     backdrop-filter: blur(8px);
   }
 
+  #actions,
+  #actions #conflict-instructions,
+  #actions #conflict-instructions p,
+  #actions #conflict-instructions label {
+    color: #202124 !important;
+  }
+
+  #actions .form-select,
+  #actions .form-select option {
+    color: #202124 !important;
+    background-color: #fff !important;
+    border-color: #6b7280;
+  }
+
+  #actions .btn-success,
+  #actions .btn-primary {
+    color: #fff !important;
+    background-color: #146c43 !important;
+    border-color: #146c43 !important;
+  }
+
+  #actions .btn-primary {
+    background-color: #0b5ed7 !important;
+    border-color: #0b5ed7 !important;
+  }
+
+  #actions .btn-secondary {
+    color: #fff !important;
+    background-color: #495057 !important;
+    border-color: #495057 !important;
+  }
+
+  #actions .btn-warning {
+    color: #212529 !important;
+    background-color: #ffc107 !important;
+    border-color: #d39e00 !important;
+  }
+
+  #actions .btn-outline-success,
+  #actions .btn-outline-primary,
+  #actions .btn-outline-dark,
+  #actions .btn-outline-secondary {
+    background-color: #fff !important;
+  }
+
+  #actions .btn-outline-success { color: #146c43 !important; border-color: #146c43 !important; }
+  #actions .btn-outline-primary { color: #0b5ed7 !important; border-color: #0b5ed7 !important; }
+  #actions .btn-outline-dark { color: #212529 !important; border-color: #495057 !important; }
+  #actions .btn-outline-secondary { color: #495057 !important; border-color: #6c757d !important; }
+
+  #actions .btn:disabled {
+    opacity: .7;
+  }
+
   #status-line {
     min-height: 24px;
     color: #202124;
@@ -364,5 +418,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/import_conflicts.js',v=app_version ~ '-conflicts4') }}"></script>
+<script src="{{ url_for('static', filename='js/import_conflicts.js',v=app_version ~ '-conflicts5') }}"></script>
 {% endblock %}

@@ -10,7 +10,7 @@ class Element{
 }
 const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
 const body=new Element();body.appendChild=e=>e.parentElement=body;
-const card={id:1,title:'Ordine',supplier_id:7,supplier_name:'Rossi',column_id:1,order_revision:1,notes:'Salvate'};
+const card={id:1,title:'Ordine',supplier_id:7,supplier_name:'Rossi',column_id:1,order_revision:1,notes:'Salvate',lot_photos:[{url:'/uploads/lot-photo.jpg',label:'Lotto rosso',received_on:'2026-12-15'}]};
 let ready,fail=false,hold=false,pending,lookupResets=0,sectionResets=0;
 const calls=[],modals=new Map(),modalFor=el=>{if(!modals.has(el))modals.set(el,{show(){el.emit('show.bs.modal');el.emit('shown.bs.modal');},hide(){el.emit('hide.bs.modal');el.emit('hidden.bs.modal');}});return modals.get(el);};
 const context={document:{body, getElementById:node,addEventListener:(name,fn)=>ready=fn},window:{confirm:()=>true},
@@ -30,6 +30,8 @@ const context={document:{body, getElementById:node,addEventListener:(name,fn)=>r
 context.location.search='?card_id=1';context.location.href='https://example.invalid/supplier-orders/board?card_id=1';
 vm.createContext(context);vm.runInContext(fs.readFileSync('static/js/supplier_board.js','utf8'),context);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));ready();await tick();
+assert.doesNotMatch(node('supplierColumns').innerHTML,/supplier-lot-photos|lot-photo\.jpg/,'lot photos stay off the board cover');
+assert.match(node('supplierCardLotPhotos').innerHTML,/lot-photo\.jpg/,'lot photos remain inside the opened card');
 assert.equal(lookupResets,1);node('supplierCardNotes').value='Modifica non salvata';
 node('supplierCardHistory').onclick();await tick();
 assert.equal(node('supplierCardNotes').value,'Modifica non salvata');
