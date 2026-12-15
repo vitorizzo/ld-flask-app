@@ -7,6 +7,12 @@
 - `tools/matrixws_client.py` e `tools/preferences.py`: retry configurabili e limitati al polling sicuro del medesimo UUID; mai ripetuto l'avvio di un batch ambiguo. Nessuna variazione cron.
 - Test: 28 unittest Python, test Node UI conflitti e service worker passati; profilo sintetico percorso import. Codice in attesa di deploy/restart web+worker; nessuna migrazione schema. Cocktail in pausa.
 
+## Fusione esplicita e messaggi leggibili conflitti (2026-12-15)
+
+- `tools/article_conflicts.py:merge_articles` ora permette descrizioni diverse quando l'utente sceglie Fondi: trasferisce riferimenti sul codice nuovo e conserva anagrafica/prezzi attuali del nuovo codice. Restano i controlli su confezionamento, etichette diverse, chiavi esterne e collisioni.
+- `static/js/import_conflicts.js` conferma chiaramente la scelta e avvisa delle descrizioni discordanti; errori API mostrati nel feedback.
+- `templates/settings/import_conflicts.html`: contrasto esplicito su testo, campi, messaggi, errori JSON e successo, cache JS `conflicts4`. Nessun DB operativo modificato; test non eseguiti in questo intervento.
+
 ## Ricettario selettivo, preparazioni e costi cocktail (2026-12-15)
 
 - tools/cocktail_catalog.py: preview_recipe/read_preview con token firmato a 1 ora, salvataggio esplicito da anteprima, omonimi distinti senza sovrascrivere IBA. tools/cocktails.py: esclusione seed da AppPreference, prepared_recipe, dosi personalizzabili e costing.

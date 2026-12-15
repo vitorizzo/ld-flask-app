@@ -281,3 +281,14 @@ vuoto, spazi e zeri. Profilo prestazioni eseguito su SQLite sintetico; PostgreSQ
 isolato non disponibile localmente. Nessuna importazione reale, richiesta Matrix
 o credenziale Poleepo provata. Le correzioni software non sono ancora distribuite:
 serve aggiornare codice e riavviare web e worker, senza migrazioni schema.
+
+### Correzione successiva: messaggi e fusione con descrizioni diverse
+
+Il feedback utente ha segnalato che i messaggi non erano leggibili e che Fondi
+restituiva `Descrizioni diverse`. La validazione in `merge_articles` impediva
+la stessa fusione esplicita proposta dalla UI. Ora Fondi trasferisce i riferimenti
+al nuovo codice e mantiene descrizioni e prezzi correnti del nuovo articolo;
+la conferma mostra i testi discordanti prima dell'azione. Restano gli altri
+controlli di integrita' (confezioni, etichette, FK e collisioni).
+Il feedback/error JSON usa palette ad alto contrasto e stati distinti.
+Questa correzione non e' stata testata né distribuita in questo intervento.

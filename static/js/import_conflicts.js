@@ -40,8 +40,9 @@ const instructions=document.getElementById('conflict-instructions');
 const fieldMode=document.getElementById('field-mode');
 function setBusy(value){busy=value;[btnKeepCsv,btnKeepDb,btnAlwaysCsv,btnAlwaysDb,btnSkip,btnMerge,btnSeparate,btnFields,btnDedup,btnRefresh].forEach(b=>{b.disabled=value;});}
 
-function setStatus(msg) {
+function setStatus(msg, state = "info") {
   elStatus.textContent = msg || "";
+  elStatus.dataset.state = state;
 }
 
 function setTypeLabel(text, icon = "fa-solid fa-triangle-exclamation") {
@@ -120,7 +121,7 @@ function renderBoxes(conflict) {
     .sort((a, b) => a.localeCompare(b));
   instructions.replaceChildren();
   const explanation=document.createElement('p');
-  explanation.textContent=recoding?'Codici diversi: possono essere ricodifiche, annate o prodotti distinti. Mantieni distinti memorizza la coppia; la fusione richiede conferma esplicita e descrizioni attuali compatibili. I valori mostrati sotto sono lo storico, non un nuovo import.':'Scegli per ogni campo Importazione o DB. Solo questi valori vale per questa combinazione; Sempre applica la preferenza ai prossimi import dell’articolo. I prezzi non vengono modificati da queste decisioni.';
+  explanation.textContent=recoding?'Codici diversi: possono essere ricodifiche, annate o prodotti distinti. Mantieni distinti memorizza la coppia. La fusione è esplicita: trasferisce i riferimenti, rimuove il vecchio codice e conserva descrizioni e prezzi attuali del nuovo codice anche se le descrizioni sono diverse. I valori mostrati sotto sono lo storico, non un nuovo import.':'Scegli per ogni campo Importazione o DB. Solo questi valori vale per questa combinazione; Sempre applica la preferenza ai prossimi import dell’articolo. I prezzi non vengono modificati da queste decisioni.';
   instructions.append(explanation);
   if(recoding){
     for(const [label,article] of [['Articolo sorgente / nuovo attuale',conflict.current_article],['Articolo precedente attuale',conflict.old_article]]){
@@ -179,7 +180,7 @@ async function loadNext() {
     document.getElementById('conflict-raw-count').textContent=`${data.pending_count||0} segnalazioni fisiche · ${data.unique_count ?? data.pending_count ?? 0} casi distinti. Le copie identiche vengono trattate insieme.`;
 
     if (!data.ok) {
-      setStatus("Errore: risposta ok=false");
+      setStatus(data.error || "Errore durante il caricamento dei conflitti.", "error");
       setTypeLabel("Errore", "fa-solid fa-circle-exclamation");
       setDebug(data);
       elDebug.classList.remove("d-none");
@@ -204,7 +205,7 @@ async function loadNext() {
   } catch (err) {
     if(own!==generation)return;
     setTypeLabel("Errore", "fa-solid fa-circle-exclamation");
-    setStatus(String(err));
+    setStatus(String(err), "error");
     elDebug.classList.remove("d-none");
     setDebug({ error: String(err) });
   }finally{if(own===generation)setBusy(false);}
@@ -233,17 +234,17 @@ async function resolve(action, mode = "CONDITIONAL") {
     // setDebug(res);
 
     if (!res.ok) {
-      setStatus(res.error || "Errore durante la risoluzione.");
+      setStatus(res.error || "Errore durante la risoluzione.", "error");
       elDebug.classList.remove("d-none");
       setDebug(res);
       return;
     }
 
     const duplicateInfo = res.duplicates_resolved ? ` (${res.duplicates_resolved} conflitti identici ripuliti)` : "";
-    setStatus(`Risoluzione applicata${duplicateInfo}. Carico il prossimo...`);
+    setStatus(`Risoluzione applicata${duplicateInfo}. Carico il prossimo...`, "success");
     await loadNext();
   } catch (err) {
-    setStatus(String(err));
+    setStatus(String(err), "error");
     elDebug.classList.remove("d-none");
     setDebug({ error: String(err) });
   }finally{setBusy(false);}
@@ -264,12 +265,20 @@ btnDedup.addEventListener('click',async()=>{
     const result=await fetchJson('/settings/deduplicate_conflicts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
     if(!result.ok)throw Error(result.error||'Deduplica non riuscita.');
     await loadNext();setStatus(`Copie eliminate: ${result.removed}. Restano ${result.remaining} casi distinti.`);
-  }catch(error){setStatus(error.message);}finally{setBusy(false);}
+  }catch(error){setStatus(error.message,"error");elDebug.classList.remove("d-none");setDebug({error:error.message});}finally{setBusy(false);}
 });
 btnMerge.addEventListener("click", () => {
   if (!currentConflict) return;
   const p = currentConflict.payload;
-  if (window.confirm(`Confermi che ${p.old_code} è stato sostituito da ${p.cod_art}? La fusione trasferisce i riferimenti e rimuove la vecchia anagrafica, mantenendo i prezzi del nuovo codice.`)) resolve("MERGE");
+  const oldArticle = currentConflict.old_article;
+  const newArticle = currentConflict.current_article;
+  const descriptionsDiffer = oldArticle && newArticle &&
+    (String(oldArticle.descrizione || '').trim() !== String(newArticle.descrizione || '').trim() ||
+     String(oldArticle.descrizione_aggiuntiva || '').trim() !== String(newArticle.descrizione_aggiuntiva || '').trim());
+  const descriptionNote = descriptionsDiffer
+    ? `\n\nLe descrizioni sono diverse. Saranno mantenute quelle attuali del nuovo codice ${p.cod_art}: ${newArticle.descrizione || ''} ${newArticle.descrizione_aggiuntiva || ''}.`
+    : '';
+  if (window.confirm(`Confermi la fusione di ${p.old_code} in ${p.cod_art}? I riferimenti saranno trasferiti e la vecchia anagrafica rimossa. Prezzi e descrizioni attuali del nuovo codice saranno mantenuti.${descriptionNote}`)) resolve("MERGE");
 });
 
 document.addEventListener("DOMContentLoaded", loadNext);

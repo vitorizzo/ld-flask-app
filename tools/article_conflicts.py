@@ -32,9 +32,10 @@ def merge_articles(old_code, new_code):
     old, new = articles.get(old_code), articles.get(new_code)
     if old is None or new is None or old.id_art is None or new.id_art is None:
         raise ValueError("Entrambe le anagrafiche devono esistere con un identificativo valido.")
-    if any((getattr(old, f) or "").strip() != (getattr(new, f) or "").strip()
-           for f in ("descrizione", "descrizione_aggiuntiva")):
-        raise ValueError("Descrizioni diverse: verificare le anagrafiche prima della fusione.")
+    # MERGE is an explicit user decision in the conflict UI. Keep the current
+    # destination (new code) descriptions and move references from the old code;
+    # different descriptions are the reason this conflict was raised, not a
+    # reason to make the explicit merge action impossible.
     for field in ("ppc", "cpp"):
         before, after = getattr(old, field), getattr(new, field)
         if before not in (None, 1) and before != after:

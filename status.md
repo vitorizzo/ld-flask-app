@@ -11,6 +11,12 @@
 - MatrixWS: retry limitati alle letture risultato batch sullo stesso UUID per errori temporanei; avvio batch e errori permanenti non ripetuti. Nuove preferenze per numero/ritardo retry. Non cambia la pianificazione.
 - Verifica codice: 28 test Python import/conflitti/MatrixWS passati; test Node UI conflitti e service worker passati. Profilo sintetico 12.000 articoli/4.000 conflitti: 5 SELECT per passata; non effettuata verifica Postgres locale. Codice non ancora distribuito; riavviare web e worker dopo deploy. Cocktail restano in pausa.
 
+## 2026-12-15 - Leggibilita messaggi e fusione esplicita conflitti
+
+- `templates/settings/import_conflicts.html` fissa contrasto per testo, campi, stato ed errori JSON, con colori distinti per errore/successo e cache JS `conflicts4`.
+- `static/js/import_conflicts.js`: gli errori mostrano il messaggio API nel riquadro leggibile. La conferma Fusione avvisa quando le descrizioni divergono e dichiara che verranno conservati i valori correnti del nuovo codice.
+- `tools/article_conflicts.py`: rimosso il blocco sulle descrizioni diverse in `merge_articles`; resta esplicita la decisione dell'utente e sono mantenuti i controlli packaging, etichette, FK e collisioni. Nessun dato operativo modificato in questa sessione. Test non eseguiti.
+
 ## 2026-12-15 - Ricettario selettivo, valori base, prodotti e costi cocktail
 
 - Online: Anteprima senza scritture, utilizzabile per calcolo/stampa tramite token server firmato (1 ora); Salva nel ricettario e' una scelta distinta. Omonimi IBA/online conservabili con ID/fonte distinti. Elimina rimuove ricette importate e piani; per le ricette iniziali registra un'esclusione persistente, senza riscrivere il file e senza ricomparsa al reload.
