@@ -1,7 +1,7 @@
 from datetime import datetime
 
-from flask import Blueprint, current_app, render_template
-from flask_login import login_required
+from flask import Blueprint, current_app, jsonify, render_template, request
+from flask_login import current_user, login_required
 from sqlalchemy import and_, func, or_
 
 from extensions import db
@@ -82,3 +82,128 @@ def dashboard():
         users_without_active_role=users_without_active_role,
         role_counts=role_counts,
     )
+
+
+def _article_cleanup_json(data, status=200):
+    response = jsonify(data)
+    response.status_code = status
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
+@developer_bp.get("/utility/articoli-non-gestionale")
+@login_required
+@role_required("dev", configurable=False)
+def article_reconciliation_page():
+    response = current_app.make_response(render_template("developer/article_reconciliation.html"))
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
+@developer_bp.post("/utility/articoli-non-gestionale/scans")
+@login_required
+@role_required("dev", configurable=False)
+def article_reconciliation_scan():
+    from tools.article_reconciliation import ReconciliationError, scan_matrix_articles
+    from tools.matrixws_client import MatrixWSError
+    try:
+        return _article_cleanup_json({"ok": True, **scan_matrix_articles(current_user.id)})
+    except ReconciliationError as exc:
+        db.session.rollback()
+        return _article_cleanup_json({"ok": False, "error": str(exc)}, 409)
+    except MatrixWSError as exc:
+        db.session.rollback()
+        logger.warning("Verifica articoli MatrixWS non riuscita: %s", exc.log_diagnostics())
+        return _article_cleanup_json({"ok": False, "error": "MatrixWS non ha restituito uno snapshot verificabile."}, 502)
+    except Exception:
+        db.session.rollback()
+        logger.exception("Errore nella scansione articoli mancanti dal gestionale")
+        return _article_cleanup_json({"ok": False, "error": "Scansione non riuscita. Nessun articolo è stato modificato."}, 500)
+
+
+@developer_bp.get("/utility/articoli-non-gestionale/scans/<int:run_id>")
+@login_required
+@role_required("dev", configurable=False)
+def article_reconciliation_candidates(run_id):
+    from tools.article_reconciliation import ReconciliationError, candidates
+    try:
+        data = candidates(run_id, page=request.args.get("page", 1, type=int) or 1,
+                          search=request.args.get("q", ""))
+        return _article_cleanup_json(data)
+    except ReconciliationError as exc:
+        return _article_cleanup_json({"ok": False, "error": str(exc)}, 404)
+
+
+@developer_bp.get("/utility/articoli-non-gestionale/scans/<int:run_id>/targets")
+@login_required
+@role_required("dev", configurable=False)
+def article_reconciliation_targets(run_id):
+    from tools.article_reconciliation import ReconciliationError, target_articles
+    try:
+        return _article_cleanup_json({"ok": True, "articles": target_articles(run_id, request.args.get("q", ""))})
+    except ReconciliationError as exc:
+        return _article_cleanup_json({"ok": False, "error": str(exc)}, 409)
+
+
+@developer_bp.get("/utility/articoli-non-gestionale/scans/<int:run_id>/articles/<code>/impact")
+@login_required
+@role_required("dev", configurable=False)
+def article_reconciliation_delete_impact(run_id, code):
+    from tools.article_reconciliation import ReconciliationError, delete_impact, get_run
+    try:
+        get_run(run_id, require_fresh=True)
+        return _article_cleanup_json({"ok": True, "impact": delete_impact(code)})
+    except ReconciliationError as exc:
+        return _article_cleanup_json({"ok": False, "error": str(exc)}, 409)
+
+
+@developer_bp.post("/utility/articoli-non-gestionale/scans/<int:run_id>/articles/<code>/archive")
+@login_required
+@role_required("dev", configurable=False)
+def article_reconciliation_archive(run_id, code):
+    from tools.article_reconciliation import ReconciliationError, archive_article
+    try:
+        return _article_cleanup_json(archive_article(run_id, code, current_user.id))
+    except ReconciliationError as exc:
+        db.session.rollback()
+        return _article_cleanup_json({"ok": False, "error": str(exc)}, 409)
+    except Exception:
+        db.session.rollback()
+        logger.exception("Archiviazione articolo non riuscita")
+        return _article_cleanup_json({"ok": False, "error": "Archiviazione non riuscita."}, 500)
+
+
+@developer_bp.post("/utility/articoli-non-gestionale/scans/<int:run_id>/articles/<code>/merge")
+@login_required
+@role_required("dev", configurable=False)
+def article_reconciliation_merge(run_id, code):
+    from tools.article_reconciliation import ReconciliationError, merge_missing_article
+    data = request.get_json(silent=True) or {}
+    target_code = str(data.get("target_code") or "").strip()
+    if not target_code:
+        return _article_cleanup_json({"ok": False, "error": "Seleziona l'articolo nuovo nel gestionale."}, 400)
+    try:
+        return _article_cleanup_json(merge_missing_article(run_id, code, target_code, current_user.id))
+    except (ReconciliationError, ValueError) as exc:
+        db.session.rollback()
+        return _article_cleanup_json({"ok": False, "error": str(exc)}, 409)
+    except Exception:
+        db.session.rollback()
+        logger.exception("Fusione articolo mancante non riuscita")
+        return _article_cleanup_json({"ok": False, "error": "Fusione non riuscita; nessuna modifica è stata confermata."}, 500)
+
+
+@developer_bp.post("/utility/articoli-non-gestionale/scans/<int:run_id>/articles/<code>/delete")
+@login_required
+@role_required("dev", configurable=False)
+def article_reconciliation_delete(run_id, code):
+    from tools.article_reconciliation import ReconciliationError, permanently_delete_article
+    try:
+        return _article_cleanup_json(permanently_delete_article(run_id, code, current_user.id))
+    except ReconciliationError as exc:
+        db.session.rollback()
+        return _article_cleanup_json({"ok": False, "error": str(exc)}, 409)
+    except Exception:
+        db.session.rollback()
+        logger.exception("Cancellazione definitiva articolo non riuscita")
+        return _article_cleanup_json({"ok": False, "error": "Cancellazione non riuscita; nessuna modifica è stata confermata."}, 500)

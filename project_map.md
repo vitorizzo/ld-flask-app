@@ -1,3 +1,12 @@
+## Utility articoli non più in gestionale (2026-12-16)
+
+- `tools/article_reconciliation.py` legge e valida lo snapshot MatrixWS, crea un confronto paginato e gestisce archiviazione, fusione e cancellazione con audit. `routes/developer.py` espone pagina/API protette al ruolo Developer; `templates/developer/article_reconciliation.html` e `static/js/article_reconciliation.js` implementano ricerca e azioni con conferma/impatto.
+- `Articoli.archived_at` e il listener ORM nascondono gli articoli archiviati; `tools/importazioni.py` li riconosce e riattiva al ritorno nel feed. Migrazione `zm1a2b3c4d5e_article_reconciliation.py` crea colonne/tabelle e menu Developer > Utility. Procedura e limiti in `docs/article_reconciliation.md`.
+
+## Prezzi rapidi: listino sempre visibile (2026-12-16)
+
+- `tools/quick_prices.py` risolve il nome leggibile del listino autorizzato; `templates/search/quick_prices.html` e `static/css/quick_prices.css` mostrano un indicatore sticky aggiornato da `static/js/quick_prices.js`. Rimosso il pulsante Stampa etichetta dalle righe; la funzione resta nella pagina Stampa etichette. Dettagli in `docs/quick_prices.md`.
+
 ## Import articoli, conflitti e retry MatrixWS (2026-12-15)
 
 - `docs/import_errors_20261215.md`: diagnosi log; 326 errori per `.strip()` su descrizione facoltativa null, con rollback dell'import. Poleepo invalid client/secret è stato esplicitamente rimandato. Schedule e credenziali non toccate.

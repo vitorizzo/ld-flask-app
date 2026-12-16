@@ -1,5 +1,5 @@
 """Compatibility and transactional reconciliation for article import conflicts."""
-from sqlalchemy import MetaData, Table, delete, inspect, update
+from sqlalchemy import MetaData, Table, and_, delete, func, inspect, select, update
 
 from extensions import db
 from models import Articoli, ImportConflictResolution, ProductLabelArticle
@@ -57,25 +57,48 @@ def merge_articles(old_code, new_code):
     metadata = MetaData()
     moved = {}
     for name in inspector.get_table_names():
-        if name == "articoli":
+        if name in {"articoli", "article_maintenance_actions"}:
             continue
         replacements = {}
         for fk in inspector.get_foreign_keys(name):
             if fk.get("referred_table") != "articoli":
                 continue
             if len(fk["constrained_columns"]) != 1:
-                raise ValueError("Riferimento composto non supportato: " + name)
+                columns = fk.get("constrained_columns") or []
+                targets = fk.get("referred_columns") or []
+                if not columns or len(columns) != len(targets):
+                    raise ValueError("Riferimento composto non ispezionabile: " + name)
+                table = Table(name, metadata, autoload_with=connection, resolve_fks=False)
+                conditions = [table.c[column] == getattr(old, target)
+                              for column, target in zip(columns, targets)]
+                references = connection.execute(select(func.count()).select_from(table).where(
+                    and_(*conditions)
+                )).scalar_one()
+                if references:
+                    raise ValueError("Riferimento composto non supportato: " + name)
+                continue
             target = fk["referred_columns"][0]
             if target in {"cod_art", "id_art"}:
                 replacements[fk["constrained_columns"][0]] = (
                     getattr(old, target), getattr(new, target))
         if name in {"import_inventario", "rettifiche_inventario"}:
             replacements["articolo_id"] = (old_code, new_code)
+        table = Table(name, metadata, autoload_with=connection, resolve_fks=False)
+        # A few legacy tables store article references by convention without a
+        # declared FK. Repoint only clearly named columns with compatible types.
+        for column_name in ("cod_art", "article_code", "articolo_id", "article_id"):
+            if column_name not in table.c or column_name in replacements:
+                continue
+            try:
+                python_type = table.c[column_name].type.python_type
+            except (AttributeError, NotImplementedError):
+                continue
+            if python_type is str:
+                replacements[column_name] = (old_code, new_code)
+            elif python_type is int and column_name == "article_id":
+                replacements[column_name] = (old.id_art, new.id_art)
         if not replacements:
             continue
-        table = Table(name, metadata, autoload_with=connection, resolve_fks=False)
-        if "cod_art" in table.c:
-            replacements["cod_art"] = (old_code, new_code)
         for column, (before, after) in replacements.items():
             result = connection.execute(update(table).where(table.c[column] == before).values({column: after}))
             moved[name + "." + column] = result.rowcount

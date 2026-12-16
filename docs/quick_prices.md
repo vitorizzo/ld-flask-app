@@ -9,8 +9,11 @@
   legacy; duplicati rimossi e wildcard nei codici trattate letteralmente.
   Un barcode riconosciuto cerca solo nelle famiglie trovate.
 - Il messaggio invita a scegliere annata/prodotto dai risultati: ogni riga mantiene
-  prezzo/listino autorizzato e pulsante etichetta dell'articolo corrispondente.
-  La paginazione rende disponibili anche famiglie con oltre 20 versioni.
+  prezzo/listino autorizzato. La stampa etichette si gestisce nella pagina dedicata;
+  non ci sono pulsanti di stampa sulle righe. Un indicatore sticky in alto mostra
+  sempre il listino effettivo del profilo (Ho.re.ca., enoteca o costo interno per i
+  ruoli autorizzati), aggiornato anche dopo ogni ricerca. La paginazione rende
+  disponibili famiglie con oltre 20 versioni.
 - Resolver condiviso in tools/article_barcodes.py con la ricerca archivio etichette;
   nessuna modifica a listini, barcode, giacenze o autorizzazioni.
 

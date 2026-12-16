@@ -22,146 +22,6 @@
     if (className) node.className = className;
     return node;
   }
-  const labelFields = ['riga_1', 'riga_2', 'riga_3', 'riga_4', 'prezzo'];
-  const labelModal = document.getElementById('quickLabelModal');
-  const labelForm = document.getElementById('quick-label-form');
-  const labelSubmit = document.querySelector('[data-quick-label-submit]');
-  let labelModalInstance, showLabel, labelGeneration = 0, selectedLabelArticle, labelRevision = 0, labelReady = false, labelSubmitting = false;
-  let labelNeedsReload = false;
-  if (labelModal && labelForm && typeof window.bootstrap !== 'undefined') {
-    document.body.append(labelModal);
-    labelModalInstance = window.bootstrap.Modal.getOrCreateInstance(labelModal);
-    const labelStatus = labelModal.querySelector('[data-quick-label-status]');
-    const setLabelStatus = (message, error = false) => {
-      labelStatus.textContent = message;
-      labelStatus.setAttribute('data-state', error ? 'error' : 'info');
-      labelStatus.setAttribute('role', error ? 'alert' : 'status');
-      if (error) labelStatus.scrollIntoView?.({ block: 'nearest' });
-    };
-    const renderLabelPreview = () => {
-      const layout = labelForm.elements.namedItem('layout').value;
-      const preview = labelModal.querySelector('[data-quick-label-preview]');
-      preview.className = `label-preview label-preview--${layout === 'catalogo' ? 'catalogo' : 'normale'}`;
-      preview.replaceChildren();
-      const artwork = text('div', '', 'label-preview-artwork');
-      labelFields.slice(0, 4).forEach((key, index) => {
-        const value = labelForm.elements.namedItem(key).value || '\u00a0';
-        const line = text('div', index === 3 ? '' : value, `label-preview-line label-preview-line--${index + 1}`);
-        if (index === 3) line.append(text('span', value, 'label-preview-size-text'));
-        artwork.append(line);
-      });
-      const price = labelForm.elements.namedItem('prezzo').value.trim();
-      const amount = Number(price.includes(',') ? price.replaceAll('.', '').replace(',', '.') : price);
-      const formatted = price && Number.isFinite(amount)
-        ? `€ ${new Intl.NumberFormat('it-IT', { useGrouping: "always", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}`
-        : 'Prezzo da inserire';
-      artwork.append(text('strong', formatted, 'label-preview-price'));
-      preview.append(artwork);
-    };
-    showLabel = async product => {
-      const own = ++labelGeneration;
-      selectedLabelArticle = product;
-      labelNeedsReload = false;
-      labelReady = false;
-      labelSubmit.disabled = true;
-      labelSubmit.textContent = 'Caricamento…';
-      labelModal.querySelector('[data-quick-label-article]').textContent = `${product.code} · ${product.name}`;
-      setLabelStatus('Caricamento scheda etichetta…');
-      labelModalInstance.show();
-      try {
-        const url = root.dataset.labelUrl.replace('__CODE__', encodeURIComponent(product.code));
-        const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
-        const data = await response.json().catch(() => ({}));
-        if (response.redirected || !response.ok) throw new Error(data.error || 'Scheda etichetta non disponibile.');
-        if (own !== labelGeneration) return;
-        labelFields.forEach(key => { labelForm.elements.namedItem(key).value = data.label?.[key] ?? ''; });
-        labelForm.elements.namedItem('copies').value = '1';
-        labelForm.elements.namedItem('layout').value = data.layout === 'catalogo' ? 'catalogo' : 'normale';
-        labelRevision = data.revision;
-        labelReady = true;
-        labelModal.querySelector('[data-quick-label-status]').textContent = data.has_saved_label
-          ? 'Scheda esistente caricata: modifica i campi necessari e stampa.'
-          : `Nuova scheda: compila i campi. Modello proposto: ${data.layout === 'catalogo' ? 'Catalogo' : 'Standard'}${data.matches.length ? ` · ${data.matches.join(', ')}` : ''}.`;
-        renderLabelPreview();
-        if (labelModal.classList.contains('show')) { labelSubmit.disabled = false; labelSubmit.textContent = 'Stampa'; }
-      } catch (error) {
-        if (own !== labelGeneration) return;
-        setLabelStatus(error.message, true);
-        labelNeedsReload = true;
-        labelSubmit.disabled = false;
-        labelSubmit.textContent = 'Ricarica scheda';
-      }
-    };
-    labelForm.addEventListener('input', renderLabelPreview);
-    labelForm.elements.namedItem('layout').addEventListener('change', renderLabelPreview);
-    labelModal.addEventListener('shown.bs.modal', () => {
-      labelForm.onsubmit = async event => {
-        event.preventDefault();
-        if (selectedLabelArticle && labelNeedsReload && !labelSubmit.disabled) {
-          await showLabel(selectedLabelArticle);
-          return;
-        }
-        if (!selectedLabelArticle || !labelReady || labelSubmit.disabled) return;
-        const own = labelGeneration;
-        labelSubmitting = true;
-        labelSubmit.disabled = true;
-        labelSubmit.textContent = 'Invio in corso…';
-        setLabelStatus('Salvo la scheda e invio alla stampante…');
-        const body = Object.fromEntries(labelFields.map(key => [key, labelForm.elements.namedItem(key).value]));
-        if (body.prezzo.includes(',')) body.prezzo = body.prezzo.replaceAll('.', '').replace(',', '.');
-        body.copies = labelForm.elements.namedItem('copies').value;
-        body.layout = labelForm.elements.namedItem('layout').value;
-        body.revision = labelRevision;
-        try {
-          const url = root.dataset.labelUrl.replace('__CODE__', encodeURIComponent(selectedLabelArticle.code));
-          const response = await fetch(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-          const data = await response.json().catch(() => ({}));
-          if (own !== labelGeneration) return;
-          if (!response.ok) {
-            labelSubmitting = false;
-            setLabelStatus(data.error || 'Stampa non riuscita.', true);
-            if (data.saved || response.status === 409) {
-              labelNeedsReload = true;
-              labelSubmit.disabled = false;
-              labelSubmit.textContent = 'Ricarica scheda';
-              return;
-            }
-            labelSubmit.disabled = false; labelSubmit.textContent = 'Stampa'; return;
-          }
-          labelSubmitting = false;
-          labelRevision = data.revision;
-          setLabelStatus(`Etichetta inviata alla stampante${data.job ? ` · ${data.job}` : ''}.`);
-          labelSubmit.textContent = 'Inviata';
-        } catch (error) {
-          labelSubmitting = false;
-          if (own !== labelGeneration) return;
-          setLabelStatus(`Esito della stampa non verificato: ${error.message}. Controlla la stampante prima di riprovare.`, true);
-          labelNeedsReload = true;
-          labelSubmit.disabled = false;
-          labelSubmit.textContent = 'Ricarica scheda';
-        }
-      };
-      labelSubmit.disabled = !labelReady && !labelNeedsReload;
-      if (labelNeedsReload) labelSubmit.textContent = 'Ricarica scheda';
-      else if (labelReady) labelSubmit.textContent = 'Stampa';
-    });
-    labelModal.addEventListener('hidden.bs.modal', () => {
-      labelGeneration++;
-      selectedLabelArticle = null;
-      labelReady = false;
-      labelNeedsReload = false;
-      labelForm.onsubmit = null;
-      labelForm.reset();
-      labelSubmit.disabled = true;
-      labelSubmit.textContent = 'Stampa';
-      setLabelStatus('');
-      labelModal.querySelector('[data-quick-label-preview]').replaceChildren();
-    });
-    labelModal.addEventListener('hide.bs.modal', event => {
-      if (labelSubmitting) event.preventDefault();
-    });
-  }
   async function search(target = 1) {
     invalidate(); page = target;
     const query = input.value.trim();
@@ -181,6 +41,7 @@
       const data = await response.json();
       if (ownGeneration !== generation) return;
       find('label').textContent = data.price_label;
+      find('list').textContent = data.price_list_label || find('list').textContent;
       data.products.forEach(product => {
         const row = text('article', '', 'quick-prices__row');
         const info = text('div', '', 'quick-prices__info');
@@ -190,13 +51,6 @@
         price.append(text('small', data.price_label));
         if (product.vat_price !== null) price.append(text('small', `${product.vat_price} IVA compresa`));
         row.append(info, price);
-        if (labelModalInstance) {
-          const actions = text('div', '', 'quick-prices__actions');
-          const print = text('button', 'Stampa Etichetta', 'btn btn-outline-secondary');
-          print.type = 'button';
-          print.addEventListener('click', () => showLabel(product));
-          actions.append(print); row.append(actions);
-        }
         results.append(row);
       });
       status.textContent = data.products.length ? `${data.barcode_search ? 'Barcode riconosciuto: scegli l’annata / prodotto dai risultati. ' : ''}${data.products.length} risultati${data.has_more ? ' · altri disponibili' : ''}` : 'Nessun prodotto trovato.';

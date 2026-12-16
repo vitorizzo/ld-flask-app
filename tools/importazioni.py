@@ -1630,7 +1630,9 @@ def import_articoli_matrixws(task_id=None):
                 f"Snapshot MATRIXWS anomalo: {len(parsed_rows)} articoli validi contro {current_count} presenti.",
                 kind="anomalous_article_snapshot",
             )
-        existing = {item.cod_art: item for item in Articoli.query.filter(
+        existing = {item.cod_art: item for item in Articoli.query.execution_options(
+            include_archived_articles=True
+        ).filter(
             Articoli.cod_art.in_(list(parsed_rows))).all()}
         p3_present = any(parsed["has_prezzo_3"] for parsed in parsed_rows.values())
         counters.update({"secret_renewed": secret_renewed, "prezzo_3_returned": p3_present})
@@ -1654,6 +1656,11 @@ def import_articoli_matrixws(task_id=None):
             item = existing.get(code)
             created = item is None
             changed = False
+            if item is not None and item.archived_at is not None:
+                item.archived_at = None
+                item.archived_by = None
+                item.archive_note = None
+                changed = True
             if item is None:
                 item = Articoli(cod_art=code, descrizione=parsed["descrizione"],
                                 descrizione_aggiuntiva=parsed["descrizione_aggiuntiva"])

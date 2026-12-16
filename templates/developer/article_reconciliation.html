@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Articoli non più in gestionale{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/article_reconciliation.css', v=app_version ~ '-archive1') }}">
+{% endblock %}
+{% block content %}
+<section class="article-reconciliation ld-page-standard" data-article-reconciliation
+         data-base-url="{{ url_for('developer.article_reconciliation_page') }}">
+  <header class="article-reconciliation__header">
+    <div><p class="article-reconciliation__eyebrow">Developer · Utility</p>
+      <h1>Articoli non più in gestionale</h1>
+      <p>Confronta l’archivio dell’app con MatrixWS, poi scegli come trattare ogni articolo assente.</p>
+    </div>
+    <button class="btn btn-primary" type="button" data-action="scan">Verifica con MatrixWS</button>
+  </header>
+
+  <div class="article-reconciliation__notice" data-status role="status" aria-live="polite">La verifica legge il catalogo MatrixWS e non modifica gli articoli.</div>
+  <section class="article-reconciliation__summary" data-summary hidden aria-label="Riepilogo scansione">
+    <div><span>Articoli nel gestionale</span><strong data-source-count>—</strong></div>
+    <div><span>Articoli attivi nell’app</span><strong data-app-count>—</strong></div>
+    <div><span>Assenti da gestionali</span><strong data-missing-count>—</strong></div>
+    <div><span>Già archiviati</span><strong data-archived-count>—</strong></div>
+    <p data-scan-time></p>
+  </section>
+
+  <section class="article-reconciliation__results" data-results hidden>
+    <div class="article-reconciliation__toolbar">
+      <label for="articleReconciliationSearch">Filtra articoli assenti</label>
+      <input id="articleReconciliationSearch" type="search" class="form-control" maxlength="160" placeholder="Codice o descrizione" data-search>
+      <span data-page-label></span>
+    </div>
+    <p class="article-reconciliation__help">Archivia mantiene anagrafica e storico, nascondendo l’articolo dalle ricerche ordinarie. Fondi trasferisce i riferimenti a un codice presente in MatrixWS. Cancella definitivamente rimuove l’anagrafica e mostra prima l’impatto sui riferimenti collegati.</p>
+    <div class="article-reconciliation__list" data-list aria-live="polite"></div>
+    <nav class="article-reconciliation__pagination" aria-label="Pagine articoli assenti">
+      <button class="btn btn-outline-secondary" type="button" data-action="previous" hidden>Precedenti</button>
+      <button class="btn btn-outline-secondary" type="button" data-action="next" hidden>Successivi</button>
+    </nav>
+  </section>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/article_reconciliation.js', v=app_version ~ '-archive1') }}"></script>
+{% endblock %}

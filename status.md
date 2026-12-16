@@ -4330,3 +4330,10 @@ Performance apertura giornata Agenda 2026-06-13:
 
 - La modale quick-label restava dietro il backdrop Bootstrap: `style.css` imposta il backdrop globale a z-index 12040, mentre la modale non standard rimaneva a 1055. Assegnato z-index 12050 a `.quick-label-modal.modal` e aggiornato il cache-buster del CSS a `prices-label-modal1`.
 - Verifica statica dei livelli CSS e aggiornamento docs; nessun invio di stampa o deploy eseguito.
+
+## Utility articoli assenti da MatrixWS e indicatore Prezzi rapidi (2026-12-16)
+
+- Developer > Utility > Articoli non più in gestionale confronta uno snapshot MatrixWS validato con l'archivio attivo e propone archiviazione con storico, fusione verso un codice presente oppure cancellazione definitiva con anteprima dei riferimenti. Snapshot e azioni sono registrati; operazioni vincolate o fusioni in conflitto si annullano senza confermare modifiche.
+- `models.py` esclude gli articoli archiviati dalle query ORM ordinarie; l'import MatrixWS li cerca anche tra gli archiviati e li riattiva quando ricompaiono. Migrazione `zm1a2b3c4d5e` crea campi, audit, snapshot e menu Developer > Utility.
+- Prezzi rapidi non mostra più il comando Stampa etichetta per riga. L'indicatore sticky in alto mostra il listino effettivo del profilo e resta aggiornato con la risposta della ricerca.
+- Documentazione: `docs/article_reconciliation.md`, `docs/quick_prices.md`. Nessuna azione su ERP o database di produzione. Non eseguiti test automatici; migrazione non applicata e deploy non eseguito.

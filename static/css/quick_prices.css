@@ -6,6 +6,8 @@
 .quick-prices__detail, .quick-prices__code, .quick-prices__note, .quick-prices__price small { color: var(--ld-text-muted); }
 .quick-prices__header, .quick-prices__search, .quick-prices__meta, .quick-prices__pagination { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .quick-prices__header { justify-content: space-between; margin-bottom: 1.5rem; }
+.quick-prices__list-indicator { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 1rem; padding: .8rem 1rem; border: 1px solid color-mix(in srgb, var(--ld-brand-primary) 30%, transparent); border-radius: var(--ld-radius); color: var(--ld-text); background: var(--ld-surface); box-shadow: 0 .35rem 1rem rgb(0 0 0 / 14%); }
+.quick-prices__list-indicator strong { color: var(--ld-brand-primary); font-size: 1.05em; }
 .quick-prices__install { margin-bottom: 1.5rem; overflow-wrap: anywhere; }
 .quick-prices__install summary { cursor: pointer; padding: .5em 0; }
 .quick-prices__install-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
@@ -17,8 +19,6 @@
 .quick-prices__search button { min-height: 48px; flex-shrink: 0; }
 .quick-prices__meta { justify-content: space-between; margin: 1.25rem 0 .25rem; font-size: .85rem; }
 .quick-prices__row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; border-bottom: 1px solid color-mix(in srgb, var(--ld-text) 22%, transparent); }
-.quick-prices__actions { flex-shrink: 0; }
-.quick-prices__actions .btn { min-height: 42px; white-space: nowrap; }
 .quick-prices__info { min-width: 0; overflow-wrap: anywhere; }
 .quick-prices__name { font-weight: 600; }
 .quick-prices__detail, .quick-prices__code { font-size: .85rem; margin-top: .25rem; }
@@ -27,21 +27,5 @@
 .quick-prices__price small { display: block; max-width: 12rem; }
 .quick-prices__pagination { justify-content: center; margin-top: 1.25rem; }
 .quick-prices__note { font-size: .8rem; margin-top: 1.5rem; }
-.quick-label-modal.modal { z-index: 12050; }
-.quick-label-modal #quick-label-form { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.quick-label-modal .modal-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.quick-label-modal .modal-footer { flex-shrink: 0; }
-.quick-label-modal .modal-content { color: var(--ld-text); background: var(--ld-surface-muted); }
-.quick-label-modal .modal-header, .quick-label-modal .modal-footer { border-color: color-mix(in srgb, var(--ld-text) 20%, transparent); }
-.quick-label-modal .form-control, .quick-label-modal .form-select { background: #fff; color: #212529; }
-.quick-label-modal .form-control:focus, .quick-label-modal .form-select:focus { background: #fff; color: #212529; }
-.quick-label-preview-wrap { display: flex; justify-content: center; margin-bottom: 1.25rem; }
-.quick-label-preview-wrap > div { width: min(100%,560px); }
-.quick-label-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem 1rem; }
-.quick-label-fields label { display: block; margin-bottom: .3rem; }
-.quick-label-fields > div:last-child { grid-column: 1 / -1; }
-.quick-label-status { min-height: 1.5em; margin-top: .75rem; color: #212529; background: #fff; padding: .75rem; border-radius: .375rem; white-space: pre-line; overflow-wrap: anywhere; }
-.quick-label-status:empty { display: none; }
-.quick-label-status[data-state="error"] { color: #842029; background: #f8d7da; border: 1px solid #f5c2c7; }
-@media (max-width: 600px) { .quick-prices__row { align-items: flex-start; flex-wrap: wrap; } .quick-prices__actions { width: 100%; } .quick-prices__actions .btn { width: 100%; } .quick-label-fields { grid-template-columns: minmax(0,1fr); } .quick-label-fields > div:last-child { grid-column: auto; } }
+@media (max-width: 600px) { .quick-prices__row { align-items: flex-start; flex-wrap: wrap; } }
 @media (max-width: 480px) { .quick-prices__search #quick-price-scan span { display: none; } .quick-prices__price strong { font-size: 1.15rem; } .quick-prices__row { gap: .6rem; } .quick-prices__price small { max-width: 8rem; } }

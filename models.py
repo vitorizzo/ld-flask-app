@@ -7,8 +7,8 @@ from future.backports.datetime import datetime
 from extensions import db
 from flask_login import UserMixin
 from datetime import datetime, timezone, date
-from sqlalchemy.orm import foreign
-from sqlalchemy import Sequence, Index, UniqueConstraint
+from sqlalchemy.orm import foreign, Session, with_loader_criteria
+from sqlalchemy import Sequence, Index, UniqueConstraint, event
 
 from tools.crypto import EncryptedString
 from tools.log_utils import get_logger
@@ -486,6 +486,9 @@ class Articoli(db.Model):
     # ⚙️ Nuove colonne
     ppc = db.Column(db.Integer, default=1)  # ppc
     cpp = db.Column(db.Integer, default=1)  # cpp
+    archived_at = db.Column(db.DateTime(timezone=True), nullable=True, index=True)
+    archived_by = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    archive_note = db.Column(db.String(255), nullable=True)
 
     def to_dict(self):
         return {
@@ -503,6 +506,44 @@ class Articoli(db.Model):
 
     def __repr__(self):
         return f"<Articolo {self.cod_art}>"
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _exclude_archived_articles(execute_state):
+    """Hide archived articles from normal ORM reads; maintenance can opt in."""
+    if execute_state.is_select and not execute_state.execution_options.get("include_archived_articles"):
+        execute_state.statement = execute_state.statement.options(
+            with_loader_criteria(Articoli, lambda article: article.archived_at.is_(None), include_aliases=True)
+        )
+
+
+class ArticleReconciliationRun(db.Model):
+    __tablename__ = "article_reconciliation_runs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    source_hash = db.Column(db.String(64), nullable=False)
+    source_codes = db.Column(JSONB, nullable=False)
+    source_count = db.Column(db.Integer, nullable=False)
+    article_count = db.Column(db.Integer, nullable=False)
+    missing_count = db.Column(db.Integer, nullable=False)
+    created_by = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class ArticleMaintenanceAction(db.Model):
+    __tablename__ = "article_maintenance_actions"
+    __table_args__ = (
+        db.Index("ix_article_maintenance_actions_code_created", "cod_art", "created_at"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    run_id = db.Column(db.Integer, db.ForeignKey("article_reconciliation_runs.id", ondelete="RESTRICT"), nullable=False, index=True)
+    cod_art = db.Column(db.String(255), nullable=False, index=True)
+    target_code = db.Column(db.String(255), nullable=True)
+    action = db.Column(db.String(20), nullable=False)
+    performed_by = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    details = db.Column(JSONB, nullable=False, default=dict)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
 class WineCard(db.Model):

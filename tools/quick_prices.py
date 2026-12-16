@@ -8,11 +8,22 @@ from tools.log_utils import get_logger
 from tools.article_barcodes import barcode_family_filter
 
 logger = get_logger('quick_prices')
+PRICE_LIST_DISPLAY = {
+    'prezzo1': 'Listino Ho.re.ca.',
+    'prezzo3': 'Listino enoteca',
+    'costo': 'Costo interno',
+}
+
+
+def price_list_display(selected):
+    return PRICE_LIST_DISPLAY.get(selected, 'Listino non disponibile')
 
 
 def render_quick_prices(*, trial=False):
     logger.info('Apertura prezzi rapidi user=%s trial=%s', current_user.id, trial)
-    response = make_response(render_template('search/quick_prices.html', trial=trial))
+    _value, selected = visible_product_price(None, current_user)
+    response = make_response(render_template('search/quick_prices.html', trial=trial,
+                                             initial_price_list=price_list_display(selected)))
     response.headers['Cache-Control'] = 'no-store'
     return response
 
@@ -43,6 +54,7 @@ def quick_prices_response():
     logger.info('Ricerca prezzi rapidi user=%s page=%s risultati=%s more=%s', current_user.id, page, len(products), more)
     response = jsonify(products=products, page=page, has_more=more,
         price_label=PRICE_LIST_LABELS.get(selected, 'Prezzo non disponibile'), price_list=selected,
+        price_list_label=price_list_display(selected),
         barcode_search=barcode_search)
     response.headers['Cache-Control'] = 'no-store'
     return response
