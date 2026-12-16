@@ -27,7 +27,7 @@ def upgrade():
         sa.Column("missing_count", sa.Integer(), nullable=False),
         sa.Column("created_by", sa.Integer(), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.ForeignKeyConstraint(["created_by"], ["user.id"], name="fk_article_reconciliation_runs_created_by_user", ondelete="SET NULL"),
+        sa.ForeignKeyConstraint(["created_by"], ["user.id"], name="fk_article_reconciliation_created_by", ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id", name="pk_article_reconciliation_runs"),
     )
     op.create_table(
@@ -40,8 +40,8 @@ def upgrade():
         sa.Column("performed_by", sa.Integer(), nullable=True),
         sa.Column("details", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.ForeignKeyConstraint(["run_id"], ["article_reconciliation_runs.id"], name="fk_article_maintenance_actions_run_id_article_reconciliation_runs", ondelete="RESTRICT"),
-        sa.ForeignKeyConstraint(["performed_by"], ["user.id"], name="fk_article_maintenance_actions_performed_by_user", ondelete="SET NULL"),
+        sa.ForeignKeyConstraint(["run_id"], ["article_reconciliation_runs.id"], name="fk_article_maint_run", ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["performed_by"], ["user.id"], name="fk_article_maint_user", ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id", name="pk_article_maintenance_actions"),
     )
     op.create_index("ix_article_maintenance_actions_run_id", "article_maintenance_actions", ["run_id"])

@@ -487,7 +487,7 @@ class Articoli(db.Model):
     ppc = db.Column(db.Integer, default=1)  # ppc
     cpp = db.Column(db.Integer, default=1)  # cpp
     archived_at = db.Column(db.DateTime(timezone=True), nullable=True, index=True)
-    archived_by = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    archived_by = db.Column(db.Integer, db.ForeignKey("user.id", name="fk_articoli_archived_by_user", ondelete="SET NULL"), nullable=True)
     archive_note = db.Column(db.String(255), nullable=True)
 
     def to_dict(self):
@@ -526,7 +526,7 @@ class ArticleReconciliationRun(db.Model):
     source_count = db.Column(db.Integer, nullable=False)
     article_count = db.Column(db.Integer, nullable=False)
     missing_count = db.Column(db.Integer, nullable=False)
-    created_by = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    created_by = db.Column(db.Integer, db.ForeignKey("user.id", name="fk_article_reconciliation_created_by", ondelete="SET NULL"), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
@@ -537,11 +537,11 @@ class ArticleMaintenanceAction(db.Model):
     )
 
     id = db.Column(db.Integer, primary_key=True)
-    run_id = db.Column(db.Integer, db.ForeignKey("article_reconciliation_runs.id", ondelete="RESTRICT"), nullable=False, index=True)
+    run_id = db.Column(db.Integer, db.ForeignKey("article_reconciliation_runs.id", name="fk_article_maint_run", ondelete="RESTRICT"), nullable=False, index=True)
     cod_art = db.Column(db.String(255), nullable=False, index=True)
     target_code = db.Column(db.String(255), nullable=True)
     action = db.Column(db.String(20), nullable=False)
-    performed_by = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    performed_by = db.Column(db.Integer, db.ForeignKey("user.id", name="fk_article_maint_user", ondelete="SET NULL"), nullable=True)
     details = db.Column(JSONB, nullable=False, default=dict)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
