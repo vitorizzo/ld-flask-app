@@ -8,7 +8,6 @@ from extensions import db
 from models import AppVisitor, Role, User, UserRole
 from tools.role_required import role_required
 from tools.log_utils import get_logger
-from tools.matrixws_client import MatrixWSError
 
 
 developer_bp = Blueprint("developer", __name__)
@@ -106,19 +105,33 @@ def article_reconciliation_page():
 @role_required("dev", configurable=False)
 def article_reconciliation_scan():
     try:
-        from tools.article_reconciliation import scan_matrix_articles
-        return _article_cleanup_json({"ok": True, **scan_matrix_articles(current_user.id)})
-    except ValueError as exc:
-        db.session.rollback()
-        return _article_cleanup_json({"ok": False, "error": str(exc)}, 409)
-    except MatrixWSError as exc:
-        db.session.rollback()
-        logger.warning("Verifica articoli MatrixWS non riuscita: %s", exc.log_diagnostics())
-        return _article_cleanup_json({"ok": False, "error": "MatrixWS non ha restituito uno snapshot verificabile."}, 502)
+        from config.tasks import article_reconciliation_scan_task
+        task = article_reconciliation_scan_task.delay(current_user.id)
+        return _article_cleanup_json({"ok": True, "task_id": task.id}, 202)
     except Exception:
         db.session.rollback()
-        logger.exception("Errore nella scansione articoli mancanti dal gestionale")
-        return _article_cleanup_json({"ok": False, "error": "Scansione non riuscita. Nessun articolo è stato modificato."}, 500)
+        logger.exception("Avvio task di scansione articoli MatrixWS non riuscito")
+        return _article_cleanup_json({"ok": False, "error": "Non è stato possibile avviare la scansione MatrixWS. Verifica che il worker sia attivo."}, 503)
+
+
+@developer_bp.get("/utility/articoli-non-gestionale/scans/tasks/<task_id>")
+@login_required
+@role_required("dev", configurable=False)
+def article_reconciliation_scan_status(task_id):
+    from celery.result import AsyncResult
+    from config.celery_app import celery
+
+    result = AsyncResult(task_id, app=celery)
+    state = result.state.upper()
+    if state in {"FAILURE", "REVOKED"}:
+        logger.error("Scansione MatrixWS fallita task_id=%s state=%s", task_id, state)
+        return _article_cleanup_json({
+            "ok": True, "state": "failure",
+            "error": "Scansione MatrixWS non riuscita. Consulta logs/tasks.log per il dettaglio.",
+        })
+    if state != "SUCCESS":
+        return _article_cleanup_json({"ok": True, "state": state.lower()})
+    return _article_cleanup_json({"ok": True, "state": "success", "result": result.result})
 
 
 @developer_bp.get("/utility/articoli-non-gestionale/scans/<int:run_id>")

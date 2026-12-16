@@ -44,6 +44,22 @@
   function post(url, body) {
     return api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   }
+  const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+  async function waitForScan(taskId) {
+    const deadline = Date.now() + 25 * 60 * 1000;
+    while (Date.now() < deadline) {
+      await wait(2000);
+      const data = await api(`${base}/scans/tasks/${encodeURIComponent(taskId)}`);
+      if (data.state === 'success') {
+        if (data.result?.skipped) throw new Error('Il worker ha saltato la scansione: verifica che le attività MatrixWS non siano in pausa.');
+        if (data.result?.ok === false) throw new Error(data.result.error || 'Scansione MatrixWS non riuscita.');
+        return data.result;
+      }
+      if (data.state === 'failure') throw new Error(data.error || 'Scansione MatrixWS non riuscita.');
+      setStatus('MatrixWS sta leggendo il catalogo articoli. Puoi lasciare aperta questa pagina.');
+    }
+    throw new Error('La scansione non è terminata entro 25 minuti. Controlla logs/tasks.log prima di riprovare.');
+  }
 
   function renderTargetResults(container, articles, input, row) {
     container.replaceChildren();
@@ -159,7 +175,10 @@
     setBusy(true); setStatus('Lettura e controllo completo del catalogo MatrixWS in corso…');
     summary.hidden = true; results.hidden = true; runId = null;
     try {
-      const data = await post(`${base}/scans`);
+      const started = await post(`${base}/scans`);
+      if (!started.task_id) throw new Error('Il server non ha restituito l’identificativo della scansione.');
+      setStatus('Scansione MatrixWS avviata. Lettura del catalogo in corso…');
+      const data = await waitForScan(started.task_id);
       runId = data.run_id;
       page = 1; search.value = '';
       $('[data-source-count]').textContent = data.source_count;

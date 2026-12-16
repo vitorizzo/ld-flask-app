@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Articoli non più in gestionale{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/article_reconciliation.css', v=app_version ~ '-archive1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/article_reconciliation.css', v=app_version ~ '-archive2') }}">
 {% endblock %}
 {% block content %}
 <section class="article-reconciliation ld-page-standard" data-article-reconciliation
@@ -39,5 +39,5 @@
 </section>
 {% endblock %}
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/article_reconciliation.js', v=app_version ~ '-archive1') }}"></script>
+<script src="{{ url_for('static', filename='js/article_reconciliation.js', v=app_version ~ '-async1') }}"></script>
 {% endblock %}

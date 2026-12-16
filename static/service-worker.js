@@ -1,4 +1,4 @@
-const CACHE_NAME = "ldapp-cache-v36";
+const CACHE_NAME = "ldapp-cache-v37";
 const MAX_PUSH_AGE_MS = 10 * 60 * 1000;
 
 function supportedNotificationActions(actions) {
@@ -132,6 +132,13 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === '/developer/cocktails' || url.pathname.startsWith('/developer/cocktails/') || url.pathname === '/developer/etichette' || url.pathname.startsWith('/developer/etichette/')) {
     event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response(
       'Connessione necessaria per consultare questa funzione.',
+      { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }
+    )));
+    return;
+  }
+  if (url.pathname === '/developer/utility/articoli-non-gestionale' || url.pathname.startsWith('/developer/utility/articoli-non-gestionale/')) {
+    event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response(
+      'Connessione necessaria per verificare e gestire gli articoli.',
       { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }
     )));
     return;

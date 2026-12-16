@@ -52,6 +52,34 @@ def import_articoli_task(self):
 
 @celery.task(bind=True)
 @log_task(logger)
+def article_reconciliation_scan_task(self, user_id):
+    """Fetch and compare the MatrixWS article snapshot outside the web request."""
+    from tools.article_reconciliation import scan_matrix_articles
+    from tools.matrixws_client import MatrixWSError
+    from tools.redis_utils import acquire_import_lock, release_import_lock
+
+    lock_token = acquire_import_lock("articles")
+    if lock_token is None:
+        return {"ok": False, "error": "È già in corso un'importazione articoli. Attendi che termini e riprova."}
+    if not lock_token:
+        return {"ok": False, "error": "Non riesco a verificare il lock dell'importazione articoli. Riprova tra poco."}
+    try:
+        return {"ok": True, **scan_matrix_articles(int(user_id))}
+    except ValueError as exc:
+        from extensions import db
+        db.session.rollback()
+        return {"ok": False, "error": str(exc)}
+    except MatrixWSError as exc:
+        from extensions import db
+        db.session.rollback()
+        logger.warning("Scansione articoli MatrixWS non riuscita: %s", exc.log_diagnostics())
+        return {"ok": False, "error": "MatrixWS non ha restituito uno snapshot verificabile."}
+    finally:
+        release_import_lock("articles", lock_token)
+
+
+@celery.task(bind=True)
+@log_task(logger)
 def preview_matrixws_articoli_task(self):
     return preview_matrixws_articoli(task_id=self.request.id)
 
