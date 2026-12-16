@@ -28,7 +28,13 @@
   }
   async function api(url, options = {}) {
     const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options });
-    const data = await response.json().catch(() => ({}));
+    let data = {};
+    try { data = await response.json(); }
+    catch (_) {
+      if (!response.ok) {
+        throw new Error(`Il server ha restituito HTTP ${response.status} senza dettagli leggibili. Controlla logs/developer.log all'ora della scansione.`);
+      }
+    }
     if (!response.ok || data.ok === false) throw new Error(data.error || `Richiesta non riuscita (${response.status}).`);
     return data;
   }

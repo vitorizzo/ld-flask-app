@@ -8,6 +8,7 @@ from extensions import db
 from models import AppVisitor, Role, User, UserRole
 from tools.role_required import role_required
 from tools.log_utils import get_logger
+from tools.matrixws_client import MatrixWSError
 
 
 developer_bp = Blueprint("developer", __name__)
@@ -104,11 +105,10 @@ def article_reconciliation_page():
 @login_required
 @role_required("dev", configurable=False)
 def article_reconciliation_scan():
-    from tools.article_reconciliation import ReconciliationError, scan_matrix_articles
-    from tools.matrixws_client import MatrixWSError
     try:
+        from tools.article_reconciliation import scan_matrix_articles
         return _article_cleanup_json({"ok": True, **scan_matrix_articles(current_user.id)})
-    except ReconciliationError as exc:
+    except ValueError as exc:
         db.session.rollback()
         return _article_cleanup_json({"ok": False, "error": str(exc)}, 409)
     except MatrixWSError as exc:
