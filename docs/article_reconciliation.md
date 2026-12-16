@@ -4,6 +4,8 @@ La pagina Developer > Utility > Articoli non più in gestionale confronta gli ar
 
 Ogni azione richiede uno snapshot di meno di 30 minuti e ricontrolla che l'articolo sorgente sia assente e che la destinazione scelta sia presente in MatrixWS.
 
+La lista identifica separatamente codice articolo, descrizione e descrizione aggiuntiva. Per ogni riga indica che i dati provengono dall'anagrafica LDApp e che il codice non è stato restituito dal servizio MatrixWS 500004/1 nella scansione indicata. Quindi una riga non è una proposta recuperata da un catalogo esterno: è un articolo tuttora registrato nell'app.
+
 - **Archivia** conserva anagrafica e storico, ma nasconde l'articolo dalle letture ORM ordinarie. Un'importazione MatrixWS che lo ritrova lo riattiva e aggiorna i dati.
 - **Fondi** sposta i riferimenti usando la procedura di fusione già adottata dai conflitti d'importazione; descrizione e prezzi del codice di destinazione restano quelli del gestionale. Vincoli o collisioni interrompono l'intera transazione.
 - **Cancella definitivamente** mostra prima i riferimenti individuati nel database. Blocca la cancellazione se restano vincoli non nullable senza una gestione sicura; altrimenti scollega riferimenti nullable e lascia agire le regole di cascata del database. L'audit della cancellazione resta conservato.

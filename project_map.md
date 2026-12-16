@@ -1,6 +1,6 @@
 ## Utility articoli non più in gestionale (2026-12-16)
 
-- `tools/article_reconciliation.py` legge e valida lo snapshot MatrixWS, crea un confronto paginato e gestisce archiviazione, fusione e cancellazione con audit. `config/tasks.py` esegue la lettura MatrixWS in Celery; `routes/developer.py` espone avvio/stato task e le API protette al ruolo Developer. `templates/developer/article_reconciliation.html` e `static/js/article_reconciliation.js` implementano polling, ricerca e azioni con conferma/impatto.
+- `tools/article_reconciliation.py` legge e valida lo snapshot MatrixWS, crea un confronto paginato e gestisce archiviazione, fusione e cancellazione con audit. `config/tasks.py` esegue la lettura MatrixWS in Celery; `routes/developer.py` espone avvio/stato task e le API protette al ruolo Developer. `templates/developer/article_reconciliation.html` e `static/js/article_reconciliation.js` implementano polling, ricerca e azioni con conferma/impatto, mostrando codice, descrizioni, origine LDApp e risultato MatrixWS 500004/1.
 - `Articoli.archived_at` e il listener ORM nascondono gli articoli archiviati; `tools/importazioni.py` li riconosce e riattiva al ritorno nel feed. Migrazione `zm1a2b3c4d5e_article_reconciliation.py` crea colonne/tabelle e menu Developer > Utility. Procedura e limiti in `docs/article_reconciliation.md`.
 
 ## Prezzi rapidi: listino sempre visibile (2026-12-16)

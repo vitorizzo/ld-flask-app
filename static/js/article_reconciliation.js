@@ -9,7 +9,7 @@
   const list = $('[data-list]');
   const search = $('[data-search]');
   const scanButton = $('[data-action="scan"]');
-  let runId = null, page = 1, total = 0, pageSize = 100, busy = false, searchTimer;
+  let runId = null, scanCreatedAt = null, page = 1, total = 0, pageSize = 100, busy = false, searchTimer;
 
   function node(tag, value = '', className = '') {
     const element = document.createElement(tag);
@@ -80,8 +80,18 @@
     let targetSearchTimer;
     const row = node('article', '', 'article-reconciliation__item');
     const identity = node('div', '', 'article-reconciliation__identity');
-    identity.append(node('strong', article.code), node('span', article.description));
-    if (article.additional) identity.append(node('span', article.additional));
+    const code = node('div', '', 'article-reconciliation__field');
+    code.append(node('span', 'Codice articolo'), node('strong', article.code));
+    const description = node('div', '', 'article-reconciliation__field');
+    description.append(node('span', 'Descrizione'), node('strong', article.description || '—'));
+    const additional = node('div', '', 'article-reconciliation__field');
+    additional.append(node('span', 'Descrizione aggiuntiva'), node('strong', article.additional || '—'));
+    const provenance = node('div', '', 'article-reconciliation__provenance');
+    provenance.append(
+      node('span', 'Fonte del dato: anagrafica LDApp'),
+      node('span', `MatrixWS 500004/1: codice non restituito nella verifica del ${scanCreatedAt ? new Date(scanCreatedAt).toLocaleString('it-IT') : 'timestamp non disponibile'}`),
+    );
+    identity.append(code, description, additional, provenance);
 
     const merge = node('div', '', 'article-reconciliation__merge');
     const targetInput = node('input', '', 'form-control');
@@ -180,11 +190,12 @@
       setStatus('Scansione MatrixWS avviata. Lettura del catalogo in corso…');
       const data = await waitForScan(started.task_id);
       runId = data.run_id;
+      scanCreatedAt = data.created_at;
       page = 1; search.value = '';
       $('[data-source-count]').textContent = data.source_count;
       $('[data-app-count]').textContent = data.article_count;
       $('[data-missing-count]').textContent = data.missing_count;
-      $('[data-scan-time]').textContent = `Scansione ${new Date(data.created_at).toLocaleString('it-IT')} · ${data.skipped_rows} righe senza codice/descrizione ignorate.`;
+      $('[data-scan-time]').textContent = `Confronto anagrafica LDApp vs MatrixWS 500004/1 · Scansione ${new Date(data.created_at).toLocaleString('it-IT')} · ${data.skipped_rows} righe MatrixWS senza codice/descrizione ignorate.`;
       summary.hidden = false; results.hidden = false;
       setStatus('Scansione completa. Nessun articolo è stato modificato.', 'success');
       await loadPage(1);

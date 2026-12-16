@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Articoli non più in gestionale{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/article_reconciliation.css', v=app_version ~ '-archive2') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/article_reconciliation.css', v=app_version ~ '-details1') }}">
 {% endblock %}
 {% block content %}
 <section class="article-reconciliation ld-page-standard" data-article-reconciliation
@@ -18,14 +18,14 @@
   <section class="article-reconciliation__summary" data-summary hidden aria-label="Riepilogo scansione">
     <div><span>Articoli nel gestionale</span><strong data-source-count>—</strong></div>
     <div><span>Articoli attivi nell’app</span><strong data-app-count>—</strong></div>
-    <div><span>Assenti da gestionali</span><strong data-missing-count>—</strong></div>
+    <div><span>Assenti da MatrixWS</span><strong data-missing-count>—</strong></div>
     <div><span>Già archiviati</span><strong data-archived-count>—</strong></div>
     <p data-scan-time></p>
   </section>
 
   <section class="article-reconciliation__results" data-results hidden>
     <div class="article-reconciliation__toolbar">
-      <label for="articleReconciliationSearch">Filtra articoli assenti</label>
+      <label for="articleReconciliationSearch">Filtra articoli assenti da MatrixWS</label>
       <input id="articleReconciliationSearch" type="search" class="form-control" maxlength="160" placeholder="Codice o descrizione" data-search>
       <span data-page-label></span>
     </div>
@@ -39,5 +39,5 @@
 </section>
 {% endblock %}
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/article_reconciliation.js', v=app_version ~ '-async1') }}"></script>
+<script src="{{ url_for('static', filename='js/article_reconciliation.js', v=app_version ~ '-details1') }}"></script>
 {% endblock %}
