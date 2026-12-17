@@ -49,6 +49,7 @@ Regola operativa concordata 2026-10-01:
 
 - al termine di ogni modifica completata, Codex deve creare il commit e fare push su `main` senza attendere una richiesta esplicita;
 - prima del commit deve eseguire le verifiche proporzionate alla modifica e aggiornare i file di coordinamento previsti;
+- dopo ogni push riuscito, Codex deve eseguire via SSH `/home/tecno/sincronizza-app.sh` sul server `tecno@100.120.25.12` per allineare l'applicazione; poi verificare che `ld-flask-app.service`, `celery-worker.service` e `celery-beat.service` siano `active` e che la home risponda HTTP 200. Se lo script o le verifiche falliscono, segnalarlo chiaramente: il codice è pushato ma il deploy non è confermato;
 - se commit o push non riescono, Codex deve segnalarlo chiaramente e lasciare indicato che il lavoro e' ancora locale.
 
 Quando scrivi "rileggi" significa:

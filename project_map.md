@@ -1,3 +1,9 @@
+## Deploy produzione (2026-12-17)
+
+- Dopo ogni push su `main`, eseguire via SSH `bash /home/tecno/sincronizza-app.sh` come utente `tecno` sul server `100.120.25.12`. Lo script fa pull di `origin main`, esegue `setup_env.sh` e riavvia `ld-flask-app.service`, `celery-worker.service` e `celery-beat.service`.
+- Dopo l'esecuzione verificare head remoto, stato `active` dei tre servizi e HTTP 200 su `https://ldapp.ldenoteca.it`. Lo script non applica migrazioni DB: quando necessarie gestirle esplicitamente.
+- Esecuzione del 2026-12-17: server già allineato al commit `dd96233`; dipendenze presenti, riavvio completato, tre servizi `active`, home HTTP 200.
+
 ## Utility articoli non più in gestionale (2026-12-16)
 
 - `tools/article_reconciliation.py` legge e valida lo snapshot MatrixWS, crea un confronto paginato e gestisce archiviazione, fusione e cancellazione con audit. `config/tasks.py` esegue la lettura MatrixWS in Celery; `routes/developer.py` espone avvio/stato task e le API protette al ruolo Developer. `templates/developer/article_reconciliation.html` e `static/js/article_reconciliation.js` implementano polling, ricerca e azioni con conferma/impatto, mostrando codice, descrizioni, origine LDApp e risultato MatrixWS 500004/1.

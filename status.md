@@ -1,3 +1,8 @@
+## 2026-12-17 - Procedura deploy dopo push
+
+- Regola permanente: dopo ogni push a `main` eseguire `/home/tecno/sincronizza-app.sh` via SSH e verificare i tre servizi (`ld-flask-app.service`, `celery-worker.service`, `celery-beat.service`) attivi e la home HTTP 200. Dettagli operativi in `new_chat_codex.md` e `project_map.md`.
+- Deploy eseguito: il server era già al commit `dd96233`; lo script ha completato pull, installazione/verifica dipendenze e riavvio. Tutti i servizi risultano `active`; `https://ldapp.ldenoteca.it` risponde HTTP 200. Lo script non applica migrazioni DB.
+
 ## 2026-12-15 - Correzione import articoli e gestione conflitti, cocktail sospesi
 
 - Poleepo rimandato dall'utente. Diagnosi in docs/import_errors_20261215.md: 326 errori ripetuti dal09/12 per `.strip()` su `descrizione_aggiuntiva=None`; gli avvii fallivano prima di aggiornare articoli/prezzi/run. MatrixWS ha avuto errori temporanei separati. Nessun cambio a schedule, credenziali o import reali.
