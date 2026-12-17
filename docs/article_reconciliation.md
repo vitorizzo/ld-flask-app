@@ -5,6 +5,7 @@ La pagina Developer > Utility > Articoli non più in gestionale confronta gli ar
 Ogni azione richiede uno snapshot di meno di 30 minuti e ricontrolla che l'articolo sorgente sia assente e che la destinazione scelta sia presente in MatrixWS.
 
 La ricerca della destinazione applica il filtro dei codici presenti nello snapshot direttamente alla query del database, prima del limite dei risultati. Le corrispondenze valide non vengono quindi nascoste da molti articoli locali simili ma assenti dal gestionale.
+Selezionando una destinazione, il menu dei risultati viene chiuso esplicitamente e resta chiuso finché non si modifica di nuovo la ricerca.
 
 La lista identifica separatamente codice articolo, descrizione e descrizione aggiuntiva. Per ogni riga indica che i dati provengono dall'anagrafica LDApp e che il codice non è stato restituito dal servizio MatrixWS 500004/1 nella scansione indicata. Quindi una riga non è una proposta recuperata da un catalogo esterno: è un articolo tuttora registrato nell'app.
 

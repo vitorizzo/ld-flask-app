@@ -63,6 +63,7 @@
 
   function renderTargetResults(container, articles, input, row) {
     container.replaceChildren();
+    container.hidden = articles.length === 0;
     for (const article of articles) {
       const option = node('button', `${article.code} · ${article.description}${article.additional ? ` · ${article.additional}` : ''}`, 'article-reconciliation__target-option');
       option.type = 'button';
@@ -71,6 +72,7 @@
         input.dataset.targetCode = article.code;
         row.querySelector('[data-action="merge"]').disabled = false;
         container.replaceChildren();
+        container.hidden = true;
       });
       container.append(option);
     }
@@ -151,7 +153,7 @@
       mergeButton.disabled = true;
       clearTimeout(targetSearchTimer);
       const query = targetInput.value.trim();
-      if (query.length < 2) { targetResults.replaceChildren(); return; }
+      if (query.length < 2) { targetResults.replaceChildren(); targetResults.hidden = true; return; }
       targetSearchTimer = setTimeout(async () => {
         try {
           const data = await api(`${base}/scans/${runId}/targets?q=${encodeURIComponent(query)}`);
