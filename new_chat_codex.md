@@ -50,6 +50,7 @@ Regola operativa concordata 2026-10-01:
 - al termine di ogni modifica completata, Codex deve creare il commit e fare push su `main` senza attendere una richiesta esplicita;
 - prima del commit deve eseguire le verifiche proporzionate alla modifica e aggiornare i file di coordinamento previsti;
 - dopo ogni push riuscito, Codex deve eseguire via SSH `/home/tecno/sincronizza-app.sh` sul server `tecno@100.120.25.12` per allineare l'applicazione; poi verificare che `ld-flask-app.service`, `celery-worker.service` e `celery-beat.service` siano `active` e che la home risponda HTTP 200. Se lo script o le verifiche falliscono, segnalarlo chiaramente: il codice è pushato ma il deploy non è confermato;
+- se il commit richiede una migrazione DB, Codex deve leggere e verificare la migration e la revisione corrente del database operativo, quindi sul server eseguire `git pull --no-rebase origin main`, `bash setup_env.sh` e `venv/bin/flask --app app.py db upgrade`. Dopo l'upgrade lanciare `sincronizza-app.sh` per il riavvio finale e verificare revisione, servizi e home. Non chiedere all'utente di eseguire manualmente upgrade ordinari; fermarsi e spiegare l'ostacolo se una migration è distruttiva, la revisione è inattesa o l'upgrade non è sicuro;
 - se commit o push non riescono, Codex deve segnalarlo chiaramente e lasciare indicato che il lavoro e' ancora locale.
 
 Quando scrivi "rileggi" significa:

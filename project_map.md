@@ -1,7 +1,8 @@
 ## Deploy produzione (2026-12-17)
 
 - Dopo ogni push su `main`, eseguire via SSH `bash /home/tecno/sincronizza-app.sh` come utente `tecno` sul server `100.120.25.12`. Lo script fa pull di `origin main`, esegue `setup_env.sh` e riavvia `ld-flask-app.service`, `celery-worker.service` e `celery-beat.service`.
-- Dopo l'esecuzione verificare head remoto, stato `active` dei tre servizi e HTTP 200 su `https://ldapp.ldenoteca.it`. Lo script non applica migrazioni DB: quando necessarie gestirle esplicitamente.
+- Dopo l'esecuzione verificare head remoto, stato `active` dei tre servizi e HTTP 200 su `https://ldapp.ldenoteca.it`. Lo script non applica migrazioni DB.
+- Se il push contiene una migration, leggere la migration e la revisione DB, poi eseguire sul server `git pull --no-rebase origin main`, `bash setup_env.sh` e `venv/bin/flask --app app.py db upgrade`. Solo dopo l'upgrade lanciare `sincronizza-app.sh` per il riavvio e la verifica standard. L'upgrade ordinario è a carico di Codex; fermarsi solo davanti a migrazioni distruttive o condizioni non sicure.
 - Esecuzione del 2026-12-17: server già allineato al commit `dd96233`; dipendenze presenti, riavvio completato, tre servizi `active`, home HTTP 200.
 
 ## Utility articoli non più in gestionale (2026-12-16)

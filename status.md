@@ -1,6 +1,7 @@
 ## 2026-12-17 - Procedura deploy dopo push
 
 - Regola permanente: dopo ogni push a `main` eseguire `/home/tecno/sincronizza-app.sh` via SSH e verificare i tre servizi (`ld-flask-app.service`, `celery-worker.service`, `celery-beat.service`) attivi e la home HTTP 200. Dettagli operativi in `new_chat_codex.md` e `project_map.md`.
+- Se il push richiede una migration DB, Codex la verifica ed esegue direttamente sul server (`venv/bin/flask --app app.py db upgrade`) prima del riavvio finale; poi lancia lo script e controlla la revisione, i servizi e la home. Non è più richiesto all'utente il passaggio manuale per upgrade ordinari; procedure distruttive o non sicure vengono segnalate prima di procedere.
 - Deploy eseguito: il server era già al commit `dd96233`; lo script ha completato pull, installazione/verifica dipendenze e riavvio. Tutti i servizi risultano `active`; `https://ldapp.ldenoteca.it` risponde HTTP 200. Lo script non applica migrazioni DB.
 
 ## 2026-12-15 - Correzione import articoli e gestione conflitti, cocktail sospesi
