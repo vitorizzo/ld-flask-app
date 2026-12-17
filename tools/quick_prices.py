@@ -2,8 +2,11 @@
 from flask import request, jsonify, make_response, render_template
 from flask_login import current_user
 from sqlalchemy import or_
+from extensions import db
 from models import Articoli
-from tools.product_pricing import visible_product_price, product_price_value, format_euro, iva_compresa_price, PRICE_LIST_LABELS
+from tools.product_pricing import (visible_product_price, product_price_value, format_euro,
+                                   iva_compresa_price, PRICE_LIST_LABELS,
+                                   selectable_price_lists)
 from tools.log_utils import get_logger
 from tools.article_barcodes import barcode_family_filter
 
@@ -22,10 +25,23 @@ def price_list_display(selected):
 def render_quick_prices(*, trial=False):
     logger.info('Apertura prezzi rapidi user=%s trial=%s', current_user.id, trial)
     _value, selected = visible_product_price(None, current_user)
+    options = selectable_price_lists(current_user)
     response = make_response(render_template('search/quick_prices.html', trial=trial,
-                                             initial_price_list=price_list_display(selected)))
+                                             initial_price_list=price_list_display(selected),
+                                             price_list_options=options))
     response.headers['Cache-Control'] = 'no-store'
     return response
+
+
+def update_quick_prices_list():
+    selected = str((request.get_json(silent=True) or {}).get('price_list') or '').strip().lower()
+    options = dict(selectable_price_lists(current_user))
+    if selected not in options:
+        return jsonify(ok=False, error='Listino non disponibile per il tuo ruolo.'), 403
+    current_user.listino_prezzo = selected
+    db.session.commit()
+    logger.info('Cambio listino prezzi rapidi user=%s listino=%s', current_user.id, selected)
+    return jsonify(ok=True, price_list=selected, price_list_label=price_list_display(selected))
 
 
 def quick_prices_response():

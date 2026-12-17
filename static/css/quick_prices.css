@@ -8,6 +8,15 @@
 .quick-prices__header { justify-content: space-between; margin-bottom: 1.5rem; }
 .quick-prices__list-indicator { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 1rem; padding: .8rem 1rem; border: 1px solid color-mix(in srgb, var(--ld-brand-primary) 30%, transparent); border-radius: var(--ld-radius); color: var(--ld-text); background: var(--ld-surface); box-shadow: 0 .35rem 1rem rgb(0 0 0 / 14%); }
 .quick-prices__list-indicator strong { color: var(--ld-brand-primary); font-size: 1.05em; }
+.quick-prices__list-indicator { position: relative; }
+.quick-prices__list-button { display: inline-flex; align-items: center; gap: .55rem; padding: .35rem .55rem; border: 1px solid #687582; border-radius: .4rem; color: #17324d; background: #fff; cursor: pointer; }
+.quick-prices__list-button:hover, .quick-prices__list-button:focus-visible { border-color: #0b5ed7; box-shadow: 0 0 0 .18rem rgb(11 94 215 / 20%); }
+.quick-prices__list-button strong { color: #17324d; }
+.quick-prices__list-options { position: absolute; z-index: 25; top: calc(100% - .45rem); right: .75rem; display: grid; min-width: 13rem; overflow: hidden; border: 1px solid #687582; border-radius: .45rem; background: #fff; box-shadow: 0 .4rem 1rem rgb(0 0 0 / 18%); }
+.quick-prices__list-options[hidden] { display: none; }
+.quick-prices__list-options button { padding: .7rem .85rem; border: 0; border-bottom: 1px solid #e1e5e9; color: #212529; background: #fff; text-align: left; cursor: pointer; }
+.quick-prices__list-options button:last-child { border-bottom: 0; }
+.quick-prices__list-options button:hover, .quick-prices__list-options button:focus-visible { background: #e8f1ff; }
 .quick-prices__install { margin-bottom: 1.5rem; overflow-wrap: anywhere; }
 .quick-prices__install summary { cursor: pointer; padding: .5em 0; }
 .quick-prices__install-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }

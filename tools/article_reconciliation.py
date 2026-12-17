@@ -145,11 +145,12 @@ def target_articles(run_id, search):
         return []
     pattern = f"%{needle}%"
     rows = Articoli.query.filter(
+        Articoli.cod_art.in_(source),
         or_(Articoli.cod_art.ilike(pattern), Articoli.descrizione.ilike(pattern),
             Articoli.descrizione_aggiuntiva.ilike(pattern))
-    ).order_by(Articoli.descrizione, Articoli.cod_art).limit(100).all()
+    ).order_by(Articoli.descrizione, Articoli.cod_art).limit(20).all()
     return [dict(code=a.cod_art, description=a.descrizione or "", additional=a.descrizione_aggiuntiva or "")
-            for a in rows if a.cod_art in source][:20]
+            for a in rows]
 
 
 def _record_action(run, code, action, user_id, *, target=None, details=None):

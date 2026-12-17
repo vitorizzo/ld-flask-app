@@ -30,6 +30,14 @@ def quick_prices_data():
     return quick_prices_response()
 
 
+@developer_bp.post('/prezzi-rapidi/listino')
+@login_required
+@role_required('dev', configurable=False)
+def quick_prices_update_list():
+    from tools.quick_prices import update_quick_prices_list
+    return update_quick_prices_list()
+
+
 @developer_bp.get("/responsive")
 @login_required
 @role_required("dev")

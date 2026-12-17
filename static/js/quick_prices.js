@@ -5,6 +5,7 @@
   const input = document.getElementById('quick-price-query');
   const results = find('results'), status = find('status');
   const previous = find('prev'), next = find('next'), retry = find('retry');
+  const listToggle = root.querySelector('[data-list-toggle]'), listOptions = root.querySelector('[data-list-options]');
   let generation = 0, controller, timer, page = 1;
   function invalidate() {
     clearTimeout(timer);
@@ -21,6 +22,40 @@
     node.textContent = value;
     if (className) node.className = className;
     return node;
+  }
+  if (listToggle && listOptions) {
+    listToggle.addEventListener('click', () => {
+      const open = listOptions.hidden;
+      listOptions.hidden = !open;
+      listToggle.setAttribute('aria-expanded', String(open));
+    });
+    listOptions.addEventListener('click', async event => {
+      const option = event.target.closest('[data-list-value]');
+      if (!option) return;
+      listOptions.hidden = true;
+      listToggle.setAttribute('aria-expanded', 'false');
+      listOptions.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      try {
+        const response = await fetch(root.dataset.listUrl, {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ price_list: option.dataset.listValue }),
+        });
+        const data = await response.json();
+        if (!response.ok || data.ok === false) throw new Error(data.error || 'Non è stato possibile cambiare listino.');
+        find('list').textContent = data.price_list_label;
+        find('label').textContent = '';
+        if (input.value.trim()) await search(1);
+      } catch (error) {
+        status.textContent = error.message || 'Non è stato possibile cambiare listino.';
+      } finally { listOptions.querySelectorAll('button').forEach(button => { button.disabled = false; }); }
+    });
+    document.addEventListener('click', event => {
+      if (!event.target.closest('[data-list-indicator]')) {
+        listOptions.hidden = true;
+        listToggle.setAttribute('aria-expanded', 'false');
+      }
+    });
   }
   async function search(target = 1) {
     invalidate(); page = target;

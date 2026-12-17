@@ -14,6 +14,9 @@
   sempre il listino effettivo del profilo (Ho.re.ca., enoteca o costo interno per i
   ruoli autorizzati), aggiornato anche dopo ogni ricerca. La paginazione rende
   disponibili famiglie con oltre 20 versioni.
+- Per i ruoli con più listini autorizzati, l'indicatore in alto apre il selettore;
+  la scelta aggiorna il profilo e ricarica i risultati con il prezzo del nuovo listino.
+  I ruoli senza scelta multipla continuano a vedere il listino assegnato.
 - Resolver condiviso in tools/article_barcodes.py con la ricerca archivio etichette;
   nessuna modifica a listini, barcode, giacenze o autorizzazioni.
 

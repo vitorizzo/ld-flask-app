@@ -69,6 +69,14 @@ def quick_prices_data():
     return quick_prices_response()
 
 
+@search_bp.post('/prezzi-rapidi/listino')
+@login_required
+@role_required('staff', roles=['agente', 'agent'])
+def quick_prices_update_list():
+    from tools.quick_prices import update_quick_prices_list
+    return update_quick_prices_list()
+
+
 @search_bp.route('/prezzi-rapidi/etichette/<path:code>', methods=['GET', 'POST'])
 @login_required
 @role_required('staff', roles=['agente', 'agent'])

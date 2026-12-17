@@ -1,11 +1,19 @@
 {% extends 'base.html' %}
 {% block title %}Prezzi rapidi{% endblock %}
 {% block manifest %}{% if not trial %}<link rel="manifest" href="{{ url_for('static', filename='quick-prices-manifest.json') }}"><meta name="apple-mobile-web-app-title" content="Prezzi LD">{% else %}{{ super() }}{% endif %}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/quick_prices.css', v=app_version ~ '-list-indicator1') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/quick_prices.css', v=app_version ~ '-list-select1') }}">{% endblock %}
 {% block content %}
-<section class="quick-prices ld-page-standard" data-quick-prices data-url="{{ url_for('developer.quick_prices_data' if trial else 'search.quick_prices_data') }}">
+<section class="quick-prices ld-page-standard" data-quick-prices data-url="{{ url_for('developer.quick_prices_data' if trial else 'search.quick_prices_data') }}" data-list-url="{{ url_for('developer.quick_prices_update_list' if trial else 'search.quick_prices_update_list') }}">
   <header class="quick-prices__header">{% if trial %}<span class="badge text-bg-secondary">Developer · Prova</span><a href="{{ url_for('developer.dashboard') }}">Dashboard Developer</a>{% else %}<span>Prezzi rapidi</span><a href="{{ url_for('home') }}">Home LDApp</a>{% endif %}</header>
-  <div class="quick-prices__list-indicator" role="status" aria-live="polite"><span>Listino in uso</span><strong data-price-list>{{ initial_price_list }}</strong></div>
+  <div class="quick-prices__list-indicator" data-list-indicator>
+    <span>Listino in uso</span>
+    {% if price_list_options %}
+    <button class="quick-prices__list-button" type="button" data-list-toggle aria-expanded="false" aria-controls="quick-price-list-options"><strong data-price-list>{{ initial_price_list }}</strong><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+    <div class="quick-prices__list-options" id="quick-price-list-options" data-list-options hidden>
+      {% for value, label in price_list_options %}<button type="button" data-list-value="{{ value }}">{{ 'Listino Ho.re.ca.' if value == 'prezzo1' else 'Listino enoteca' if value == 'prezzo3' else 'Costo interno' }}</button>{% endfor %}
+    </div>
+    {% else %}<strong data-price-list>{{ initial_price_list }}</strong>{% endif %}
+  </div>
   {% if not trial %}{% include 'search/_quick_prices_install.html' %}{% endif %}
   <h1>Che prezzo cerchi?</h1><p>Nome, codice articolo o barcode.</p>
   <form role="search" data-price-form>
@@ -26,5 +34,5 @@
 {% if not trial %}<script src="{{ url_for('static', filename='js/quick_prices_install.js', v=app_version ~ '-prices-home1') }}"></script>{% endif %}
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="{{ url_for('static', filename='js/scanner.js', v=app_version ~ '-barcode-choice2') }}"></script>
-<script src="{{ url_for('static', filename='js/quick_prices.js', v=app_version ~ '-list-indicator1') }}"></script>
+<script src="{{ url_for('static', filename='js/quick_prices.js', v=app_version ~ '-list-select1') }}"></script>
 {% endblock %}
