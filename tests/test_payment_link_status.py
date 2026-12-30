@@ -220,7 +220,7 @@ class PayMailTransportTests(unittest.TestCase):
         from datetime import date
         self.assertEqual(client.report_paymail(date(2026,12,30),date(2026,12,30),session=session),[])
         args=session.post.call_args
-        self.assertTrue(args.args[0].endswith('/ecomm/api/bo/ReportPaymail'))
+        self.assertTrue(args.args[0].endswith('/ecomm/api/bo/ReportPayMail'))
         self.assertEqual(args.kwargs['json']['linkCreatiDal'],'30/12/2026')
         self.assertFalse(args.kwargs['allow_redirects'])
         body['mac']='bad'

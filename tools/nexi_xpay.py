@@ -175,7 +175,7 @@ class NexiXPayClassic:
         base = "https://ecommerce.nexi.it" if self.environment == "production" else "https://int-ecommerce.nexi.it"
         try:
             response = (session or requests.Session()).post(
-                base + "/ecomm/api/bo/ReportPaymail", json=payload,
+                base + "/ecomm/api/bo/ReportPayMail", json=payload,
                 headers={"Accept": "application/json"}, timeout=(8, 25), allow_redirects=False,
             )
             body = response.json()
