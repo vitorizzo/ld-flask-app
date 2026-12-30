@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}LD Enoteca - Dettaglio situazione contabile{% endblock %}
 {% macro money(value) -%}{{ "{:,.2f}".format(value or 0).replace(",", "X").replace(".", ",").replace("X", ".") }} €{%- endmacro %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/customer_credit_engine.css', v=app_version ~ '-credit-engine1') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/payment_link_summary.css', v=app_version) }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/customer_credit_engine.css', v=app_version ~ '-credit-engine1') }}">{% endblock %}
 {% block content %}
 <section class="ld-page ld-page-standard customer-credit-page settings-page"><div class="container-fluid">
   <div class="credit-page-heading d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
@@ -20,6 +20,7 @@
     </div>
   </div>
 
+  {% set payment_links_office = true %}{% include "partials/customer_payment_links.html" %}
   <div class="row g-3 mb-3">
     <div class="col-12 col-xl-5">
       <div class="row g-3 h-100">

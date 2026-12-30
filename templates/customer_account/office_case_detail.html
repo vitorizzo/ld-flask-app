@@ -6,10 +6,14 @@
 <section class="payment-office-page">
   <a class="payment-office-back" href="{{ url_for(queue_endpoint) }}"><i class="fa-solid fa-arrow-left"></i> Torna alla coda</a>
   <header class="payment-office-hero payment-office-detail-hero">
-    <div><div class="payment-office-eyebrow">{{ case_type_labels.get(payment_case.case_type, payment_case.case_type) }}</div><h1>{{ payment_case.registry.display_name or payment_case.registry.legal_name }}</h1><p>Cliente {{ payment_case.registry.source_code }} · pratica {{ payment_case.public_id }}</p></div>
+    <div><div class="payment-office-eyebrow">{{ case_type_labels.get(payment_case.case_type, payment_case.case_type) }}</div><h1>{{ (payment_case.registry.display_name or payment_case.registry.legal_name) if payment_case.registry else 'Cliente da associare' }}</h1><p>Cliente {{ payment_case.registry.source_code if payment_case.registry else 'non associato' }} · pratica {{ payment_case.public_id }}</p></div>
     <div class="payment-office-total"><span>Totale dichiarato</span><strong>{{ money(payment_case.declared_amount) }}</strong><small>{{ status_labels.get(payment_case.status, payment_case.status) }}</small></div>
   </header>
 
+  {% if payment_link %}<div class="alert alert-info"><strong>Pagamento Nexi ricevuto tramite link {{ payment_link.provider_order_id }}.</strong>
+    {% if not payment_case.registry_id %}<a href="{{ url_for('administration.payment_links', link=payment_link.id) }}">Associa il cliente al link prima della registrazione.</a>{% endif %}
+    <div>Il cambio stato della pratica registra la lavorazione dell'ufficio. La registrazione nel gestionale resta a cura della contabilita.</div>
+  </div>{% endif %}
   <div class="payment-office-detail-grid"><main>
     <article class="payment-office-card"><h2>Comunicazione</h2><dl class="payment-office-data">
       <div><dt>Utente</dt><dd>{{ payment_case.created_by.name }} {{ payment_case.created_by.surname }}<small>{{ payment_case.created_by.email }}</small></dd></div>

@@ -929,7 +929,7 @@ def support_tickets_unread_count():
     ).count()
     terminal_payment_statuses = ("accounted", "rejected", "cancelled", "failed", "expired")
     payment_communication_count = CustomerPaymentCase.query.filter(
-        CustomerPaymentCase.case_type.in_(("bank_transfer", "online_payment")),
+        CustomerPaymentCase.case_type.in_(("bank_transfer", "online_payment", "payment_link")),
         CustomerPaymentCase.status.notin_(terminal_payment_statuses),
     ).count()
     payment_dispute_count = CustomerPaymentCase.query.filter(

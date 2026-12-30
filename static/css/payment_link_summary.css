@@ -1,0 +1,7 @@
+.payment-link-summary { padding: calc(1rem * var(--ld-ui-scale, 1)); margin: 1rem 0; background: var(--ld-surface, #fff); color: var(--ld-brand-primary, #243447); }
+.payment-link-summary h2 { font-size: 1.25em; color: inherit; }
+.payment-link-summary p, .payment-link-summary small { color: #536477; }
+.payment-link-summary-list article { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem 0; border-top: 1px solid #d5dce5; }
+.payment-link-summary-list article > div:first-child { flex: 1 1 16rem; overflow-wrap: anywhere; }
+.payment-link-summary-list small, .payment-link-summary-list span { display: block; }
+.payment-link-summary-list .btn { min-height: 44px; }

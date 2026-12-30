@@ -13,6 +13,11 @@ worker_prefetch_multiplier = 1
 logger.info(f"Configurazione Celery: broker_url={broker_url}, result_backend={result_backend}")
 
 DEFAULT_BEAT_SCHEDULE = {
+    "payment-links-status": {
+        "task": "config.tasks.sync_payment_links_task",
+        "schedule": crontab(minute="*/5"),
+        "options": {"expires": 240},
+    },
     'activity-results-every-minute': {
         'task': 'config.tasks.dispatch_activity_results_task',
         'schedule': crontab(minute='*'),

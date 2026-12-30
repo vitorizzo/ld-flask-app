@@ -14,7 +14,7 @@ from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.exc import SQLAlchemyError
 
 from extensions import db
-from models import AppPreference
+from models import AppPreference, Role, FunctionAccessPolicy
 from routes.settings import settings_bp
 from tools.celery_schedule_settings import (
     catalog, default_document, effective_schedule, pause_reason, read_document,
@@ -36,9 +36,11 @@ class CelerySettingsTests(unittest.TestCase):
         db.init_app(self.app)
         self.app.register_blueprint(settings_bp)
         self.ctx = self.app.app_context(); self.ctx.push()
-        db.metadata.create_all(db.engine, tables=[AppPreference.__table__])
+        db.metadata.create_all(db.engine, tables=[AppPreference.__table__, Role.__table__, FunctionAccessPolicy.__table__])
+        db.session.add_all([Role(id=1,name='dev',weight=999),Role(id=2,name='office',weight=40)])
+        db.session.commit()
         self.user = NS(id=12, is_authenticated=True, is_active=True, is_anonymous=False,
-                       max_role_weight=999, active_roles=[NS(name='dev', weight=999)])
+                       max_role_weight=999, active_roles=[NS(id=1, name='dev', weight=999)])
         LoginManager(self.app).user_loader(lambda _: self.user)
         self.client = self.app.test_client()
         with self.client.session_transaction() as session:
@@ -59,10 +61,10 @@ class CelerySettingsTests(unittest.TestCase):
         return self.client.post('/settings/celery-tasks/' + name, json=dict(action=action, revision=revision, **kw))
 
     def test_existing_defaults_and_paused_environment_preserved(self):
-        self.assertEqual(len(self.client.get('/settings/celery-tasks/data').json['tasks']), 14)
+        self.assertEqual(len(self.client.get('/settings/celery-tasks/data').json['tasks']), len(catalog()))
         with patch.dict(os.environ, {PAUSE_ENV: 'true'}):
             doc = read_document()
-            self.assertEqual(len(effective_schedule(doc)), 9)
+            self.assertEqual(len(effective_schedule(doc)), len(catalog()) - 5)
             self.assertEqual(pause_reason('config.tasks.import_giacenze_matrixws_task', doc), 'schedule_paused')
             response = self.mutate(name='support-mailbox-sync', action='frequency', frequency=dict(kind='interval', seconds=600))
             self.assertEqual(response.status_code, 200, response.json)
@@ -116,7 +118,7 @@ class CelerySettingsTests(unittest.TestCase):
             self.assertIn('Task Celery', self.client.get('/settings/').json['titles'])
             self.assertEqual(self.client.get('/settings/celery-tasks').status_code, 200)
             self.user.max_role_weight = 900
-            self.user.active_roles = [NS(name='office', weight=900)]
+            self.user.active_roles = [NS(id=2, name='office', weight=900)]
             self.assertNotIn('Task Celery', self.client.get('/settings/').json['titles'])
         self.assertEqual(self.client.get('/settings/celery-tasks', headers={'Content-Type': 'application/json'}).status_code, 403)
         self.assertEqual(self.client.get('/settings/celery-tasks/data', headers={'Content-Type': 'application/json'}).status_code, 403)
@@ -136,7 +138,7 @@ class CelerySettingsTests(unittest.TestCase):
             reset.assert_called_once_with('config.tasks.import_articoli_task')
             self.assertEqual(read_document(),before)
             self.assertEqual(self.mutate(action='metrics_reset',revision=0).status_code,409)
-            self.user.max_role_weight=40;self.user.active_roles=[NS(name='office',weight=40)]
+            self.user.max_role_weight=40;self.user.active_roles=[NS(id=2,name='office',weight=40)]
             self.assertEqual(self.mutate(action='metrics_reset').status_code,403)
 
     def new_scheduler(self, directory):

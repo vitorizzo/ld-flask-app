@@ -3004,15 +3004,16 @@ class CustomerPaymentCase(db.Model):
 
     __tablename__ = "customer_payment_cases"
     __table_args__ = (
+        db.CheckConstraint("registry_id IS NOT NULL OR case_type = 'payment_link'", name="payment_case_customer"),
         db.Index("ix_customer_payment_case_registry_status", "registry_id", "status"),
         db.Index("ix_customer_payment_case_creator_created", "created_by_user_id", "created_at"),
     )
 
     id = db.Column(db.BigInteger, primary_key=True)
     public_id = db.Column(db.String(48), nullable=False, unique=True, index=True, default=lambda: secrets.token_urlsafe(24))
-    registry_id = db.Column(db.Integer, db.ForeignKey("business_registries.id", ondelete="RESTRICT"), nullable=False)
+    registry_id = db.Column(db.Integer, db.ForeignKey("business_registries.id", ondelete="RESTRICT"), nullable=True)
     created_by_user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="RESTRICT"), nullable=False)
-    case_type = db.Column(db.String(24), nullable=False)  # online_payment|bank_transfer|payment_claim
+    case_type = db.Column(db.String(24), nullable=False)  # online_payment|bank_transfer|payment_claim|payment_link
     status = db.Column(db.String(32), nullable=False, default="draft", index=True)
     currency = db.Column(db.String(3), nullable=False, default="EUR")
     declared_amount = db.Column(db.Numeric(14, 2), nullable=False)
@@ -3058,6 +3059,11 @@ class AdministrationPaymentLink(db.Model):
     amount = db.Column(db.Numeric(14, 2), nullable=False)
     currency = db.Column(db.String(3), nullable=False, default="EUR")
     description = db.Column(db.String(255), nullable=False)
+    registry_id = db.Column(db.Integer, db.ForeignKey("business_registries.id", name="fk_payment_link_registry", ondelete="RESTRICT"), nullable=True, index=True)
+    payment_case_id = db.Column(db.BigInteger, db.ForeignKey("customer_payment_cases.id", name="fk_payment_link_case", ondelete="RESTRICT"), nullable=True, unique=True)
+    provider_environment = db.Column(db.String(16), nullable=True)
+    status_checked_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    status_check_error = db.Column(db.String(255), nullable=True)
     status = db.Column(db.String(32), nullable=False, default="creating", index=True)
     provider = db.Column(db.String(40), nullable=False, default="nexi_xpay")
     provider_order_id = db.Column(db.String(18), nullable=True, unique=True, index=True)
@@ -3076,12 +3082,23 @@ class AdministrationPaymentLink(db.Model):
     )
 
     created_by = db.relationship("User", foreign_keys=[created_by_user_id])
+    registry = db.relationship("BusinessRegistry", foreign_keys=[registry_id])
+    payment_case = db.relationship("CustomerPaymentCase", foreign_keys=[payment_case_id])
     deliveries = db.relationship(
         "AdministrationPaymentLinkDelivery",
         back_populates="payment_link",
         cascade="all, delete-orphan",
         order_by="AdministrationPaymentLinkDelivery.created_at.desc()",
     )
+
+    @property
+    def effective_status(self):
+        expiry = self.expires_at
+        if expiry and expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        if self.status == "active" and expiry and expiry <= datetime.now(timezone.utc):
+            return "expired"
+        return self.status
 
 
 class AdministrationPaymentLinkDelivery(db.Model):

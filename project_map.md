@@ -1,3 +1,10 @@
+## Link di pagamento Nexi con cliente e pratica contabile (2026-12-30)
+
+- `AdministrationPaymentLink` ora si associa a un cliente e a una singola `CustomerPaymentCase`. Il campo cliente della pratica è facoltativo solo per `payment_link`, così un pagamento senza associazione resta in coda finché l'ufficio collega il cliente.
+- `tools/payment_link_status.py` applica callback e riconciliazione periodica idempotenti. `tools/nexi_xpay.py` legge ReportPaymail del flusso classico; v2 usa Order Status API. Callback/report validano MAC/token, riferimento, importo e valuta.
+- `routes/administration.py`, `templates/administration/payment_links.html` e `static/js/administration_payment_links.js` gestiscono ricerca, associazione, filtri e stato. Riepilogo link in `templates/partials/customer_payment_links.html`, incluso nel dettaglio contabile e nel portale cliente. `routes/customer_account.py` e `templates/customer_account/office_cases.html` espongono la pratica alla coda e al badge ufficio.
+- `config/celeryconfig.py`, `config/tasks.py` e `tools/celery_contexts.py` schedulano la verifica ogni cinque minuti. Non aggiorna il saldo gestionale. Migrazione `zn2b3c4d5e6f_payment_link_customers.py`; istruzioni in `docs/payment_links.md`.
+
 ## Deploy produzione (2026-12-17)
 
 - Dopo ogni push su `main`, eseguire via SSH `bash /home/tecno/sincronizza-app.sh` come utente `tecno` sul server `100.120.25.12`. Lo script fa pull di `origin main`, esegue `setup_env.sh` e riavvia `ld-flask-app.service`, `celery-worker.service` e `celery-beat.service`.

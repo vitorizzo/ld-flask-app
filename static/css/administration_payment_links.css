@@ -59,3 +59,9 @@
   .payment-link-modal .modal-title { font-size: 1.45rem; }
   .payment-link-modal .btn-lg { min-height: 52px; font-size: 1rem; }
 }
+
+.payment-links-page .card, .payment-links-table { color: #243447; background: #fff; }
+.payment-links-page .form-control, .payment-links-page .form-select,
+.payment-link-modal .form-control, .payment-link-modal .recipient-result { color: #243447; background: #fff; }
+.payment-link-modal .selected-recipient .btn-close { filter: none; }
+.payment-link-modal form { min-height: 0; }

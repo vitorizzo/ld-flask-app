@@ -26,7 +26,7 @@
   <div class="payment-office-list">
     {% for item in cases.items %}
       <a class="payment-office-row" href="{{ url_for('customer_account.office_case_detail', case_id=item.id) }}">
-        <div class="payment-office-row-main"><span class="payment-office-status {{ 'is-terminal' if item.status in terminal_statuses }}">{{ status_labels.get(item.status, item.status) }}</span><strong>{{ item.registry.display_name or item.registry.legal_name or item.registry.source_code }}</strong><small>Cliente {{ item.registry.source_code }} · pratica {{ item.public_id[-8:] }}</small></div>
+        <div class="payment-office-row-main"><span class="payment-office-status {{ 'is-terminal' if item.status in terminal_statuses }}">{{ status_labels.get(item.status, item.status) }}</span><strong>{{ (item.registry.display_name or item.registry.legal_name or item.registry.source_code) if item.registry else 'Cliente da associare' }}</strong><small>Cliente {{ item.registry.source_code if item.registry else 'non associato' }} · pratica {{ item.public_id[-8:] }}</small></div>
         <div><span>Inviata da</span><strong>{{ item.created_by.name }} {{ item.created_by.surname }}</strong><small>{{ item.created_by.email }}</small></div>
         <div><span>Documenti</span><strong>{{ item.allocations|length }}</strong><small>{{ item.evidence|length }} {{ 'allegato' if item.evidence|length == 1 else 'allegati' }}</small></div>
         <div class="payment-office-amount"><span>Importo</span><strong>{{ money(item.declared_amount) }}</strong><small>{{ item.created_at.strftime('%d/%m/%Y %H:%M') }}</small></div>

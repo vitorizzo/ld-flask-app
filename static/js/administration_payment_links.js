@@ -38,6 +38,61 @@
   let searchTimer = null;
   let searchController = null;
   let selectedRecipient = null;
+  let busy = false;
+  let associationMode = false;
+  const customerSearch = document.getElementById("paymentLinkCustomerSearch");
+  const customerId = document.getElementById("paymentLinkCustomerId");
+  const customerResults = document.getElementById("paymentLinkCustomerResults");
+  const customerSelected = document.getElementById("paymentLinkCustomerSelected");
+  const customerFields = document.getElementById("paymentLinkCustomerFields");
+  const deliveryFields = document.getElementById("paymentLinkDeliveryFields");
+  let customerController = null;
+  let customerTimer = null;
+  let generation = 0;
+  function cancelSearches() {
+    generation++;
+    clearTimeout(searchTimer); clearTimeout(customerTimer);
+    searchController?.abort(); customerController?.abort();
+  }
+  customerSearch.addEventListener("input", () => {
+    clearTimeout(customerTimer); customerController?.abort();
+    customerId.value = ""; customerSelected.classList.add("d-none");
+    customerResults.replaceChildren();
+    const query = customerSearch.value.trim();
+    if (query.length < 2) return;
+    const currentGeneration = ++generation;
+    customerTimer = setTimeout(async () => {
+      customerController = new AbortController();
+      try {
+        const url = new URL(page.dataset.customersUrl, location.origin);
+        url.searchParams.set("q", query);
+        const response = await fetch(url, {headers: {Accept: "application/json"}, signal: customerController.signal});
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || "Ricerca cliente non riuscita.");
+        if (currentGeneration !== generation) return;
+        customerResults.replaceChildren();
+        if (!data.items.length) customerResults.textContent = "Nessun cliente trovato.";
+        data.items.forEach(item => {
+          const button = document.createElement("button");
+          button.type = "button"; button.className = "recipient-result";
+          button.textContent = `${item.label} - ${item.code || ""}`;
+          button.addEventListener("click", () => {
+            cancelSearches(); customerId.value = item.id;
+            customerSearch.value = ""; customerResults.replaceChildren();
+            customerSelected.replaceChildren(); customerSelected.classList.remove("d-none");
+            const label = document.createElement("strong"); label.textContent = button.textContent;
+            const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn-close";
+            remove.setAttribute("aria-label", "Rimuovi cliente associato");
+            remove.addEventListener("click", () => {customerId.value = ""; customerSelected.classList.add("d-none"); customerSearch.focus();});
+            customerSelected.append(label, remove);
+          });
+          customerResults.appendChild(button);
+        });
+      } catch (error) {
+        if (error.name !== "AbortError" && currentGeneration === generation) customerResults.textContent = error.message;
+      }
+    }, 280);
+  });
 
   function recipientType() {
     return form.querySelector('input[name="paymentLinkRecipientType"]:checked').value;
@@ -53,8 +108,10 @@
     alertNode.textContent = "";
   }
 
-  function setBusy(busy) {
+  function setBusy(value) {
+    busy = value;
     submitButton.disabled = busy;
+    form.querySelectorAll("input, button").forEach(node => { node.disabled = busy; });
     spinner.classList.toggle("d-none", !busy);
   }
 
@@ -67,6 +124,7 @@
   }
 
   function updateRecipientFields() {
+    clearTimeout(searchTimer); searchController?.abort();
     const type = recipientType();
     emailFields.classList.toggle("d-none", type !== "email");
     searchFields.classList.toggle("d-none", type !== "user" && type !== "customer");
@@ -80,6 +138,12 @@
   }
 
   function resetModal() {
+    cancelSearches();
+    associationMode = false;
+    setBusy(false);
+    form.classList.remove("d-none");
+    customerFields.classList.remove("d-none"); deliveryFields.classList.remove("d-none");
+    customerId.value = ""; customerSearch.value = ""; customerResults.replaceChildren(); customerSelected.classList.add("d-none");
     form.reset();
     existingId.value = "";
     coreFields.classList.remove("d-none");
@@ -163,7 +227,7 @@
         const response = await fetch(url, {headers: {Accept: "application/json"}, signal: searchController.signal});
         const data = await response.json();
         if (!response.ok || !data.ok) throw new Error(data.error || "Ricerca non riuscita.");
-        renderResults(data.items || [], type);
+        if (type === recipientType() && recipientSearch.value.trim() === query && modalNode.classList.contains("show")) renderResults(data.items || [], type);
       } catch (error) {
         if (error.name !== "AbortError") recipientResults.innerHTML = `<div class="recipient-empty text-danger">${escapeHtml(error.message)}</div>`;
       }
@@ -176,6 +240,7 @@
     if (!existingId.value) {
       payload.amount = amount.value;
       payload.description = description.value.trim();
+      payload.registry_id = customerId.value || null;
     }
     if (type === "email") {
       payload.recipient_name = recipientName.value.trim();
@@ -189,31 +254,39 @@
 
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
+    if (busy) return;
     clearAlert();
+    if (customerSearch.value.trim() && !customerId.value && !customerFields.classList.contains("d-none")) {
+      showAlert("Seleziona un cliente dai risultati oppure svuota la ricerca.", "warning"); return;
+    }
     if (!existingId.value && (!amount.value.trim() || !description.value.trim())) {
       showAlert("Inserisci importo e descrizione.", "warning");
       return;
     }
     const type = recipientType();
-    if (type === "email" && !recipientEmail.value.trim()) {
+    if (associationMode && !customerId.value) { showAlert("Seleziona il cliente da associare.", "warning"); return; }
+    if (!associationMode && type === "email" && !recipientEmail.value.trim()) {
       showAlert("Inserisci l'indirizzo email del destinatario.", "warning");
       return;
     }
-    if ((type === "user" || type === "customer") && !recipientId.value) {
+    if (!associationMode && (type === "user" || type === "customer") && !recipientId.value) {
       showAlert("Cerca e seleziona un destinatario.", "warning");
       return;
     }
     setBusy(true);
     try {
-      const endpoint = existingId.value ? `/administration/payment-links/${existingId.value}/send` : page.dataset.createUrl;
+      const endpoint = associationMode ? `${page.dataset.createUrl}/${existingId.value}/customer` : existingId.value ? `${page.dataset.createUrl}/${existingId.value}/send` : page.dataset.createUrl;
       const response = await fetch(endpoint, {
         method: "POST",
         headers: {"Content-Type": "application/json", Accept: "application/json"},
-        body: JSON.stringify(requestPayload()),
+        body: JSON.stringify(associationMode ? {registry_id: customerId.value} : requestPayload()),
       });
       const data = await response.json();
       if (!response.ok || !data.ok) throw new Error(data.error || "Operazione non riuscita.");
-      if (existingId.value) {
+      if (associationMode) {
+        showAlert("Cliente associato al link e alla pratica contabile.", "success");
+        submitButton.classList.add("d-none");
+      } else if (existingId.value) {
         showAlert(`Invio accodato per ${data.delivery.email}.`, "success");
         submitButton.classList.add("d-none");
       } else {
@@ -255,6 +328,7 @@
     resetModal();
     existingId.value = button.dataset.id;
     coreFields.classList.add("d-none");
+    customerFields.classList.add("d-none");
     modalTitle.textContent = "Invia link di pagamento";
     submitLabel.textContent = "Accoda invio";
     form.querySelector('input[name="paymentLinkRecipientType"][value="email"]').checked = true;
@@ -265,9 +339,22 @@
   }));
 
   window.setInterval(() => {
-    if (!document.body.classList.contains("modal-open")) window.location.reload();
+    if (!document.hidden && !busy && !document.body.classList.contains("modal-open") && !document.activeElement?.matches("input, select, textarea")) window.location.reload();
   }, refreshMs);
 
+  document.querySelectorAll(".associate-payment-link").forEach(button => button.addEventListener("click", () => {
+    resetModal(); associationMode = true; existingId.value = button.dataset.id;
+    coreFields.classList.add("d-none"); deliveryFields.classList.add("d-none");
+    modalTitle.textContent = "Associa cliente al link"; submitLabel.textContent = "Salva associazione";
+    modal.show();
+  }));
+  modalNode.addEventListener("hide.bs.modal", event => {if (busy) event.preventDefault();});
+  modalNode.addEventListener("shown.bs.modal", () => {
+    setBusy(busy);
+    submitLabel.textContent = associationMode ? "Salva associazione" : existingId.value ? "Accoda invio" : "Genera link";
+    if (!busy) (associationMode ? customerSearch : existingId.value ? recipientEmail : amount).focus();
+  });
+  if (page.dataset.focusLink) document.querySelector(`.associate-payment-link[data-id="${CSS.escape(page.dataset.focusLink)}"]`)?.click();
   modalNode.addEventListener("hidden.bs.modal", function () {
     form.classList.remove("d-none");
     resetModal();

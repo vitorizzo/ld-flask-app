@@ -16,6 +16,7 @@ from werkzeug.utils import secure_filename
 from extensions import db
 from models import (
     BusinessRegistry,
+    AdministrationPaymentLink,
     CustomerAccountingItemState,
     CustomerAccountEntry,
     CustomerAccountStatementImport,
@@ -45,6 +46,7 @@ from tools.customer_account_rows import format_customer_document_number
 from tools.log_utils import get_logger
 from tools.nexi_xpay import NexiXPayClassic, NexiXPayClient, NexiXPayError, NexiXPayUncertainError
 from tools.role_required import role_required
+from tools.payment_link_status import customer_links, STATUS_LABELS, ACCOUNTING_LABELS
 from tools.sepa_qr import build_epc_payload, epc_qr_data_url, normalize_epc_text
 
 
@@ -72,6 +74,7 @@ CASE_TYPE_LABELS = {
     "bank_transfer": "Comunicazione di pagamento",
     "payment_claim": "Contestazione partita aperta",
     "online_payment": "Pagamento online",
+    "payment_link": "Pagamento tramite link",
 }
 MAX_EVIDENCE_BYTES = 12 * 1024 * 1024
 logger = get_logger("customer_account")
@@ -149,7 +152,7 @@ def _localized_nexi_failure_message(values, outcome):
 
 
 def _customer_can_cancel_case(payment_case, is_developer):
-    if payment_case is None or payment_case.status not in CUSTOMER_CANCELLABLE_CASE_STATUSES:
+    if payment_case is None or payment_case.case_type == "payment_link" or payment_case.status not in CUSTOMER_CANCELLABLE_CASE_STATUSES:
         return False
     if not is_developer and payment_case.created_by_user_id != current_user.id:
         return False
@@ -349,6 +352,8 @@ def index():
         entries=entries,
         totals=totals,
         recent_cases=recent_cases,
+        payment_links=customer_links(registry.id) if registry else [],
+        payment_link_status_labels=STATUS_LABELS, payment_link_accounting_labels=ACCOUNTING_LABELS,
         is_developer=is_developer,
         payable_entry_ids=payable_entry_ids,
         entry_states=entry_states,
@@ -1621,7 +1626,7 @@ def _customer_owned_editable_case(case_id):
     payment_case = (
         CustomerPaymentCase.query
         .options(
-            selectinload(CustomerPaymentCase.registry),
+            selectinload(CustomerPaymentCase.registry).raiseload("*"),
             selectinload(CustomerPaymentCase.allocations),
             selectinload(CustomerPaymentCase.evidence),
         )
@@ -1859,7 +1864,7 @@ def _office_case_query(case_types):
     return (
         CustomerPaymentCase.query
         .options(
-            selectinload(CustomerPaymentCase.registry),
+            selectinload(CustomerPaymentCase.registry).raiseload("*"),
             selectinload(CustomerPaymentCase.created_by),
             selectinload(CustomerPaymentCase.allocations),
             selectinload(CustomerPaymentCase.evidence),
@@ -1918,7 +1923,7 @@ def _render_office_cases(queue_code, case_types, title, description):
 @role_required("office")
 def office_payment_communications():
     return _render_office_cases(
-        "payments", ("bank_transfer", "online_payment"), "Comunicazioni di pagamento",
+        "payments", ("bank_transfer", "online_payment", "payment_link"), "Comunicazioni di pagamento",
         "Bonifici comunicati dai clienti e pagamenti in attesa di riscontro contabile.",
     )
 
@@ -1938,7 +1943,7 @@ def office_payment_disputes():
 @role_required("office")
 def office_case_detail(case_id):
     payment_case = (
-        _office_case_query(("bank_transfer", "online_payment", "payment_claim"))
+        _office_case_query(("bank_transfer", "online_payment", "payment_claim", "payment_link"))
         .options(selectinload(CustomerPaymentCase.events).selectinload(CustomerPaymentEvent.actor))
         .filter(CustomerPaymentCase.id == case_id)
         .first_or_404()
@@ -1946,12 +1951,16 @@ def office_case_detail(case_id):
     if request.method == "POST":
         new_status = (request.form.get("status") or "").strip()
         message = (request.form.get("message") or "").strip()[:4000] or None
-        if new_status not in OFFICE_CASE_STATUSES:
+        allowed_statuses = ("awaiting_accounting", "under_review", "partially_accounted", "accounted") if payment_case.case_type == "payment_link" else OFFICE_CASE_STATUSES
+        if new_status not in allowed_statuses:
             abort(400, description="Stato pratica non valido.")
         if new_status == "rejected" and not message:
             flash("Indica al cliente il motivo del rigetto.", "warning")
             return redirect(url_for("customer_account.office_case_detail", case_id=payment_case.id))
 
+        if payment_case.case_type == "payment_link" and new_status in {"accounted", "partially_accounted"} and payment_case.registry_id is None:
+            flash("Associa prima il cliente al link di pagamento.", "warning")
+            return redirect(url_for("customer_account.office_case_detail", case_id=payment_case.id))
         old_status = payment_case.status
         payment_case.status = new_status
         payment_case.resolved_at = datetime.now(timezone.utc) if new_status in TERMINAL_CASE_STATUSES else None
@@ -1983,5 +1992,6 @@ def office_case_detail(case_id):
         queue_endpoint=queue_endpoint,
         status_labels=CASE_STATUS_LABELS,
         case_type_labels=CASE_TYPE_LABELS,
-        office_statuses=OFFICE_CASE_STATUSES,
+        office_statuses=("awaiting_accounting", "under_review", "partially_accounted", "accounted") if payment_case.case_type == "payment_link" else OFFICE_CASE_STATUSES,
+        payment_link=AdministrationPaymentLink.query.filter_by(payment_case_id=payment_case.id).first() if payment_case.case_type == "payment_link" else None,
     )

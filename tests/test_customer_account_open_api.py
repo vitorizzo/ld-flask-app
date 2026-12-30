@@ -8,7 +8,7 @@ from flask_login import LoginManager
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.dialects.postgresql import JSONB
 from extensions import db
-from models import CustomerAccountEntry, CustomerAccountingItemState, AppPreference
+from models import CustomerAccountEntry, CustomerAccountingItemState, AppPreference, Role, FunctionAccessPolicy
 from io import BytesIO
 from pypdf import PdfReader
 from routes.administration import administration_bp
@@ -24,7 +24,7 @@ class OpenAccountApiTests(unittest.TestCase):
         app=Flask(__name__);app.config.update(TESTING=True,SECRET_KEY='test',SQLALCHEMY_DATABASE_URI='sqlite://')
         db.init_app(app);app.register_blueprint(administration_bp,url_prefix='/admin');app.register_blueprint(customer_account_bp,url_prefix='/account')
         self.ctx=app.app_context();self.ctx.push();self.client=app.test_client()
-        user=NS(id=1,is_authenticated=True,is_active=True,is_anonymous=False,max_role_weight=40,active_roles=[NS(name='office',weight=40)])
+        user=NS(id=1,is_authenticated=True,is_active=True,is_anonymous=False,max_role_weight=40,active_roles=[NS(id=2,name='office',weight=40)])
         LoginManager(app).user_loader(lambda _:user)
         with self.client.session_transaction() as session:session['_user_id']='1'
         self.patches=[]
@@ -39,7 +39,8 @@ class OpenAccountApiTests(unittest.TestCase):
         mock('routes.administration.get_email_account',return_value={'is_enabled':True,'default_sender':'office@example.com'})
         self.send=mock('routes.administration.send_account_mail')
         mock('routes.administration.render_template',side_effect=lambda name,**ctx:jsonify(ids=[row.id for row in ctx['entries'].items],count=ctx['entries'].total,balance=str(ctx['totals'].balance)))
-        db.metadata.create_all(db.engine,tables=[CustomerAccountEntry.__table__,CustomerAccountingItemState.__table__,AppPreference.__table__])
+        db.metadata.create_all(db.engine,tables=[CustomerAccountEntry.__table__,CustomerAccountingItemState.__table__,AppPreference.__table__,Role.__table__,FunctionAccessPolicy.__table__])
+        db.session.add(Role(id=2,name='office',weight=40));db.session.commit()
         for id,amount,reason,relevant,number in [(1,'341.38','001',True,'890'),(2,'341.38','096',False,'890'),(3,'-341.38','096',True,'890'),(4,'100','001',True,'OPEN')]:
             db.session.add(CustomerAccountEntry(id=id,import_id=1,row_number=id,source_customer_code='1066',customer_name='Cliente prova',
                 document_number=number,document_date=date(2016,5,14),accounting_reason=reason,is_balance_relevant=relevant,

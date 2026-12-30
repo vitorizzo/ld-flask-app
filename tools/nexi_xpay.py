@@ -162,6 +162,38 @@ class NexiXPayClassic:
         fields["mac"] = self.request_mac(fields["codTrans"], fields["divisa"], fields["importo"])
         return self.endpoint, fields
 
+    def report_paymail(self, start, end, session=None):
+        """Read PayMail outcomes (official ReportPaymail back-office contract)."""
+        import time
+        timestamp = str(int(time.time() * 1000))
+        payload = {
+            "apiKey": self.alias, "timeStamp": timestamp,
+            "mac": self._sha1(f"apiKey={self.alias}timeStamp={timestamp}{self.mac_key}"),
+            "linkCreatiDal": start.strftime("%d/%m/%Y"),
+            "linkCreatiAl": end.strftime("%d/%m/%Y"),
+        }
+        base = "https://ecommerce.nexi.it" if self.environment == "production" else "https://int-ecommerce.nexi.it"
+        try:
+            response = (session or requests.Session()).post(
+                base + "/ecomm/api/bo/ReportPaymail", json=payload,
+                headers={"Accept": "application/json"}, timeout=(8, 25), allow_redirects=False,
+            )
+            body = response.json()
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            raise NexiXPayError("Verifica stato Nexi non disponibile; riprovare più tardi.") from exc
+        if response.status_code != 200 or not isinstance(body, dict) or body.get("esito") != "OK":
+            raise NexiXPayError("Nexi non ha consentito la lettura del report PayMail.")
+        response_timestamp = str(body.get("timeStamp") or "")
+        expected = self._sha1(f"esito={body.get('esito')}idOperazione={body.get('idOperazione')}timeStamp={response_timestamp}{self.mac_key}")
+        if not response_timestamp or not hmac.compare_digest(str(body.get("mac") or "").lower(), expected):
+            raise NexiXPayError("Firma del report Nexi non valida o incompleta.")
+        rows = body.get("paymail")
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            raise NexiXPayError("Il report Nexi ha un formato non valido.")
+        if len(rows) >= 1000:
+            raise NexiXPayError("Report Nexi al limite di 1000 link: ridurre l'intervallo di ricerca.")
+        return rows
+
     def paybylink_url(self, *, order_id: str, amount: str, result_url: str, cancel_url: str,
                       notification_url: str, email: str | None = None,
                       description: str | None = None, userid: str | None = None,

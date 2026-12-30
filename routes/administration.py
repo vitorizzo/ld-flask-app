@@ -11,6 +11,7 @@ from flask import Blueprint, abort, current_app, flash, jsonify, redirect, rende
 from flask_mail import Message
 from flask_login import current_user, login_required
 from sqlalchemy import case, func
+from sqlalchemy.orm import selectinload
 
 from extensions import db
 from models import (
@@ -38,6 +39,7 @@ from tools.role_required import role_required
 from tools.customer_account_rows import open_account_entries
 from tools.customer_credit_templates import PREFIX as CREDIT_TEMPLATE_PREFIX, template_rows, template_data, validate_template, new_template
 from tools.customer_credit_pdf import communication_pdf
+from tools.payment_link_status import (associate_customer, apply_status, apply_v2_operation, customer_links, STATUS_LABELS, ACCOUNTING_LABELS)
 
 
 administration_bp = Blueprint("administration", __name__)
@@ -700,6 +702,9 @@ def customer_credit_detail(source_customer_code):
         entry_states=entry_states,
         manual_status_labels=MANUAL_ACCOUNTING_STATUS_LABELS,
         accounting_status_labels=ACCOUNTING_ITEM_STATUS_LABELS,
+        payment_links=customer_links(customer.registry_id) if customer.registry_id else [],
+        payment_link_status_labels=STATUS_LABELS,
+        payment_link_accounting_labels=ACCOUNTING_LABELS,
     )
 
 
@@ -1163,11 +1168,26 @@ def payment_links():
         db.session.commit()
     page = request.args.get("page", 1, type=int)
     show_archive = request.args.get("archived", "0") == "1"
-    link_query = AdministrationPaymentLink.query
-    if show_archive:
-        link_query = link_query.filter(AdministrationPaymentLink.status.notin_(["active", "creating", "provider_uncertain"]))
+    focus_link = request.args.get("link", type=int)
+    link_query = AdministrationPaymentLink.query.options(
+        selectinload(AdministrationPaymentLink.registry).raiseload("*"), selectinload(AdministrationPaymentLink.payment_case),
+        selectinload(AdministrationPaymentLink.created_by), selectinload(AdministrationPaymentLink.deliveries),
+    )
+    selected_status = request.args.get("status", "all")
+    if focus_link:
+        link_query = link_query.filter(AdministrationPaymentLink.id == focus_link)
+    if selected_status in STATUS_LABELS:
+        link_query = link_query.filter(AdministrationPaymentLink.status == selected_status)
     else:
-        link_query = link_query.filter(AdministrationPaymentLink.status.in_(["active", "creating", "provider_uncertain"]))
+        selected_status = "all"
+    search = str(request.args.get("q") or "").strip()[:100]
+    if search:
+        pattern = f"%{search}%"
+        link_query = link_query.filter(db.or_(AdministrationPaymentLink.description.ilike(pattern),
+            AdministrationPaymentLink.provider_order_id.ilike(pattern),
+            AdministrationPaymentLink.registry.has(db.or_(BusinessRegistry.display_name.ilike(pattern), BusinessRegistry.source_code.ilike(pattern)))))
+    if show_archive and not focus_link:
+        link_query = link_query.filter(AdministrationPaymentLink.status.notin_(["active", "creating", "provider_uncertain"]))
     links = link_query.order_by(
         AdministrationPaymentLink.created_at.desc(), AdministrationPaymentLink.id.desc(),
     ).paginate(page=max(1, page), per_page=30, error_out=False)
@@ -1177,7 +1197,8 @@ def payment_links():
         xpay_configured=bool(_nexi_api_key()) or _nexi_classic_configured(),
         xpay_paybylink_ready=bool(_nexi_api_key()) or _nexi_paybylink_classic_configured(),
         xpay_environment=_normalize_environment(current_app.config.get("NEXI_XPAY_ENVIRONMENT", "sandbox")),
-        show_archive=show_archive,
+        show_archive=show_archive, selected_status=selected_status, search=search,
+        payment_link_status_labels=STATUS_LABELS, payment_link_accounting_labels=ACCOUNTING_LABELS,
     )
 
 
@@ -1236,6 +1257,35 @@ def payment_link_recipients():
     return jsonify({"ok": True, "items": items})
 
 
+@administration_bp.get("/payment-links/customers")
+@login_required
+@role_required("office", roles=["office"])
+def payment_link_customers():
+    search = str(request.args.get("q") or "").strip()[:100]
+    if len(search) < 2:
+        return jsonify(ok=True, items=[])
+    pattern = "%" + search + "%"
+    rows = db.session.query(BusinessRegistry.id, BusinessRegistry.display_name, BusinessRegistry.legal_name, BusinessRegistry.source_code).filter(
+        BusinessRegistry.kind == "customer", BusinessRegistry.is_active.is_(True),
+        db.or_(BusinessRegistry.display_name.ilike(pattern), BusinessRegistry.legal_name.ilike(pattern), BusinessRegistry.source_code.ilike(pattern)),
+    ).order_by(BusinessRegistry.display_name, BusinessRegistry.id).limit(30).all()
+    return jsonify(ok=True, items=[dict(id=r.id, label=r.display_name or r.legal_name or r.source_code, code=r.source_code) for r in rows])
+
+
+@administration_bp.post("/payment-links/<int:payment_link_id>/customer")
+@login_required
+@role_required("office", roles=["office"])
+def associate_payment_link_customer(payment_link_id):
+    link = AdministrationPaymentLink.query.filter_by(id=payment_link_id).with_for_update().first_or_404()
+    try:
+        associate_customer(link, (request.get_json(silent=True) or {}).get("registry_id"))
+        db.session.commit()
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True)
+
+
 @administration_bp.post("/payment-links")
 @login_required
 @role_required("office", roles=["office"])
@@ -1265,9 +1315,17 @@ def create_payment_link():
         currency="EUR",
         description=description,
         status="creating",
-        provider="nexi_xpay",
+        provider="nexi_xpay_classic" if use_classic else "nexi_xpay",
+        provider_environment=_normalize_environment(current_app.config.get("NEXI_XPAY_ENVIRONMENT")),
         expires_at=expires_at,
     )
+    registry_id = payload_in.get("registry_id")
+    if registry_id not in (None, ""):
+        try:
+            associate_customer(payment_link, registry_id)
+        except ValueError as exc:
+            db.session.rollback()
+            return jsonify(ok=False, error=str(exc)), 400
     db.session.add(payment_link)
     db.session.flush()
     payment_link.provider_order_id = f"PL{_base36(payment_link.id)}"
@@ -1389,9 +1447,11 @@ def payment_link_nexi_notification():
         order_id = str(values.get("codTrans") or "").strip()
         payment_link = AdministrationPaymentLink.query.filter_by(
             provider="nexi_xpay_classic", provider_order_id=order_id,
-        ).first()
+        ).with_for_update().first()
         if payment_link is None:
             abort(404)
+        if payment_link.provider_environment and payment_link.provider_environment != _normalize_environment(current_app.config.get("NEXI_XPAY_ENVIRONMENT")):
+            abort(400)
         expected_alias = str(current_app.config.get("NEXI_XPAY_ALIAS") or "").strip()
         if str(values.get("alias") or "").strip() != expected_alias:
             abort(400)
@@ -1410,10 +1470,9 @@ def payment_link_nexi_notification():
             abort(400)
         result = str(values.get("esito") or "").upper()
         if result == "OK":
-            payment_link.status = "paid"
-            payment_link.provider_confirmed_at = datetime.now(timezone.utc)
+            apply_status(payment_link, "paid", source="classic_notification")
         elif result in {"KO", "ANNULLO", "ERRORE"}:
-            payment_link.status = "cancelled" if result == "ANNULLO" else "failed"
+            apply_status(payment_link, "cancelled" if result == "ANNULLO" else "failed", source="classic_notification")
         db.session.commit()
         return ("", 200)
     payload = request.get_json(silent=True)
@@ -1421,7 +1480,7 @@ def payment_link_nexi_notification():
     if not isinstance(operation, dict):
         abort(400)
     order_id = str(operation.get("orderId") or "").strip()
-    payment_link = AdministrationPaymentLink.query.filter_by(provider="nexi_xpay", provider_order_id=order_id).first()
+    payment_link = AdministrationPaymentLink.query.filter_by(provider="nexi_xpay", provider_order_id=order_id).with_for_update().first()
     if payment_link is None:
         abort(404)
     supplied_token = str(payload.get("securityToken") or "")
@@ -1431,26 +1490,12 @@ def payment_link_nexi_notification():
     event_id = str(payload.get("eventId") or "").strip()[:80]
     if event_id and event_id == payment_link.provider_last_event_id:
         return ("", 200)
+    if payment_link.provider_environment and payment_link.provider_environment != _normalize_environment(current_app.config.get("NEXI_XPAY_ENVIRONMENT")):
+        abort(400)
     try:
-        expected_amount = int((Decimal(payment_link.amount) * 100).quantize(Decimal("1")))
-        notified_amount = int(str(operation.get("operationAmount")))
-    except (TypeError, ValueError, ArithmeticError):
+        apply_v2_operation(payment_link, operation, source="notification", event_id=event_id)
+    except NexiXPayError:
+        db.session.rollback()
         abort(400)
-    if notified_amount != expected_amount or str(operation.get("operationCurrency") or "").upper() != payment_link.currency:
-        abort(400)
-    channel_detail = str(operation.get("channelDetail") or "").upper()
-    if channel_detail not in {"PAY_BY_LINK", "POST_PAYMENT_OPERATION"}:
-        abort(400)
-    result = str(operation.get("operationResult") or "").upper()
-    operation_type = str(operation.get("operationType") or "").upper()
-    payment_link.provider_last_event_id = event_id or payment_link.provider_last_event_id
-    payment_link.provider_operation_id = str(operation.get("operationId") or "").strip()[:160] or payment_link.provider_operation_id
-    if result == "EXECUTED" and operation_type == "CAPTURE":
-        payment_link.status = "paid"
-        payment_link.provider_confirmed_at = datetime.now(timezone.utc)
-    elif result in {"DECLINED", "DENIED_BY_RISK", "THREEDS_FAILED", "FAILED"}:
-        payment_link.status = "failed"
-    elif result == "CANCELED":
-        payment_link.status = "cancelled"
     db.session.commit()
     return ("", 200)

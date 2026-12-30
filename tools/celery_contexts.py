@@ -22,7 +22,7 @@ PERIODIC = NOTIFICATIONS - {PREFIX + "notify_customer_payment_case_task", PREFIX
 PERIODIC |= SHIPPING - {PREFIX + "import_poleepo_products_task"}
 PERIODIC |= {PREFIX + name for name in (
     "dispatch_due_mailing_schedules_task", "create_weekly_events_social_post_task",
-    "create_weekend_events_social_post_task", "sync_support_mailbox_task",
+    "create_weekend_events_social_post_task", "sync_support_mailbox_task", "sync_payment_links_task",
 )}
 SINGLETONS = IMPORT_TASKS | PERIODIC | {PREFIX + "import_ps_task", PREFIX + "import_poleepo_products_task"}
 QUEUES = {"gestionale": "ld_gestionale", "notifiche": "ld_notifiche",

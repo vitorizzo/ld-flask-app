@@ -20,6 +20,7 @@ from tools.log_utils import log_task, get_logger
 logger = get_logger('tasks')
 mailing_logger = get_logger('mailing_list')
 customer_payment_logger = get_logger('customer_payment_notifications')
+payment_links_logger = get_logger('administration_payment_links')
 
 
 def _run_locked_import(import_name, task_id, task_name, callback):
@@ -347,7 +348,7 @@ def notify_customer_payment_case_task(self, case_id, notification_kind="created"
 
 
 @celery.task(bind=True)
-@log_task(logger)
+@log_task(payment_links_logger)
 def send_administration_payment_link_task(self, delivery_id):
     from tools.administration_payment_links import send_administration_payment_link
 
@@ -442,3 +443,10 @@ def sync_support_mailbox_task(self, limit=100):
 def dispatch_activity_results_task(self):
     from tools.activity_results import dispatch_results
     return dispatch_results()
+
+
+@celery.task(bind=True)
+@log_task(payment_links_logger)
+def sync_payment_links_task(self):
+    from tools.payment_link_status import sync_payment_links
+    return sync_payment_links()

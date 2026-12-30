@@ -1,0 +1,20 @@
+{% if payment_links %}
+<section class="ld-panel payment-link-summary" aria-label="Link di pagamento del cliente">
+  <h2>Link di pagamento</h2>
+  <p>Esito Nexi e registrazione contabile sono distinti. Il saldo viene aggiornato dal gestionale dopo la registrazione dell'ufficio.</p>
+  <div class="payment-link-summary-list">
+    {% for link in payment_links %}
+    <article>
+      <div><strong>{{ link.description }}</strong><small>Emesso {{ link.created_at.strftime('%d/%m/%Y %H:%M') }} · {{ link.provider_order_id }}</small></div>
+      <div><strong>{{ money(link.amount) }}</strong><span>{{ payment_link_status_labels.get(link.effective_status, link.effective_status) }}</span>
+        {% if link.payment_case %}<small>{{ payment_link_accounting_labels.get(link.payment_case.status, link.payment_case.status) }}</small>{% endif %}
+        {% if link.status_check_error %}<small class="text-danger">Stato in attesa di verifica Nexi</small>{% endif %}
+      </div>
+      {% if link.effective_status == 'active' and link.payment_url %}<a class="btn btn-outline-primary" href="{{ link.payment_url }}" rel="noopener noreferrer" target="_blank">Apri pagamento</a>{% endif %}
+      {% if payment_links_office and link.payment_case_id %}<a class="btn btn-outline-primary" href="{{ url_for('customer_account.office_case_detail', case_id=link.payment_case_id) }}">Apri pratica</a>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  <small>Fino a 100 link, dal più recente.</small>
+</section>
+{% endif %}

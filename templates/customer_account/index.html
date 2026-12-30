@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}La mia situazione contabile - LD Enoteca{% endblock %}
 {% macro money(value) -%}{{ "{:,.2f}".format(value or 0).replace(",", "X").replace(".", ",").replace("X", ".") }} €{%- endmacro %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/customer_account.css', v=app_version ~ '-payments7') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/payment_link_summary.css', v=app_version) }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/customer_account.css', v=app_version ~ '-payments7') }}">{% endblock %}
 {% block content %}
 <section class="customer-account-page">
   <header class="customer-account-hero">
@@ -25,6 +25,7 @@
     {% if is_developer %}<button class="btn btn-outline-secondary" type="button" data-bank-edit-trigger><i class="fa-solid fa-pen"></i> {{ 'Modifica coordinate' if payment_instructions else 'Configura coordinate' }}</button>{% endif %}
   </div>{% endif %}
 
+  {% include "partials/customer_payment_links.html" %}
   {% if not registry %}
     <div class="alert alert-warning">{{ "Non ci sono anagrafiche cliente attive." if is_developer else "Il tuo profilo Horeca non è ancora associato a un'anagrafica cliente. Contatta l'assistenza per completare l'attivazione." }}</div>
   {% elif not current_import %}

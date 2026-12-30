@@ -1,3 +1,11 @@
+## 2026-12-30 - Link di pagamento Nexi collegati a clienti e contabilità
+
+- Form generazione con ricerca cliente facoltativa, indipendente dal destinatario email; i link già emessi si possono associare successivamente. La home mostra tutti gli stati, associazione, stato contabile e ultimo controllo Nexi.
+- Callback Nexi firma lo stato immediatamente; task Celery ogni cinque minuti riconcilia PayMail classico via ReportPaymail e XPay v2 via Order Status API. Esiti controllati per firma, ordine, importo e valuta; errori non sovrascrivono lo stato noto.
+- Pagamento confermato apre una sola pratica nel reparto Pagamenti del Servizio clienti con badge ufficio. Pratiche senza cliente possono essere associate prima della registrazione. Il saldo gestionale non viene modificato automaticamente; casella pagamenti@ldenoteca.it non usata perché sono disponibili API di stato.
+- Aggiunta migrazione `zn2b3c4d5e6f_payment_link_customers.py`, test mirati link e adattamento fixture regressione a ruoli live e task schedulati. Verifica prima del deploy: 27 test passati; catena Alembic a testa unica, server alla revisione padre `zm1a2b3c4d5e`. Deploy e prova live ReportPaymail ancora da eseguire.
+- Dettagli funzionali e operativi in `docs/payment_links.md`.
+
 ## 2026-12-17 - Procedura deploy dopo push
 
 - Regola permanente: dopo ogni push a `main` eseguire `/home/tecno/sincronizza-app.sh` via SSH e verificare i tre servizi (`ld-flask-app.service`, `celery-worker.service`, `celery-beat.service`) attivi e la home HTTP 200. Dettagli operativi in `new_chat_codex.md` e `project_map.md`.
