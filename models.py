@@ -1913,6 +1913,7 @@ class InventarioRiga(db.Model):
     descrizione_articolo = db.Column(db.String(255), nullable=True)
     barcode_articolo = db.Column(db.String(50), nullable=True)
     quantita_inserita = db.Column(db.Integer, nullable=False)
+    formula_quantita = db.Column(db.Text)
     has_versions = db.Column(db.Boolean, default=False)  # Indica se la riga ha versioni
     id_art = db.Column(db.BigInteger, db.ForeignKey('articoli.id_art'), nullable=True, index=True)
     # 🆕 Campi aggiuntivi
@@ -1962,6 +1963,7 @@ class InventarioRigaVersione(db.Model):
 
     # Copia dei campi da InventarioRiga
     quantita_inserita = db.Column(db.Integer, nullable=False)
+    formula_quantita = db.Column(db.Text)
     num_pedane = db.Column(db.Integer)
     num_cartoni = db.Column(db.Integer)
     num_pezzi_sciolti = db.Column(db.Integer)

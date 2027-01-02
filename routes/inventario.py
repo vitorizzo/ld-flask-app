@@ -8,6 +8,7 @@ from flask_login import login_required, current_user
 from flask_wtf.csrf import generate_csrf
 from psycopg2 import IntegrityError
 from sqlalchemy import and_, case, desc, func, or_
+from tools.inventory_quantity import parse_quantity
 from tools.article_barcodes import barcode_family_filter
 
 from forms.forms import InventarioForm
@@ -127,6 +128,17 @@ def inventario():
             except ValueError:
                 return jsonify(success=False, message="Verifica i valori di confezionamento."), 400
 
+            if "formula_quantita" in request.form:
+                try:
+                    conteggio = parse_quantity(request.form["formula_quantita"], nuovo_cpp, nuovo_ppc)
+                except ValueError as exc:
+                    return jsonify(success=False, message=str(exc)), 400
+            else:
+                # Compatibilità con le pagine aperte prima dell'aggiornamento.
+                conteggio = dict(quantita_inserita=form.quantita_inserita.data,
+                                 num_pedane=form.num_pedane.data, num_cartoni=form.num_cartoni.data,
+                                 num_pezzi_sciolti=form.num_pezzi_sciolti.data, cpp=nuovo_cpp, ppc=nuovo_ppc)
+
             # Salva riga inventario
             riga = InventarioRiga(
                 inventario_id=inventario.id,
@@ -134,12 +146,7 @@ def inventario():
                 id_art=articolo.id_art,
                 descrizione_articolo=articolo.descrizione,
                 barcode_articolo=form.barcode_articolo.data,
-                quantita_inserita=form.quantita_inserita.data,
-                num_pedane=form.num_pedane.data,
-                num_cartoni=form.num_cartoni.data,
-                num_pezzi_sciolti=form.num_pezzi_sciolti.data,
-                cpp=nuovo_cpp,
-                ppc=nuovo_ppc,
+                **conteggio,
                 deposito=dep,
                 utente_id=current_user.id,
                 timestamp=datetime.now(),
@@ -150,14 +157,9 @@ def inventario():
             rigaversioni = InventarioRigaVersione(
                 riga_id=riga.id,
                 deposito=dep,
-                quantita_inserita=form.quantita_inserita.data,
-                num_pedane=form.num_pedane.data,
-                num_cartoni=form.num_cartoni.data,
-                num_pezzi_sciolti=form.num_pezzi_sciolti.data,
+                **conteggio,
                 utente_id=current_user.id,
                 timestamp=datetime.now(),
-                ppc=nuovo_ppc,
-                cpp=nuovo_cpp
             )
             db.session.add(rigaversioni)
             db.session.commit()
@@ -359,6 +361,7 @@ def versioni_riga(riga_id):
             "riga_id": riga_id,
             "utente_id": r.utente_id,
             "quantita_inserita": r.quantita_inserita,
+            "formula_quantita": r.formula_quantita,
             "timestamp": r.timestamp,
             "num_pedane": r.num_pedane,
             "num_cartoni": r.num_cartoni,
@@ -996,6 +999,7 @@ def dati_movimento(inventario_id, id_mov):
             "descrizione": articolo_by_idMov(riga.id).json["descrizione"],
             "barcode": riga.barcode_articolo,
             "quantita_inserita": riga.quantita_inserita,
+            "formula_quantita": riga.formula_quantita,
             "num_pedane": riga.num_pedane,
             "num_cartoni": riga.num_cartoni,
             "num_pezzi_sciolti": riga.num_pezzi_sciolti,
@@ -1044,7 +1048,14 @@ def modifica_dati_movimento(inventario_id, id_mov):
             return jsonify({"success": False, "error": "Movimento non trovato"}), 404
 
         nuovi_dati = request.get_json()
-        da_salvare = False
+        if "formula_quantita" in nuovi_dati:
+            try:
+                nuovi_dati = parse_quantity(nuovi_dati["formula_quantita"], nuovi_dati.get("cpp"), nuovi_dati.get("ppc"))
+            except ValueError as exc:
+                return jsonify(success=False, error=str(exc)), 400
+        elif riga.formula_quantita:
+            return jsonify(success=False, error="Ricarica la pagina per modificare la formula."), 400
+        da_salvare = riga.formula_quantita != nuovi_dati.get("formula_quantita")
         for c in campi_da_controllare:
             old_val = normalize(getattr(riga, c))
             new_val = normalize(nuovi_dati[c])
@@ -1054,6 +1065,7 @@ def modifica_dati_movimento(inventario_id, id_mov):
         logger.debug(f"Da salvare: {da_salvare}")
         if da_salvare:
             # salva nuova versione
+            riga.formula_quantita = nuovi_dati.get("formula_quantita")
             riga.quantita_inserita = nuovi_dati["quantita_inserita"]
             riga.num_pedane = nuovi_dati["num_pedane"]
             riga.num_cartoni = nuovi_dati["num_cartoni"]
@@ -1068,6 +1080,7 @@ def modifica_dati_movimento(inventario_id, id_mov):
                 riga_id=riga.id,
                 deposito=riga.deposito,
                 utente_id=current_user.id,
+                formula_quantita=riga.formula_quantita,
                 quantita_inserita=nuovi_dati["quantita_inserita"],
                 num_pedane=nuovi_dati["num_pedane"],
                 num_cartoni=nuovi_dati["num_cartoni"],

@@ -82,13 +82,109 @@ function closeResults() {
     list.replaceChildren();
     el("inv-results").hidden = true;
 }
+function parseQuantity(text) {
+    let total = 0, np = 0, nc = 0, ps = 0;
+    const sizes = new Set(), packs = new Set();
+    for (const term of text.split("+")) {
+        const parts = term.trim().split(/[xX×*]/).map(s => s.trim());
+        if (parts.length > 3 || parts.some(s => !/^[0-9]+$/.test(s))) return null;
+        const values = parts.map(Number);
+        if (values.some(n => n < 1)) return null;
+        const [a,b,c] = values;
+        if (c) { np += a; sizes.add(b); packs.add(c); }
+        else if (b) { nc += a; packs.add(b); }
+        else ps += a;
+        total += values.reduce((x,y) => x*y);
+        if (total > 2147483647) return null;
+    }
+    return {total, np, nc, ps, sizes, packs};
+}
+
+function quantityEditor(modal) {
+    const field = el(modal ? "modQuantitaInserita" : "quantita_inserita");
+    const result = el(field.id + "-result");
+    const [np,nc,ps,cpp,ppc,apply] = (modal
+        ? ["fcqNumPedane","fcqNumCartoni","fcqNumPezziSciolti","fcqCPP","fcqPPC","fcqCalcolaQuantita"]
+        : ["num_pedane","num_cartoni","num_pezzi_sciolti","cpp","ppc","calcola-formula"]).map(el);
+    let defaultCpp = 1, defaultPpc = 1, initial;
+    function formula(pallets, boxes, units, size, pack) {
+        return [pallets && `${pallets}x${size}x${pack}`, boxes && `${boxes}x${pack}`, units]
+            .filter(Boolean).join(" + ");
+    }
+    function render(manual = false) {
+        const q = parseQuantity(field.value);
+        const mixed = q && (q.sizes.size > 1 || q.packs.size > 1);
+        for (const control of [np,nc,ps]) control.readOnly = !!mixed;
+        apply.disabled = !!mixed;
+        if (!manual) {
+            np.value = q?.np || 0;
+            nc.value = q?.nc || 0;
+            ps.value = q?.ps || 0;
+        }
+        cpp.textContent = q?.sizes.size ? [...q.sizes].join(" / ") : defaultCpp;
+        ppc.textContent = q?.packs.size ? [...q.packs].join(" / ") : defaultPpc;
+        if (!modal) {
+            el("hidden_cpp").value = Number(cpp.textContent) || defaultCpp;
+            el("hidden_ppc").value = Number(ppc.textContent) || defaultPpc;
+        }
+        const error = "Usa interi positivi, x o * e +. Massimo 2147483647 pezzi.";
+        field.setCustomValidity(q ? "" : error);
+        result.classList.toggle("text-danger", !q);
+        result.textContent = q ? `Totale: ${q.total} pezzi · NP ${q.np} · NC ${q.nc} · PS ${q.ps}` +
+            (mixed ? " · Confezioni diverse, modifica direttamente la formula." : "")
+            : field.value ? error : "";
+        return q;
+    }
+    function fromControls() {
+        if (apply.disabled) return;
+        const size = +cpp.textContent, pack = +ppc.textContent;
+        const valid = [np,nc,ps].every(f => !f.validity.badInput && Number.isInteger(+f.value) && +f.value >= 0);
+        field.value = valid ? formula(+np.value,+nc.value,+ps.value,size,pack) : "";
+        render(true);
+    }
+    field.oninput = () => render();
+    for (const f of [np,nc,ps]) f.oninput = fromControls;
+    apply.onclick = fromControls;
+    for (const span of [cpp,ppc]) {
+        span.onclick = span.nextElementSibling.onclick = () => {
+            if (apply.disabled || span.closest("fieldset:disabled")) return;
+            const value = Number(prompt("Nuovo valore",span.textContent));
+            if (!Number.isInteger(value) || value < 1 || value > 2147483647) return;
+            if (span === cpp) defaultCpp = value;
+            else defaultPpc = value;
+            span.textContent = value;
+            fromControls();
+        };
+    }
+    return {
+        load(m = {}) {
+            defaultCpp = m.cpp || 1;
+            defaultPpc = m.ppc || 1;
+            const old = formula(m.num_pedane,m.num_cartoni,m.num_pezzi_sciolti,defaultCpp,defaultPpc);
+            field.value = m.formula_quantita || (old && parseQuantity(old)?.total === m.quantita_inserita
+                ? old : m.quantita_inserita ?? "");
+            render();
+            initial = [field.value,cpp.textContent,ppc.textContent];
+        },
+        unchanged() {
+            return field.value === initial[0] && cpp.textContent === initial[1] && ppc.textContent === initial[2];
+        },
+        payload() {
+            const q = render();
+            if (!q) throw new Error(field.validationMessage);
+            return {formula_quantita:field.value.trim(), quantita_inserita:q.total,
+                cpp:Number(cpp.textContent) || defaultCpp, ppc:Number(ppc.textContent) || defaultPpc};
+        }
+    };
+}
+const quantity = quantityEditor(false);
+const editQuantity = quantityEditor(true);
+
 function resetCampiArticoloCompleto() {
     closeResults();
     input.value = status.textContent = el("cod_art").value = el("barcode").value = "";
     el("inv-save").disabled = true;
-    for (const id of ["num_pedane","num_cartoni","num_pezzi_sciolti"]) el(id).value = 0;
-    el("quantita_inserita").value = "";
-    for (const id of ["cpp","ppc"]) el("hidden_"+id).value = el(id).textContent = 1;
+    quantity.load();
     el("contenitore-immagini-articolo").replaceChildren();
     el("riepilogo-articolo-wrapper").style.display = "none";
 }
@@ -99,7 +195,7 @@ function selectArticle(item) {
     status.textContent = [item.name, item.detail, item.barcode].filter(Boolean).join(" · ");
     el("cod_art").value = item.code;
     el("barcode").value = item.barcode;
-    for (const id of ["cpp","ppc"]) el("hidden_"+id).value = el(id).textContent = item[id];
+    quantity.load({cpp:item.cpp, ppc:item.ppc});
     el("inv-save").disabled = false;
     el("quantita_inserita").focus();
     pending = new AbortController();
@@ -210,39 +306,16 @@ async function openMovement(inv, id, nested) {
         el("formCalcoloQuantita").classList.add("d-none");
         el("modCodiceArticolo").value = m.cod_art || "";
         el("modDescrizioneArticolo").value = m.descrizione || "";
-        el("modQuantitaInserita").value = m.quantita_inserita;
-        el("fcqNumPedane").value = m.num_pedane ?? 0;
-        el("fcqNumCartoni").value = m.num_cartoni ?? 0;
-        el("fcqNumPezziSciolti").value = m.num_pezzi_sciolti ?? 0;
-        el("fcqCPP").textContent = m.cpp || 1;
-        el("fcqPPC").textContent = m.ppc || 1;
+        editQuantity.load(m);
         if (nested) openChild(edit, ticket);
         else modalFor(edit).show();
     } catch { showPopupAlert("Movimento non disponibile.", "danger"); }
 }
 el("modCalcolaFormula").onclick = () => el("formCalcoloQuantita").classList.toggle("d-none");
-el("fcqCalcolaQuantita").onclick = () => {
-    el("modQuantitaInserita").value = (+el("fcqNumPedane").value * el("fcqCPP").textContent +
-        +el("fcqNumCartoni").value) * el("fcqPPC").textContent + +el("fcqNumPezziSciolti").value;
-};
-for (const id of ["cpp","ppc","fcqCPP","fcqPPC"]) {
-    const span = el(id);
-    span.onclick = span.nextElementSibling.onclick = () => {
-        if (span.closest("fieldset:disabled")) return;
-        const value = Number(prompt("Nuovo valore",span.textContent));
-        if (!Number.isSafeInteger(value) || value < 1) return;
-        span.textContent = value;
-        if (el("hidden_"+id)) el("hidden_"+id).value = value;
-    };
-}
 bindAction(edit, editForm.querySelector("[type=submit]"), "Salva modifiche", async () => {
+    if (editQuantity.unchanged()) return true;
     const {inventarioId, idMov} = editForm.dataset;
-    await postJSON(`/inventario/modifica_dati_movimento/${inventarioId}/${idMov}`, {
-        quantita_inserita: +el("modQuantitaInserita").value,
-        num_pedane: +el("fcqNumPedane").value, cpp: +el("fcqCPP").textContent,
-        num_cartoni: +el("fcqNumCartoni").value, ppc: +el("fcqPPC").textContent,
-        num_pezzi_sciolti: +el("fcqNumPezziSciolti").value,
-    });
+    await postJSON(`/inventario/modifica_dati_movimento/${inventarioId}/${idMov}`, editQuantity.payload());
     if (activeId() === inventarioId) caricaUltimiInseriti(inventarioId);
     if (detail.dataset.inventarioId === inventarioId) aggiornaTabellaMovimenti(inventarioId);
     showPopupAlert("Movimento salvato.");
@@ -292,7 +365,7 @@ function showPopupAlert(message, category = "success", duration = 2800) {
     setTimeout(() => box.remove(), duration);
 }
 const flashMessage = showPopupAlert;
-const calcolaBtn = el("calcola-formula");
+
 document.addEventListener("DOMContentLoaded", () => {
     const selectInventario = document.getElementById("inventario-select");
     const btnNuovoInventario = document.getElementById("nuovo-inventario-btn");
@@ -352,7 +425,9 @@ document.addEventListener("DOMContentLoaded", () => {
         event.preventDefault();
         if (fieldset.disabled || !el("cod_art").value || !activeId()) return;
         const form = event.target;
+        if (!form.reportValidity()) return;
         const payload = new FormData(form);
+        payload.set("quantita_inserita", quantity.payload().quantita_inserita);
         payload.set("submit","1");
         fieldset.disabled = selectInventario.disabled = el("crea-inventario-btn").disabled = true;
         try {
@@ -449,22 +524,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // Calcolo formula quantità
-    calcolaBtn.addEventListener("click", function (e) {
-        e.preventDefault();
-        if (fieldset.disabled) return;
-
-        const cpp = parseInt(document.getElementById("hidden_cpp").value || 1);
-        const ppc = parseInt(document.getElementById("hidden_ppc").value || 1);
-        const np = parseInt(document.getElementById("num_pedane").value || 0);
-        const ct = parseInt(document.getElementById("num_cartoni").value || 0);
-        const ps = parseInt(document.getElementById("num_pezzi_sciolti").value || 0);
-        const totale = ps + ((np * cpp + ct) * ppc);
-
-        document.getElementById("quantita_inserita").value = totale;
-    });
-
-
     el("pulisci-form").onclick = () => { resetCampiArticoloCompleto(); input.focus(); };
 });
 async function caricaEApriStorico(idMov) {
@@ -487,7 +546,7 @@ async function caricaEApriStorico(idMov) {
       tr.innerHTML = `
         <td>${s.timestamp}</td>
         <td>${escapeCell(username)}</td>
-        <td class="text-end">${s.quantita_inserita}</td>
+        <td class="text-end">${s.quantita_inserita}<div class="small text-break">${escapeCell(s.formula_quantita)}</div></td>
         <td class="text-end">${s.num_pedane || ''}</td>
         <td class="text-end">${s.cpp || ''}</td>
         <td class="text-end">${s.num_cartoni || ''}</td>

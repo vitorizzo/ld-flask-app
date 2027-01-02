@@ -1,3 +1,7 @@
+## 2027-01-02 - Quantità inventario
+
+- Quantità smart in inserimento e modifica. Somme di pezzi, colli e pedane con x, X, × e *. Totale e confezioni si aggiornano in tempo reale. La formula completa resta nel movimento e nello storico, anche con confezioni diverse.
+
 ## 2027-01-02 - Filtro utente inventario
 
 - Il dettaglio Movimenti permette di combinare utente, descrizione e codice. Mostra data e ora in ordine decrescente. L’utente è quello dell’ultimo salvataggio, con le modifiche precedenti nello Storico.

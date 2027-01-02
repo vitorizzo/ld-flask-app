@@ -1,3 +1,7 @@
+## 2027-01-02 - Quantità inventario
+
+- tools/inventory_quantity.py ricalcola le quantità per routes/inventario.py. static/js/inventario.js sincronizza il campo formula e i controlli in templates/inventario.html. Migrazione af71c9d2b830 aggiunge formula_quantita nullable a inventario_righe e inventario_righe_versioni. Per coefficienti multipli il rispettivo cpp o ppc è NULL. Test in tests/test_inventory_quantity.py.
+
 ## 2027-01-02 - Filtro utente inventario
 
 - POST /inventario/righe in routes/inventario.py accetta user_filter (ID), restituisce utenti del singolo inventario e data_ora dei movimenti. templates/inventario.html e static/js/inventario.js gestiscono i tre filtri solo nella vista Movimenti.
