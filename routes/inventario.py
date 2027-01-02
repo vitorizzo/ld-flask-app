@@ -283,22 +283,42 @@ def righe_inventario():
         inventario_id = int(inventario_id)
     except (TypeError, ValueError):
         return jsonify({"success": False, "error": "inventario_id mancante o non valido"}), 400
-    righe = (
+    filtro_utente = data.get("user_filter")
+    if filtro_utente not in (None, ""):
+        try:
+            filtro_utente = int(str(filtro_utente))
+        except ValueError:
+            return jsonify({"success": False, "error": "Utente non valido"}), 400
+
+    # Mantieni tutte le opzioni anche quando i filtri escludono ogni riga.
+    utenti = (
+        db.session.query(InventarioRiga.utente_id, User.name, User.surname)
+        .select_from(InventarioRiga)
+        .outerjoin(User, User.id == InventarioRiga.utente_id)
+        .filter(InventarioRiga.inventario_id == inventario_id, InventarioRiga.utente_id.isnot(None))
+        .distinct()
+        .order_by(User.surname, User.name, InventarioRiga.utente_id)
+        .all()
+    )
+    query = (
         db.session.query(InventarioRiga, Articoli.descrizione, Articoli.descrizione_aggiuntiva, User.name, User.surname)
         .select_from(InventarioRiga)
         .outerjoin(User, User.id == InventarioRiga.utente_id)
         .join(Articoli, InventarioRiga.articolo_id == Articoli.cod_art)
-        .filter(
-            InventarioRiga.inventario_id == inventario_id,
+        .filter(InventarioRiga.inventario_id == inventario_id)
+    )
+    if filtro_descrizione:
+        query = query.filter(
             or_(
                 InventarioRiga.descrizione_articolo.ilike(f"%{filtro_descrizione}%"),
                 Articoli.descrizione_aggiuntiva.ilike(f"%{filtro_descrizione}%")
-            ),
-            InventarioRiga.articolo_id.ilike(f"%{filtro_codice}%")
+            )
         )
-        .order_by(InventarioRiga.timestamp.desc())
-        .all()
-    )
+    if filtro_codice:
+        query = query.filter(InventarioRiga.articolo_id.ilike(f"%{filtro_codice}%"))
+    if filtro_utente not in (None, ""):
+        query = query.filter(InventarioRiga.utente_id == filtro_utente)
+    righe = query.order_by(InventarioRiga.timestamp.desc(), InventarioRiga.id.desc()).all()
 
     risultato = []
     for r, name, detail, first, last in righe:
@@ -310,13 +330,19 @@ def righe_inventario():
             "cod_art": r.articolo_id,
             "descrizione": " ".join(filter(None, (name, detail))),
             "username": " ".join(filter(None, (first, last))),
+            "data_ora": r.timestamp.strftime("%d/%m/%Y %H:%M:%S") if r.timestamp else "",
             "quantita": r.quantita_inserita,
             "utente_id": r.utente_id,
             "barcode": r.barcode_articolo,
             "has_versions": hv
         })
 
-    return jsonify({"success": True, "righe": risultato})
+    return jsonify({
+        "success": True,
+        "righe": risultato,
+        "utenti": [{"id": uid, "nome": " ".join(filter(None, (first, last)))}
+                   for uid, first, last in utenti],
+    })
 
 
 @inventario_bp.route("/versioni/<riga_id>")

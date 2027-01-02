@@ -1,3 +1,7 @@
+## 2027-01-02 - Filtro utente inventario
+
+- Il dettaglio Movimenti permette di combinare utente, descrizione e codice. Mostra data e ora in ordine decrescente. L’utente è quello dell’ultimo salvataggio, con le modifiche precedenti nello Storico.
+
 ## 2027-01-02 - Gestione inventario
 
 - Ricerca unica per testo, codice e barcode con scansione, selezione annata e paginazione. La selezione viene invalidata modificando la ricerca o cambiando inventario.

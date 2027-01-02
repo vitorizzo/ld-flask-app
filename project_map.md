@@ -1,3 +1,7 @@
+## 2027-01-02 - Filtro utente inventario
+
+- POST /inventario/righe in routes/inventario.py accetta user_filter (ID), restituisce utenti del singolo inventario e data_ora dei movimenti. templates/inventario.html e static/js/inventario.js gestiscono i tre filtri solo nella vista Movimenti.
+
 ## Gestione inventario (2027-01-02)
 
 - In routes/inventario.py la ricerca GET /inventario/articoli usa tools/article_barcodes.py come Prezzi rapidi e restituisce 20 risultati per pagina, barcode e coefficienti di confezionamento. Il salvataggio verifica inventario, data, deposito e articolo. Il dettaglio include i nomi utente nella query delle righe.

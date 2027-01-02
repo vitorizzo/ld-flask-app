@@ -236,11 +236,21 @@
               <option value="aggregato">Inventario</option>
             </select>
           </div>
-          <div>
+        </div>
+        <div class="row g-2 mb-3" id="filtri-movimenti">
+          <div class="col-md-5">
             <label for="desc_filter" class="form-label mb-0 me-2 text-black">Filtra per descrizione:</label>
             <input type="text" id="desc_filter" class="form-control" placeholder="Cerca...">
+          </div>
+          <div class="col-md-3">
             <label for="cod_filter" class="form-label mb-0 me-2 text-black">Filtra per codice:</label>
             <input type="text" id="cod_filter" class="form-control" placeholder="Cerca...">
+          </div>
+          <div class="col-md-4">
+            <label for="user_filter" class="form-label mb-0 text-black">Filtra per utente</label>
+            <select id="user_filter" class="form-select">
+              <option value="">Tutti gli utenti</option>
+            </select>
           </div>
         </div>
 
@@ -253,6 +263,7 @@
               <th class="text-end">Quantità</th>
               <th class="text-end">Barcode</th>
               <th class="text-end">Utente</th>
+              <th>Data e ora</th>
               <th>Storico</th><th>Azioni</th>
             </tr>
           </thead>
@@ -471,6 +482,6 @@
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="{{ url_for('static', filename='js/scanner.js', v=app_version ~ '-barcode-choice2') }}"></script>
 <script src="{{ url_for('static', filename='js/carosello.js') }}"></script>
-<script src="{{ url_for('static', filename='js/inventario.js', v=app_version ~ '-inv2') }}"></script>
+<script src="{{ url_for('static', filename='js/inventario.js', v=app_version ~ '-inv3') }}"></script>
 {% endblock %}
 

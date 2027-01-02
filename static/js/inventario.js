@@ -629,6 +629,18 @@ function aggiornaTabellaMovimenti(inventarioId) {
     const codFilterEl = document.getElementById("cod_filter");
 
 
+    const userFilter = el("user_filter");
+    const selected = userFilter.value;
+    const selectedLabel = userFilter.selectedOptions[0]?.text;
+    const showMessage = message => {
+        const tbody = el("tabella-movimenti").tBodies[0];
+        tbody.replaceChildren();
+        const cell = tbody.insertRow().insertCell();
+        cell.colSpan = 8;
+        cell.className = "text-center";
+        cell.textContent = message;
+    };
+
     fetch("/inventario/righe", {
         method: "POST",
         headers: {
@@ -637,7 +649,8 @@ function aggiornaTabellaMovimenti(inventarioId) {
         body: JSON.stringify({
             inventario_id: inventarioId,   // ✅ CORRETTO
             desc_filter: descFilterEl ? descFilterEl.value.trim() : "",
-            cod_filter: codFilterEl ? codFilterEl.value.trim() : ""
+            cod_filter: codFilterEl ? codFilterEl.value.trim() : "",
+            user_filter: selected
         }),
         signal
     })
@@ -648,14 +661,21 @@ function aggiornaTabellaMovimenti(inventarioId) {
 
             tbody.innerHTML = "";
 
-            if (!data.success) return;
+            if (!data.success) throw new Error(data.error);
+            userFilter.replaceChildren(new Option("Tutti gli utenti", ""),
+                ...data.utenti.map(u => new Option(`${u.nome || "Utente"} · #${u.id}`, u.id)));
+            userFilter.value = selected;
+            if (userFilter.selectedIndex < 0) {
+                userFilter.add(new Option(selectedLabel, selected, false, true));
+            }
+            if (!data.righe.length) return showMessage("Nessun movimento trovato.");
 
             const righePromises = data.righe.map(async (r) => {
                 const tr = document.createElement("tr");
 
                 try {
 
-                    const utente = r.username;
+                    const utente = r.utente_id == null ? "—" : `${r.username || "Utente"} · #${r.utente_id}`;
 
                     const storicoBtnHtml = `
                         <button
@@ -673,6 +693,7 @@ function aggiornaTabellaMovimenti(inventarioId) {
                         <td class="text-end">${r.quantita}</td>
                         <td class="text-end">${escapeCell(r.barcode || '')}</td>
                         <td class="text-end">${escapeCell(utente)}</td>
+                        <td>${escapeCell(r.data_ora)}</td>
                         <td class="text-center">${storicoBtnHtml}</td>
                         <td class="text-end">
                             <button class="btn btn-sm btn-info btn-modifica-movimento me-1" data-id_mov="${r.id}">Modifica</button>
@@ -730,6 +751,7 @@ function aggiornaTabellaMovimenti(inventarioId) {
                 // Richiesta annullata dal debounce → ignora completamente
                 return;
             }
+            if (!signal.aborted) showMessage("Impossibile caricare i movimenti.");
             console.error("Errore nel caricamento righe movimenti:", err);
         });
 }
@@ -984,6 +1006,8 @@ document.getElementById("desc_filter").addEventListener("input", debouncedFilter
 document.getElementById("cod_filter").addEventListener("input", debouncedFilter);
 
 
+el("user_filter").addEventListener("change", () => aggiornaTabellaMovimenti(detail.dataset.inventarioId));
+
 // Click su riga inventario -> apre modale
 document.querySelector("#tabella-inventari-eseguiti tbody").addEventListener("click", function (e) {
     const riga = e.target.closest("tr");
@@ -993,6 +1017,8 @@ document.querySelector("#tabella-inventari-eseguiti tbody").addEventListener("cl
     el("tabella-movimenti").tBodies[0].replaceChildren();
     el("tabella-inventario-aggregato").tBodies[0].replaceChildren();
     el("desc_filter").value = el("cod_filter").value = "";
+    el("user_filter").replaceChildren(new Option("Tutti gli utenti", ""));
+    el("filtri-movimenti").classList.remove("d-none");
     const inventarioId = riga.dataset.id;
     const dataInventario = riga.dataset.data;
     const depositoInventario = riga.dataset.deposito;
@@ -1033,6 +1059,7 @@ document.getElementById("filtro-visualizza").addEventListener("change", function
     ++navigation;
     const valore = this.value;
 
+    el("filtri-movimenti").classList.toggle("d-none", valore !== "movimenti");
     if (valore === "movimenti") {
         document.getElementById("tabella-movimenti").classList.remove("d-none");
         document.getElementById("tabella-inventario-aggregato").classList.add("d-none");
