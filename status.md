@@ -1,3 +1,9 @@
+## 2027-01-02 - Gestione inventario
+
+- Ricerca unica per testo, codice e barcode con scansione, selezione annata e paginazione. La selezione viene invalidata modificando la ricerca o cambiando inventario.
+- Sistemati contrasto, avvisi, doppia apertura del dettaglio e ritorno dalle modali. La modifica carica identificativo e confezionamento del movimento corrente. La sostituzione di un import avviene dopo conferma nella stessa transazione del caricamento.
+- Verificati in Chromium locale con risposte simulate due cicli sulle sette modali a 390 e 1366 px, ricerca e input lettore. Su SQLite temporaneo verificati ricerca e inserimento con rilettura. Fotocamera fisica e import di produzione non provati. Nessuna migrazione.
+
 ## 2026-12-30 - Link di pagamento Nexi collegati a clienti e contabilità
 
 - Form generazione con ricerca cliente facoltativa, indipendente dal destinatario email; i link già emessi si possono associare successivamente. La home mostra tutti gli stati, associazione, stato contabile e ultimo controllo Nexi.

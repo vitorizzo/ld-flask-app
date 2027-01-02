@@ -7,7 +7,8 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 from flask_login import login_required, current_user
 from flask_wtf.csrf import generate_csrf
 from psycopg2 import IntegrityError
-from sqlalchemy import desc, func, or_
+from sqlalchemy import and_, case, desc, func, or_
+from tools.article_barcodes import barcode_family_filter
 
 from forms.forms import InventarioForm
 from extensions import db
@@ -60,6 +61,40 @@ def nuovo_inventario():
     })
 
 
+@inventario_bp.get("/articoli")
+@login_required
+def cerca_articoli():
+    term = request.args.get("q", "").strip()
+    page = max(1, request.args.get("page", 1, type=int))
+    if not term or len(term) > 160:
+        return jsonify(items=[], more=False, barcode=False)
+    family, exact = barcode_family_filter(term)
+    association = or_(Barcode.id_art == Articoli.id_art,
+                      and_(Barcode.id_art.is_(None), Barcode.cod_art == Articoli.cod_art))
+    matching_codes = db.session.query(Articoli.cod_art).join(Barcode, association).filter(
+        Barcode.cod_bar.startswith(term, autoescape=True))
+    condition = family if exact else or_(
+        Articoli.cod_art.icontains(term, autoescape=True),
+        Articoli.descrizione.icontains(term, autoescape=True),
+        Articoli.descrizione_aggiuntiva.icontains(term, autoescape=True),
+        Articoli.cod_art.in_(matching_codes))
+    rows = Articoli.query.filter(condition).order_by(
+        case((func.lower(Articoli.cod_art) == term.lower(), 0), else_=1),
+        Articoli.descrizione, Articoli.cod_art
+    ).offset((page - 1) * 20).limit(21).all()
+    codes = {}
+    if rows and not exact:
+        pairs = db.session.query(Articoli.cod_art, Barcode.cod_bar).join(Barcode, association).filter(
+            Articoli.cod_art.in_([r.cod_art for r in rows[:20]])).order_by(Barcode.cod_bar)
+        for code, barcode in pairs:
+            if barcode and (code not in codes or barcode.startswith(term)):
+                codes[code] = barcode
+    return jsonify(items=[dict(code=r.cod_art, name=r.descrizione or "",
+                               detail=r.descrizione_aggiuntiva or "", cpp=r.cpp or 1, ppc=r.ppc or 1,
+                               barcode=term if exact else codes.get(r.cod_art, ""))
+                          for r in rows[:20]], more=len(rows) > 20, barcode=exact)
+
+
 @inventario_bp.route('/inventario', methods=['GET', 'POST'])
 @login_required
 def inventario():
@@ -76,89 +111,62 @@ def inventario():
 
         if form.validate():
             logger.info("✅ Form valido!")
-            data_inv = form.data_inventario.data or date.today()
-            dep = form.deposito.data or "000"
-            is_valid = True
+            inventario = db.session.get(Inventario, request.form.get("inventario_id_attivo", type=int))
+            cod_art = form.cod_art.data
+            articolo = Articoli.query.filter_by(cod_art=cod_art).first()
+            if not inventario or inventario.data_inventario != form.data_inventario.data or inventario.deposito != form.deposito.data:
+                return jsonify(success=False, message="Seleziona di nuovo l’inventario."), 400
+            if not articolo or not form.quantita_inserita.data:
+                return jsonify(success=False, message="Seleziona un articolo e inserisci la quantità."), 400
+            dep = inventario.deposito
+            try:
+                nuovo_ppc = int(form.hidden_ppc.data or 1)
+                nuovo_cpp = int(form.hidden_cpp.data or 1)
+                if min(nuovo_ppc, nuovo_cpp) < 1:
+                    raise ValueError
+            except ValueError:
+                return jsonify(success=False, message="Verifica i valori di confezionamento."), 400
 
-            if form.cod_art.data == "":
-                flash("Inserire un Articolo", "warning")
-                is_valid = False
-
-            if form.quantita_inserita.data == 0 or form.quantita_inserita.data == "":
-                flash("Inserire una quantità", "warning")
-                is_valid = False
-
-            if is_valid:
-                inventario = Inventario.query.filter_by(data_inventario=data_inv).filter_by(deposito=dep).first()
-                if not inventario:
-                    inventario = Inventario(data_inventario=data_inv,deposito=dep)
-                    db.session.add(inventario)
-                    db.session.commit()
-
-                cod_art = form.cod_art.data
-                articolo = Articoli.query.get(cod_art) if cod_art else None
-
-                if not articolo and form.barcode_articolo.data:
-                    barcode = Barcode.query.filter_by(cod_bar=form.barcode_articolo.data).first()
-                    if barcode:
-                        articolo = Articoli.query.get(barcode.cod_art)
-
-                # Aggiorna PPC e CPP
-                try:
-                    nuovo_ppc = int(form.hidden_ppc.data or 1)
-                    nuovo_cpp = int(form.hidden_cpp.data or 1)
-                    if articolo:
-                        if articolo.pezzi_per_collo != nuovo_ppc:
-                            articolo.pezzi_per_collo = nuovo_ppc
-                        if articolo.colli_per_pedana != nuovo_cpp:
-                            articolo.colli_per_pedana = nuovo_cpp
-                        db.session.commit()
-                except:
-                    pass  # valori non validi o mancanti
-
-                # Salva riga inventario
-                riga = InventarioRiga(
-                    inventario_id=inventario.id,
-                    articolo_id=cod_art if articolo else None,
-                    descrizione_articolo=articolo.descrizione if articolo else form.descrizione_articolo.data,
-                    barcode_articolo=form.barcode_articolo.data,
-                    quantita_inserita=form.quantita_inserita.data,
-                    num_pedane=form.num_pedane.data,
-                    num_cartoni=form.num_cartoni.data,
-                    num_pezzi_sciolti=form.num_pezzi_sciolti.data,
-                    cpp=nuovo_cpp,
-                    ppc=nuovo_ppc,
-                    deposito=dep,
-                    utente_id=current_user.id,
-                    timestamp=datetime.now(),
-                    has_versions=False  # Inizialmente non ha versioni
-                )
-
-                db.session.add(riga)
-                db.session.flush()  # così riga.id è già disponibile senza commit
-
-                rigaversioni = InventarioRigaVersione(
-                    riga_id=riga.id,
-                    deposito=dep,
-                    quantita_inserita=form.quantita_inserita.data,
-                    num_pedane=form.num_pedane.data,
-                    num_cartoni=form.num_cartoni.data,
-                    num_pezzi_sciolti=form.num_pezzi_sciolti.data,
-                    utente_id=current_user.id,
-                    timestamp=datetime.now(),
-                    ppc=nuovo_ppc,
-                    cpp=nuovo_cpp
-                )
-
-                db.session.add(rigaversioni)
-                db.session.commit()
-
-                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                    return jsonify({"success": True, "message": "Record aggiunto correttamente!"})
-                else:
-                    flash("Conteggio inventario inserito con successo!", "success")
-                    return jsonify({"success": False, "message": "Problemi nell'inserimento: Record non aggiunto!"}), 400
-                    # return redirect(url_for('inventario.inventario', inv_id=inventario.id))
+            # Salva riga inventario
+            riga = InventarioRiga(
+                inventario_id=inventario.id,
+                articolo_id=cod_art,
+                id_art=articolo.id_art,
+                descrizione_articolo=articolo.descrizione,
+                barcode_articolo=form.barcode_articolo.data,
+                quantita_inserita=form.quantita_inserita.data,
+                num_pedane=form.num_pedane.data,
+                num_cartoni=form.num_cartoni.data,
+                num_pezzi_sciolti=form.num_pezzi_sciolti.data,
+                cpp=nuovo_cpp,
+                ppc=nuovo_ppc,
+                deposito=dep,
+                utente_id=current_user.id,
+                timestamp=datetime.now(),
+                has_versions=False  # Inizialmente non ha versioni
+            )
+            db.session.add(riga)
+            db.session.flush()  # così riga.id è già disponibile senza commit
+            rigaversioni = InventarioRigaVersione(
+                riga_id=riga.id,
+                deposito=dep,
+                quantita_inserita=form.quantita_inserita.data,
+                num_pedane=form.num_pedane.data,
+                num_cartoni=form.num_cartoni.data,
+                num_pezzi_sciolti=form.num_pezzi_sciolti.data,
+                utente_id=current_user.id,
+                timestamp=datetime.now(),
+                ppc=nuovo_ppc,
+                cpp=nuovo_cpp
+            )
+            db.session.add(rigaversioni)
+            db.session.commit()
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"success": True, "message": "Record aggiunto correttamente!"})
+            else:
+                flash("Conteggio inventario inserito con successo!", "success")
+                return jsonify({"success": False, "message": "Problemi nell'inserimento: Record non aggiunto!"}), 400
+                # return redirect(url_for('inventario.inventario', inv_id=inventario.id))
         else:
             logger.warning("❌ Form NON valido")
             logger.warning(form.errors)
@@ -276,7 +284,9 @@ def righe_inventario():
     except (TypeError, ValueError):
         return jsonify({"success": False, "error": "inventario_id mancante o non valido"}), 400
     righe = (
-        InventarioRiga.query
+        db.session.query(InventarioRiga, Articoli.descrizione, Articoli.descrizione_aggiuntiva, User.name, User.surname)
+        .select_from(InventarioRiga)
+        .outerjoin(User, User.id == InventarioRiga.utente_id)
         .join(Articoli, InventarioRiga.articolo_id == Articoli.cod_art)
         .filter(
             InventarioRiga.inventario_id == inventario_id,
@@ -291,14 +301,15 @@ def righe_inventario():
     )
 
     risultato = []
-    for r in righe:
+    for r, name, detail, first, last in righe:
         hv = ""
         if r.has_versions:
             hv = "*"
         risultato.append({
             "id": r.id,
             "cod_art": r.articolo_id,
-            "descrizione": articolo_by_idMov(r.id).json["descrizione"],
+            "descrizione": " ".join(filter(None, (name, detail))),
+            "username": " ".join(filter(None, (first, last))),
             "quantita": r.quantita_inserita,
             "utente_id": r.utente_id,
             "barcode": r.barcode_articolo,
@@ -678,6 +689,7 @@ def delete_fix_esistente():
 
 
 @inventario_bp.route("/importa_inventario", methods=["POST"])
+@login_required
 def importa_inventario():
     logger.info("📥 Route /importa_inventario chiamata")
     try:
@@ -686,7 +698,8 @@ def importa_inventario():
             return jsonify({"error": "Nessun JSON ricevuto"}), 400
 
         inventario_id = data.get("inventario_id")
-        file_inventario = data.get("filename")  # usa lo stesso nome che passi da JS
+        from routes.esportazioni_teamsystem import _resolve_export_file
+        _, _, file_inventario = _resolve_export_file(data.get("filename"))
 
         logger.debug(f"Parametri ricevuti: inventario_id={inventario_id}, file={file_inventario}")
 
@@ -694,12 +707,11 @@ def importa_inventario():
             logger.debug("ID inventario mancante")
             return jsonify({"success": False, "message": "ID inventario mancante"}), 400
 
-        existing = exists_import(inventario_id)
-        if existing:
-            logger.debug("Dati già importati per questo inventario")
-            return jsonify({"success": False, "message": "Dati già importati per questo inventario"}), 400
-
-        dep = Inventario.query.get(inventario_id).deposito
+        replace = data.get("replace") is True
+        inventario = Inventario.query.filter_by(id=inventario_id).with_for_update().first_or_404()
+        if exists_import(inventario_id) and not replace:
+            return jsonify(success=False, message="Dati già presenti. Riapri la selezione file."), 409
+        dep = inventario.deposito
         # 4️⃣ Legge il file CSV
         righe_importate = []
         csv_encoding = "utf-8"
@@ -770,6 +782,10 @@ def importa_inventario():
                     righe_importate.append(riga)
                     logger.debug(f"Riga importata: {riga}")
 
+        if not righe_importate:
+            return jsonify(success=False, message="Il file non contiene righe di inventario."), 400
+        if replace:
+            ImportInventari.query.filter_by(inventario_id=inventario_id).delete()
         # 5️⃣ Salva in DB
         db.session.bulk_save_objects(righe_importate)
 
@@ -862,6 +878,7 @@ def inventario_aggregato(inventario_id):
 
 
 @inventario_bp.route('/modifica_data/<int:id>', methods=['POST'])
+@login_required
 def modifica_data_inventario(id):
     data = request.get_json()
     nuova_data = data.get('nuova_data')
@@ -939,6 +956,7 @@ def elimina_movimento(inventario_id, id_mov):
 
 
 @inventario_bp.route('/dati_movimento/<int:inventario_id>/<string:id_mov>', methods=['GET'])
+@login_required
 def dati_movimento(inventario_id, id_mov):
     logger.info(f"Chiamata a route dati movimento {id_mov} su inventario {inventario_id}")
     try:
@@ -981,6 +999,7 @@ def normalize(v):
 
 
 @inventario_bp.route('/modifica_dati_movimento/<int:inventario_id>/<string:id_mov>', methods=['POST'])
+@login_required
 def modifica_dati_movimento(inventario_id, id_mov):
     logger.info(f"Chiamata a route modifica dati movimento {id_mov} su inventario {inventario_id}")
 
@@ -1021,6 +1040,7 @@ def modifica_dati_movimento(inventario_id, id_mov):
 
             versione = InventarioRigaVersione(
                 riga_id=riga.id,
+                deposito=riga.deposito,
                 utente_id=current_user.id,
                 quantita_inserita=nuovi_dati["quantita_inserita"],
                 num_pedane=nuovi_dati["num_pedane"],

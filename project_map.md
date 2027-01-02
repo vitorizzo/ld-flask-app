@@ -1,3 +1,8 @@
+## Gestione inventario (2027-01-02)
+
+- In routes/inventario.py la ricerca GET /inventario/articoli usa tools/article_barcodes.py come Prezzi rapidi e restituisce 20 risultati per pagina, barcode e coefficienti di confezionamento. Il salvataggio verifica inventario, data, deposito e articolo. Il dettaglio include i nomi utente nella query delle righe.
+- templates/inventario.html, static/js/inventario.js e static/css/inventario.css gestiscono ricerca, scanner condiviso, annate, quantità e sette modali Bootstrap montate sul body. Chiudendo una finestra secondaria si torna al dettaglio. La selezione file invia il consenso alla sostituzione solo alla conferma.
+
 ## Link di pagamento Nexi con cliente e pratica contabile (2026-12-30)
 
 - `AdministrationPaymentLink` ora si associa a un cliente e a una singola `CustomerPaymentCase`. Il campo cliente della pratica è facoltativo solo per `payment_link`, così un pagamento senza associazione resta in coda finché l'ufficio collega il cliente.

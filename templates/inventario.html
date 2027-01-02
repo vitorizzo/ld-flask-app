@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/inventario.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/inventario.css', v=app_version ~ '-inv2') }}">
 {% endblock %}
 
 {% block content %}
-<section class="welcome-section">
+<section class="ld-page ld-page-standard inventory-page">
     <h2>Gestione Inventario</h2>
 
     <!-- Selezione inventario -->
@@ -46,52 +46,28 @@
     </div>
 
     <form method="POST" action="{{ url_for('inventario.inventario') }}" id="form-inventario">
-        {{ form.hidden_tag() }}
+        {{ form.csrf_token }}
 
         <fieldset id="fieldset-inserimento" disabled>
         <input type="hidden" id="inventario-id-attivo" name="inventario_id_attivo">
 
-        <div class="form-group">
-            {{ form.barcode_articolo.label(class='form-label') }}
+        <div class="mt-3" id="inv-lookup">
+            <label for="inv-search-input" class="form-label">Cerca articolo</label>
             <div class="input-group">
-                {{ form.barcode_articolo(class='form-control', placeholder='Scansiona codice a barre', id='barcode') }}
-                <button type="button" class="btn btn-outline-secondary" id="scan-button">📷</button>
-                <button type="button" class="btn btn-outline-secondary" id="btn-cerca-barcode">
-                    <i class="bi bi-search"></i>
-                </button>
+                <input type="search" id="inv-search-input" class="form-control" autocomplete="off"
+                       maxlength="160" placeholder="Descrizione, codice articolo o barcode" aria-controls="inv-results">
+                <button type="button" class="btn btn-info" id="scan-button"><i class="bi bi-upc-scan"></i> Scansiona</button>
             </div>
-        </div>
-
-        <div class="form-group">
-            <label for="cod_art">Codice Articolo</label>
-            <div class="input-group">
-                <input type="text" id="cod_art" name="cod_art" class="form-control" placeholder="Codice articolo">
-                <button type="button" class="btn btn-outline-secondary" id="btn-cerca-articolo">
-                    <i class="bi bi-search"></i>
-                </button>
-            </div>
-        </div>
-
-        <!-- Ricerca alternativa per descrizione -->
-        <div class="mt-4 border rounded p-3 bg-light">
-            <h5 class="text-dark fw-bold">Oppure seleziona articolo da elenco:</h5>
-            <div class="input-group mb-2">
-                <span class="input-group-text"><i class="bi bi-search"></i></span>
-                <input type="text" id="inv-search-input" class="form-control" placeholder="Cerca per descrizione...">
-            </div>
-            <div class="form-check mb-2">
-                <input class="form-check-input" type="checkbox" id="inv-search-show-all" checked>
-                <label class="form-check-label fw-bold text-dark" for="inv-search-show-all">
-                    Mostra tutti gli articoli (anche senza giacenza)
-                </label>
-            </div>
-            <div id="inv-search-wrapper" class="card shadow-sm mb-3" style="display: none;">
-                <ul id="inv-search-list" class="list-group list-group-flush"></ul>
-            </div>
-            <div id="inv-search-pagination" class="d-flex justify-content-center" style="display: none;">
-                <button type="button" id="inv-search-prev" class="btn btn-outline-secondary me-2">◀</button>
-                <span id="inv-search-pageinfo" class="align-self-center fw-bold text-dark"></span>
-                <button type="button" id="inv-search-next" class="btn btn-outline-secondary ms-2">▶</button>
+            <input type="hidden" name="cod_art" id="cod_art">
+            <input type="hidden" name="barcode_articolo" id="barcode">
+            <div role="status" id="inv-status" class="mt-2"></div>
+            <div id="inv-results" hidden>
+                <div id="inv-search-list"></div>
+                <div class="d-flex justify-content-between align-items-center mt-2" id="inv-pages">
+                    <button type="button" id="inv-prev" class="btn btn-secondary">Precedente</button>
+                    <span id="inv-page"></span>
+                    <button type="button" id="inv-next" class="btn btn-secondary">Successiva</button>
+                </div>
             </div>
         </div>
 
@@ -151,7 +127,7 @@
                     <input type="hidden" id="data_inventario" name="data_inventario">
                     <input type="hidden" id="deposito" name="deposito">
                     <div class="mt-3 d-flex justify-content-center gap-2">
-                        {{ form.calcola(class="btn btn-secondary", id="calcola-formula") }}
+                        <button type="button" class="btn btn-secondary" id="calcola-formula">Calcola</button>
                     </div>
                 </div>
             </div>
@@ -164,7 +140,7 @@
 
 
         <div class="mt-3 d-flex justify-content-center gap-3">
-            <button type="submit" class="btn btn-info">{{ form.submit.label.text }}</button>
+            <button type="submit" disabled id="inv-save" class="btn btn-info">{{ form.submit.label.text }}</button>
             <button type="button" class="btn btn-secondary" id="pulisci-form">Pulisci Form</button>
         </div>
         </fieldset>
@@ -199,7 +175,7 @@
 
     <hr>
     <h5 class="mt-5">Inventari eseguiti</h5>
-    <table class="table table-bordered" id="tabella-inventari-eseguiti">
+    <div class="table-responsive"><table class="table table-bordered" id="tabella-inventari-eseguiti">
         <thead>
             <tr>
                 <th>ID</th>
@@ -215,12 +191,12 @@
             <!-- Popolata via JS -->
         </tbody>
     </table>
-    <!-- input nascosto -->
-    <input type="file" id="file-import" style="display:none;" accept=".csv,.xlsx,.txt">
+    </div>
+
 </section>
 
 <!-- Modal per la selezione della data -->
-<div class="modal fade" id="modalDataRettifica" tabindex="-1" aria-labelledby="modalDataRettificaLabel" aria-hidden="true">
+<div class="modal inventory-modal ld-modal ld-modal-standard" id="modalDataRettifica" tabindex="-1" aria-labelledby="modalDataRettificaLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
@@ -239,53 +215,8 @@
   </div>
 </div>
 
-<!-- Modal per scheda articolo -->
-<div class="modal fade" id="product-modal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">Scheda Articolo</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
-      </div>
-      <div class="modal-body p-0">
-        <iframe id="product-modal-iframe" src="" style="width: 100%; height: 500px; border: none;"></iframe>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Modal per selezione annata -->
-<div class="modal fade" id="annate-modal" tabindex="-1" aria-labelledby="annateModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">Seleziona annata</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
-      </div>
-      <div class="modal-body">
-        <ul class="list-group" id="lista-articoli-annate"></ul>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Modal full-screen per immagine -->
-<div class="modal fade" id="image-fullscreen-modal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-fullscreen">
-    <div class="modal-content bg-dark text-white">
-      <div class="modal-header border-0">
-        <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="Chiudi"></button>
-      </div>
-      <div class="modal-body d-flex justify-content-center align-items-center">
-        <img id="fullscreen-image" src="" alt="Immagine ingrandita" class="img-fluid" style="max-height: 90vh;">
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- 📦 Modale Dettaglio Inventario -->
-<div class="modal fade" id="modaleDettaglioInventario" tabindex="-1" data-inventario-id=""
-     aria-labelledby="modaleDettaglioLabel" aria-hidden="true">
+<div class="modal inventory-modal ld-modal ld-modal-standard" id="modaleDettaglioInventario" tabindex="-1" data-inventario-id=""
+     aria-labelledby="modaleTitoloInventario" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header bg-info text-white fw-bold">
@@ -293,10 +224,10 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
       </div>
       <div class="modal-body">
-        <div class="d-flex justify-content-between align-items-center mb-3  text-black">
+        <div class="d-flex justify-content-between flex-wrap gap-2 align-items-center mb-3  text-black">
           <div>
             <strong>ID Inventario:</strong> <span id="dettaglio-id-inventario"></span> |
-            <strong>Data:</strong> <span id="dettaglio-data-inventario"></span>
+            <strong>Data:</strong> <span id="dettaglio-data-inventario"></span> · Deposito <span id="dettaglio-deposito-inventario"></span>
           </div>
           <div>
             <label for="filtro-visualizza" class="form-label mb-0 me-2 text-black">Visualizza:</label>
@@ -322,7 +253,7 @@
               <th class="text-end">Quantità</th>
               <th class="text-end">Barcode</th>
               <th class="text-end">Utente</th>
-              <th class="text-end"></th>
+              <th>Storico</th><th>Azioni</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -334,7 +265,7 @@
             <tr>
               <th>Cod. Articolo</th>
               <th>Descrizione</th>
-              <th class="text-end">Quantità Totale</th>
+              <th class="text-end">Quantità Totale</th><th>Azioni</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -349,7 +280,7 @@
 </div>
 
 <!-- Modale per modifica data inventario -->
-<div class="modal fade" id="modaleModificaData" tabindex="-1" aria-labelledby="modaleModificaDataLabel" aria-hidden="true">
+<div class="modal inventory-modal ld-modal ld-modal-standard" id="modaleModificaData" tabindex="-1" aria-labelledby="modaleModificaDataLabel" aria-hidden="true">
   <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header bg-info text-white fw-bold">
@@ -370,7 +301,7 @@
 
 
 <!-- Modale: Dettaglio Movimenti Articolo -->
-<div class="modal fade" id="modaleMovimentiArticolo" tabindex="-1" aria-labelledby="modaleMovimentiArticoloLabel" aria-hidden="true">
+<div class="modal inventory-modal ld-modal ld-modal-standard" id="modaleMovimentiArticolo" tabindex="-1" aria-labelledby="modaleMovimentiArticoloLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header bg-info text-white fw-bold">
@@ -397,7 +328,7 @@
 </div>
 
 <!-- Modale: Storico Modifiche -->
-<div class="modal fade" id="modaleStoricoModifiche" tabindex="-1" aria-labelledby="modaleStoricoModificheLabel" aria-hidden="true">
+<div class="modal inventory-modal ld-modal ld-modal-standard" id="modaleStoricoModifiche" tabindex="-1" aria-labelledby="modaleStoricoModificheLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
 
@@ -436,7 +367,7 @@
 
 
 <!-- Modale: Modifica Movimento Articolo -->
-<div class="modal fade" id="modaleModificaMovimentoArticolo" tabindex="-1" aria-labelledby="modaleModificaMovimentoArticoloLabel" aria-hidden="true">
+<div class="modal inventory-modal ld-modal ld-modal-standard" id="modaleModificaMovimentoArticolo" tabindex="-1" aria-labelledby="modaleModificaMovimentoArticoloLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header bg-info text-white fw-bold">
@@ -451,7 +382,7 @@
           <div class="mb-3">
             <label id="modQuantitaInseritaLabel" for="modQuantitaInserita" class="form-label text-black">Quantità Inserita</label>
             <input type="number" class="form-control" id="modQuantitaInserita" required>
-            <button type="button" class="btn btn-info mt-2" id="modCalcolaFormula">Modifica</button>
+            <button type="button" class="btn btn-info mt-2" id="modCalcolaFormula">Calcola da pedane e cartoni</button>
             <div id="formCalcoloQuantita" class="mt-3 d-none">
             <div class="col-md-8">
                 <div class="form-group mt-3">
@@ -500,7 +431,7 @@
 </div>
 
 <!-- Modal Selezione File -->
-<div class="modal fade" id="modalSelezioneFile" tabindex="-1" aria-labelledby="modalSelezioneFileLabel" aria-hidden="true">
+<div class="modal inventory-modal ld-modal ld-modal-standard" id="modalSelezioneFile" tabindex="-1" aria-labelledby="modalSelezioneFileLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
       <div class="modal-header">
@@ -537,10 +468,9 @@
 
 
 {% block extra_js %}
-<script src="https://unpkg.com/@zxing/library@latest"></script>
-<script src="{{ url_for('static', filename='js/scanner.js') }}"></script>
-<script src="{{ url_for('static', filename='js/search_by_description.js') }}"></script>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="{{ url_for('static', filename='js/scanner.js', v=app_version ~ '-barcode-choice2') }}"></script>
 <script src="{{ url_for('static', filename='js/carosello.js') }}"></script>
-<script src="{{ url_for('static', filename='js/inventario.js') }}"></script>
+<script src="{{ url_for('static', filename='js/inventario.js', v=app_version ~ '-inv2') }}"></script>
 {% endblock %}
 
