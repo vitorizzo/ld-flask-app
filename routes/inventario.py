@@ -116,23 +116,30 @@ def inventario():
             cod_art = form.cod_art.data
             articolo = Articoli.query.filter_by(cod_art=cod_art).first()
             if not inventario or inventario.data_inventario != form.data_inventario.data or inventario.deposito != form.deposito.data:
-                return jsonify(success=False, message="Seleziona di nuovo l’inventario."), 400
-            if not articolo or not form.quantita_inserita.data:
-                return jsonify(success=False, message="Seleziona un articolo e inserisci la quantità."), 400
+                return jsonify(success=False, field="inventario_id_attivo", message="Seleziona di nuovo l’inventario."), 400
+            if not articolo:
+                return jsonify(success=False, field="cod_art", message="Seleziona un articolo valido."), 400
+            if not form.quantita_inserita.data:
+                return jsonify(success=False, field="quantita_inserita", message="Inserisci la quantità."), 400
             dep = inventario.deposito
             try:
                 nuovo_ppc = int(form.hidden_ppc.data or 1)
-                nuovo_cpp = int(form.hidden_cpp.data or 1)
-                if min(nuovo_ppc, nuovo_cpp) < 1:
+                if not 1 <= nuovo_ppc <= 2147483647:
                     raise ValueError
             except ValueError:
-                return jsonify(success=False, message="Verifica i valori di confezionamento."), 400
+                return jsonify(success=False, field="hidden_ppc", message="Correggi i pezzi per collo."), 400
+            try:
+                nuovo_cpp = int(form.hidden_cpp.data or 1)
+                if not 1 <= nuovo_cpp <= 2147483647:
+                    raise ValueError
+            except ValueError:
+                return jsonify(success=False, field="hidden_cpp", message="Correggi i colli per pedana."), 400
 
             if "formula_quantita" in request.form:
                 try:
                     conteggio = parse_quantity(request.form["formula_quantita"], nuovo_cpp, nuovo_ppc)
                 except ValueError as exc:
-                    return jsonify(success=False, message=str(exc)), 400
+                    return jsonify(success=False, field="formula_quantita", message=str(exc)), 400
             else:
                 # Compatibilità con le pagine aperte prima dell'aggiornamento.
                 conteggio = dict(quantita_inserita=form.quantita_inserita.data,

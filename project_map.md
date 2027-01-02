@@ -1,3 +1,7 @@
+## 2027-01-02 - Inserimento inventario da tastiera
+
+- static/js/inventario.js usa requestSubmit per Invio e associa gli errori locali e server ai controlli visibili del form inventario. routes/inventario.py restituisce field oppure form_errors. Stili in static/css/inventario.css e vincoli in templates/inventario.html.
+
 ## 2027-01-02 - Quantità inventario
 
 - tools/inventory_quantity.py ricalcola le quantità per routes/inventario.py. static/js/inventario.js sincronizza il campo formula e i controlli in templates/inventario.html. Migrazione af71c9d2b830 aggiunge formula_quantita nullable a inventario_righe e inventario_righe_versioni. Per coefficienti multipli il rispettivo cpp o ppc è NULL. Test in tests/test_inventory_quantity.py.

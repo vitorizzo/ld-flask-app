@@ -12,6 +12,19 @@
     font-weight: 650;
 }
 .inventory-page h2 { margin-bottom: 1.25rem; }
+.inventory-page [data-entry-error] {
+    border-color: #b51c30 !important;
+    outline: 2px solid #b51c30;
+    outline-offset: 1px;
+    background-color: #fff4f4 !important;
+    scroll-margin-block: 6rem;
+}
+.inventory-page .inventory-error {
+    color: #a01427 !important;
+    font-weight: 600;
+    margin-top: .4rem;
+}
+.inventory-page #quantita_inserita[data-entry-error] ~ #quantita_inserita-result.text-danger { display: none; }
 .inventory-page fieldset { min-width: 0; }
 .inventory-page fieldset:disabled { opacity: 1; }
 :is(.inventory-page,.inventory-modal) :is(.form-control,.form-select,option) {

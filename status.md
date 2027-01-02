@@ -1,3 +1,7 @@
+## 2027-01-02 - Inserimento inventario da tastiera
+
+- Invio sui campi quantità, pedane, colli e pezzi sciolti salva una volta e torna alla ricerca dopo la conferma. Gli errori sono indicati accanto ai campi con focus sul primo da correggere.
+
 ## 2027-01-02 - Quantità inventario
 
 - Quantità smart in inserimento e modifica. Somme di pezzi, colli e pedane con x, X, × e *. Totale e confezioni si aggiornano in tempo reale. La formula completa resta nel movimento e nello storico, anche con confezioni diverse.

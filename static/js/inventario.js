@@ -146,6 +146,14 @@ function quantityEditor(modal) {
     for (const f of [np,nc,ps]) f.oninput = fromControls;
     apply.onclick = fromControls;
     for (const span of [cpp,ppc]) {
+        span.tabIndex = 0;
+        span.setAttribute("role", "button");
+        span.onkeydown = event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                if (!event.repeat) span.click();
+            }
+        };
         span.onclick = span.nextElementSibling.onclick = () => {
             if (apply.disabled || span.closest("fieldset:disabled")) return;
             const value = Number(prompt("Nuovo valore",span.textContent));
@@ -153,6 +161,7 @@ function quantityEditor(modal) {
             if (span === cpp) defaultCpp = value;
             else defaultPpc = value;
             span.textContent = value;
+            clearEntryError(span);
             fromControls();
         };
     }
@@ -180,23 +189,50 @@ function quantityEditor(modal) {
 const quantity = quantityEditor(false);
 const editQuantity = quantityEditor(true);
 
+const errorSelector = ".inventory-page [data-entry-error]";
+function firstEntryError() {
+    return document.querySelector(errorSelector);
+}
+function clearEntryError(field) {
+    if (!field.dataset.entryError) return;
+    el(field.dataset.entryError)?.remove();
+    field.removeAttribute("aria-invalid");
+    field.removeAttribute("aria-errormessage");
+    delete field.dataset.entryError;
+}
+function clearEntryErrors() {
+    document.querySelectorAll(errorSelector).forEach(clearEntryError);
+}
+function markError(field, message) {
+    clearEntryError(field);
+    const note = document.createElement("div");
+    note.id = field.id + "-error";
+    note.className = "inventory-error";
+    note.setAttribute("role", "alert");
+    note.textContent = message;
+    field.dataset.entryError = note.id;
+    field.setAttribute("aria-invalid", "true");
+    field.setAttribute("aria-errormessage", note.id);
+    (field.closest(".input-group, label") || field).after(note);
+}
+
 function resetCampiArticoloCompleto() {
+    clearEntryErrors();
     closeResults();
     input.value = status.textContent = el("cod_art").value = el("barcode").value = "";
-    el("inv-save").disabled = true;
     quantity.load();
     el("contenitore-immagini-articolo").replaceChildren();
     el("riepilogo-articolo-wrapper").style.display = "none";
 }
 
 function selectArticle(item) {
+    const draft = el("cod_art").value ? "" : el("quantita_inserita").value;
     resetCampiArticoloCompleto();
     input.value = item.code;
     status.textContent = [item.name, item.detail, item.barcode].filter(Boolean).join(" · ");
     el("cod_art").value = item.code;
     el("barcode").value = item.barcode;
-    quantity.load({cpp:item.cpp, ppc:item.ppc});
-    el("inv-save").disabled = false;
+    quantity.load({cpp:item.cpp, ppc:item.ppc, formula_quantita:draft});
     el("quantita_inserita").focus();
     pending = new AbortController();
     const {signal} = pending;
@@ -421,20 +457,70 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 
-    el("form-inventario").onsubmit = async event => {
+    const form = el("form-inventario");
+    const amount = el("quantita_inserita");
+    const counts = ["num_pedane","num_cartoni","num_pezzi_sciolti"].map(el);
+    const countError = "Inserisci un numero intero da 0 a 2147483647.";
+    const articleError = "Cerca e seleziona un articolo dall’elenco.";
+    const inventoryError = "Seleziona di nuovo l’inventario.";
+    const amountError = "Inserisci una quantità, ad esempio 2x6 + 3.";
+    form.noValidate = true;
+    form.addEventListener("input", event => {
+        if (event.target === input) clearEntryError(input);
+        if (event.target === amount || counts.includes(event.target)) {
+            for (const f of counts) if (f.validity.valid) clearEntryError(f);
+            if (amount.validity.valid) clearEntryError(amount);
+        }
+    });
+    form.addEventListener("keydown", event => {
+        if (event.key !== "Enter" || event.isComposing ||
+            (event.target !== amount && !counts.includes(event.target))) return;
         event.preventDefault();
-        if (fieldset.disabled || !el("cod_art").value || !activeId()) return;
-        const form = event.target;
-        if (!form.reportValidity()) return;
+        if (!event.repeat && !fieldset.disabled) form.requestSubmit(el("inv-save"));
+    });
+    function validateEntry() {
+        clearEntryErrors();
+        if (!activeId() || !el("data_inventario").value || !el("deposito").value)
+            markError(selectInventario, inventoryError);
+        if (!el("cod_art").value) markError(input, articleError);
+        const invalidCounts = counts.filter(f => !f.validity.valid);
+        for (const f of invalidCounts) markError(f, countError);
+        if (!invalidCounts.length && !amount.validity.valid)
+            markError(amount, amount.value.trim() ? amount.validationMessage : amountError);
+        return firstEntryError();
+    }
+    function serverErrors(data) {
+        const fields = {
+            inventario_id_attivo: selectInventario, deposito: selectInventario, data_inventario: selectInventario,
+            cod_art: input, barcode_articolo: input, descrizione_articolo: input,
+            quantita_inserita: amount, formula_quantita: amount, hidden_cpp: el("cpp"), hidden_ppc: el("ppc"),
+            ...Object.fromEntries(counts.map(f => [f.id, f]))
+        };
+        for (const [name, messages] of Object.entries(data.form_errors || {})) {
+            const field = fields[name];
+            if (field) markError(field, Array.isArray(messages) ? messages.join(" ") : messages);
+        }
+        if (data.field && fields[data.field]) markError(fields[data.field], data.message);
+    }
+    form.onsubmit = async event => {
+        event.preventDefault();
+        if (fieldset.disabled) return;
+        const invalid = validateEntry();
+        if (invalid) return invalid.focus();
+        const total = quantity.payload().quantita_inserita;
         const payload = new FormData(form);
-        payload.set("quantita_inserita", quantity.payload().quantita_inserita);
+        payload.set("quantita_inserita", total);
         payload.set("submit","1");
         fieldset.disabled = selectInventario.disabled = el("crea-inventario-btn").disabled = true;
         try {
             payload.set("csrf_token", await getCsrfToken());
             const response = await fetch(form.action, {method:"POST",body:payload,headers:{"X-Requested-With":"XMLHttpRequest"}});
             const data = await response.json();
-            if (!data.success) throw new Error(data.message);
+            if (!data.success) {
+                serverErrors(data);
+                if (firstEntryError()) return;
+                throw new Error(data.message);
+            }
             resetCampiArticoloCompleto();
             caricaUltimiInseriti(activeId());
             aggiornaTabellaInventariEseguiti();
@@ -443,7 +529,9 @@ document.addEventListener("DOMContentLoaded", () => {
             showPopupAlert(error.message || "Errore durante l’inserimento.", "danger");
         } finally {
             fieldset.disabled = selectInventario.disabled = el("crea-inventario-btn").disabled = false;
-            if (!el("cod_art").value) input.focus();
+            const invalid = firstEntryError();
+            if (invalid) invalid.focus();
+            else if (!el("cod_art").value) input.focus();
         }
     };
     selectInventario.onchange = async () => {

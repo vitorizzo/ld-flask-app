@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/inventario.css', v=app_version ~ '-inv2') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/inventario.css', v=app_version ~ '-inv3') }}">
 {% endblock %}
 
 {% block content %}
@@ -99,7 +99,7 @@
             <div class="col-md-8">
                 <div class="form-group">
                     {{ form.quantita_inserita.label(class='form-label') }}
-                    <input type="text" class="form-control" id="quantita_inserita" name="formula_quantita" required
+                    <input type="text" class="form-control" id="quantita_inserita" enterkeyhint="send" name="formula_quantita" required
                            autocomplete="off" placeholder="Es. 1x84x6 + 2x6 + 3" aria-describedby="quantita_inserita-result">
                     <div class="mt-1 fw-bold" id="quantita_inserita-result" aria-live="polite"></div>
                 </div>
@@ -111,17 +111,17 @@
                             <label id="cpp-label" for="cpp">
                                 Pedane (CPP <span id="cpp" class="editable">1</span>) <i class="fas fa-pencil-alt editable"></i>
                             </label>
-                            {{ form.num_pedane(class="form-control", id="num_pedane") }}
+                            {{ form.num_pedane(class="form-control", id="num_pedane", min=0, max=2147483647, enterkeyhint="send") }}
                         </div>
                         <div class="col-md-4">
                             <label id="pcc-label" for="ppc">
                                 Colli (PPC <span id="ppc" class="editable">1</span>) <i class="fas fa-pencil-alt editable"></i>
                             </label>
-                            {{ form.num_cartoni(class="form-control", id="num_cartoni") }}
+                            {{ form.num_cartoni(class="form-control", id="num_cartoni", min=0, max=2147483647, enterkeyhint="send") }}
                         </div>
                         <div class="col-md-4">
                             {{ form.num_pezzi_sciolti.label }}
-                            {{ form.num_pezzi_sciolti(class="form-control", id="num_pezzi_sciolti") }}
+                            {{ form.num_pezzi_sciolti(class="form-control", id="num_pezzi_sciolti", min=0, max=2147483647, enterkeyhint="send") }}
                         </div>
                     </div>
                     <input type="hidden" name="hidden_cpp" id="hidden_cpp" value="1">
@@ -142,7 +142,7 @@
 
 
         <div class="mt-3 d-flex justify-content-center gap-3">
-            <button type="submit" disabled id="inv-save" class="btn btn-info">{{ form.submit.label.text }}</button>
+            <button type="submit" id="inv-save" class="btn btn-info">{{ form.submit.label.text }}</button>
             <button type="button" class="btn btn-secondary" id="pulisci-form">Pulisci Form</button>
         </div>
         </fieldset>
@@ -486,6 +486,6 @@
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="{{ url_for('static', filename='js/scanner.js', v=app_version ~ '-barcode-choice2') }}"></script>
 <script src="{{ url_for('static', filename='js/carosello.js') }}"></script>
-<script src="{{ url_for('static', filename='js/inventario.js', v=app_version ~ '-inv4') }}"></script>
+<script src="{{ url_for('static', filename='js/inventario.js', v=app_version ~ '-inv5') }}"></script>
 {% endblock %}
 
