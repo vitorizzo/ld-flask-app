@@ -222,7 +222,7 @@ function resetCampiArticoloCompleto() {
     input.value = status.textContent = el("cod_art").value = el("barcode").value = "";
     quantity.load();
     el("contenitore-immagini-articolo").replaceChildren();
-    el("riepilogo-articolo-wrapper").style.display = "none";
+    el("riepilogo-articolo-wrapper").hidden = true;
 }
 
 function selectArticle(item) {
@@ -247,16 +247,25 @@ function selectArticle(item) {
             if (!signal.aborted) showPopupAlert("Alcuni dettagli articolo non sono disponibili.", "warning");
         }
     };
-    load("immagine_articolo/" + code, data => creaCaroselloImmagini(data.img_urls || []));
+    load("immagine_articolo/" + code, data => {
+        creaCaroselloImmagini(data.img_urls || []);
+        for (const button of el("contenitore-immagini-articolo").querySelectorAll(".carousel-btn")) {
+            button.type = "button";
+            button.setAttribute("aria-label", button.classList.contains("prev") ? "Immagine precedente" : "Immagine successiva");
+        }
+    });
     load("riepilogo_varianti/" + code + "?inventario_id=" + activeId(), data => {
         const tbody = el("riepilogo-articolo-table").tBodies[0];
         tbody.replaceChildren();
+        el("inv-parent-code").textContent = item.code.split("-")[0];
+        data.varianti.sort((a, b) => b.rilevata - a.rilevata || a.cod_art.localeCompare(b.cod_art, "it", {numeric:true}));
         for (const row of data.varianti) {
             const tr = tbody.insertRow();
             for (const value of [row.cod_art,row.giacenza,row.rilevata,row.differenza]) tr.insertCell().textContent = value;
             tr.lastChild.className = Number(row.differenza) ? "text-danger" : "text-success";
         }
-        el("riepilogo-articolo-wrapper").style.display = "block";
+        el("riepilogo-articolo-wrapper").hidden = false;
+        tbody.closest(".inv-variants-scroll").scrollTop = 0;
     });
 }
 

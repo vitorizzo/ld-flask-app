@@ -66,6 +66,63 @@
 .inventory-page .table-responsive { max-width: 100%; }
 #tabella-inventari-eseguiti tbody, #tabella-file-export tbody { cursor: pointer; }
 #tabella-inventari-eseguiti td:last-child { min-width: 13rem; }
+/* Solo i campi determinano l'altezza della riga su desktop. */
+.inv-entry {
+    display: grid;
+    grid-template-columns: 1fr 1fr 2fr;
+    gap: 1rem;
+}
+.inv-entry > * { min-width: 0; }
+.inv-entry > :not(.inv-fields) { contain: size; min-height: 0; }
+.inv-fields { grid-column: 3; }
+.inv-entry .carousel-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+.inv-entry .carousel-track { flex: 1; min-height: 0; }
+.inv-entry .carousel-image { width: 100%; height: 100%; object-fit: contain; }
+.inv-entry .carousel-btn { color: #402824; padding: .2rem .45rem; }
+.inv-entry .carousel-track:has(> :only-child) ~ * { display: none; }
+#riepilogo-articolo-wrapper:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #d5ccc8;
+    border-radius: .65rem;
+    overflow: hidden;
+}
+#inv-parent-code {
+    margin: 0;
+    padding: .55rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #fff;
+    background: #4a2c2a;
+    overflow-wrap: anywhere;
+}
+.inv-variants-scroll { overflow: auto; }
+#riepilogo-articolo-table td.text-danger { color: #a01427 !important; }
+#riepilogo-articolo-table {
+    margin-top: 0;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+#riepilogo-articolo-table th { position: sticky; top: 0; white-space: nowrap; }
+#riepilogo-articolo-table :is(th,td) { padding: .4rem .24rem; }
+#riepilogo-articolo-table :is(th,td):first-child { text-align: left; overflow-wrap: anywhere; }
+#riepilogo-articolo-table td:nth-child(3) { font-weight: 700; }
+@media (max-width: 991px) {
+    .inv-entry { grid-template-columns: 1fr 2fr; gap: .6rem; }
+    .inv-entry > :not(.inv-fields) { height: 11rem; }
+    .inv-entry > .carosello-img-articolo:empty { display: none; }
+    .inv-entry > .carosello-img-articolo:empty + #riepilogo-articolo-wrapper { grid-column: 1 / -1; }
+    .inv-fields { grid-column: 1 / -1; }
+    .inv-entry .carousel-btn { top: auto; bottom: 0; transform: none; font-size: 1rem; }
+    .inv-entry .carousel-btn.prev { left: 0; }
+    .inv-entry .carousel-btn.next { right: 0; }
+    .inv-entry .carousel-dots { visibility: hidden; }
+}
 #inv-status { color: #164e46; font-weight: 600; overflow-wrap: anywhere; }
 #inv-search-list { max-height: 36dvh; overflow-y: auto; }
 #inv-search-list button {

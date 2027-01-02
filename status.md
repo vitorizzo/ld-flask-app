@@ -1,3 +1,7 @@
+## 2027-01-02 - Disposizione inserimento inventario
+
+- Inserimento a tre colonne su desktop, con immagine, varianti e campi nel rapporto 25/25/50. Le varianti sono ordinate per quantità rilevata decrescente sotto il codice madre. Su mobile i campi seguono immagine e tabella.
+
 ## 2027-01-02 - Inserimento inventario da tastiera
 
 - Invio sui campi quantità, pedane, colli e pezzi sciolti salva una volta e torna alla ricerca dopo la conferma. Gli errori sono indicati accanto ai campi con focus sul primo da correggere.

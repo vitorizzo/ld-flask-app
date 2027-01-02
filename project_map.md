@@ -1,3 +1,7 @@
+## 2027-01-02 - Disposizione inserimento inventario
+
+- La griglia .inv-entry in templates/inventario.html e static/css/inventario.css limita immagine e varianti all’altezza dei campi su desktop. selectArticle in static/js/inventario.js usa il prefisso prima del trattino come /search/riepilogo_varianti e ordina le varianti per rilevata decrescente e codice a parità.
+
 ## 2027-01-02 - Inserimento inventario da tastiera
 
 - static/js/inventario.js usa requestSubmit per Invio e associa gli errori locali e server ai controlli visibili del form inventario. routes/inventario.py restituisce field oppure form_errors. Stili in static/css/inventario.css e vincoli in templates/inventario.html.

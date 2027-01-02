@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/inventario.css', v=app_version ~ '-inv3') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/inventario.css', v=app_version ~ '-inv4') }}">
 {% endblock %}
 
 {% block content %}
@@ -71,32 +71,25 @@
             </div>
         </div>
 
-        <div class="row mt-4 align-items-start">
-            <!-- 📊 Riquadro dati riepilogo -->
-            <div class="col-md-12 mt-3" id="riepilogo-articolo-wrapper" style="display: none;">
-                <div class="card border-info">
-                    <div class="card-header bg-info text-white fw-bold">Riepilogo varianti articolo</div>
-                    <div class="card-body p-2">
-                        <div class="table-responsive">
-                            <table class="table table-sm table-bordered mb-0" id="riepilogo-articolo-table">
-                                <thead>
-                                    <tr class="text-center">
-                                        <th>Cod. Articolo</th>
-                                        <th>Giacenza</th>
-                                        <th>Q.tà Rilevata</th>
-                                        <th>Diff.</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <!-- Popolato via JS -->
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+        <div class="inv-entry mt-3">
+            <div id="contenitore-immagini-articolo" class="carosello-img-articolo"></div>
+            <div id="riepilogo-articolo-wrapper" hidden>
+                <h3 id="inv-parent-code"></h3>
+                <div class="inv-variants-scroll">
+                    <table class="table table-sm mb-0" id="riepilogo-articolo-table" aria-labelledby="inv-parent-code">
+                        <thead>
+                            <tr>
+                                <th scope="col">Codice</th>
+                                <th scope="col" title="Giacenza">Giac.</th>
+                                <th scope="col" title="Quantità rilevata" aria-sort="descending">Ril. ↓</th>
+                                <th scope="col" title="Differenza">Diff.</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
                 </div>
             </div>
-            <!-- 📦 Sezione campi input (70%) -->
-            <div class="col-md-8">
+            <div class="inv-fields">
                 <div class="form-group">
                     {{ form.quantita_inserita.label(class='form-label') }}
                     <input type="text" class="form-control" id="quantita_inserita" enterkeyhint="send" name="formula_quantita" required
@@ -128,22 +121,13 @@
                     <input type="hidden" name="hidden_ppc" id="hidden_ppc" value="1">
                     <input type="hidden" id="data_inventario" name="data_inventario">
                     <input type="hidden" id="deposito" name="deposito">
-                    <div class="mt-3 d-flex justify-content-center gap-2">
-                        <button type="button" class="btn btn-secondary" id="calcola-formula">Calcola</button>
-                    </div>
+                </div>
+                <div class="mt-3 d-flex flex-wrap justify-content-end gap-2">
+                    <button type="button" class="btn btn-secondary me-auto" id="calcola-formula">Calcola</button>
+                    <button type="submit" id="inv-save" class="btn btn-info">{{ form.submit.label.text }}</button>
+                    <button type="button" class="btn btn-secondary" id="pulisci-form">Pulisci form</button>
                 </div>
             </div>
-
-            <!-- 🖼️ Sezione immagine prodotto (30%) -->
-            <div class="col-md-4 text-center">
-                <div id="contenitore-immagini-articolo" class="carosello-img-articolo" style="width: 100%; margin-top: 1em;"></div>
-            </div>
-        </div>
-
-
-        <div class="mt-3 d-flex justify-content-center gap-3">
-            <button type="submit" id="inv-save" class="btn btn-info">{{ form.submit.label.text }}</button>
-            <button type="button" class="btn btn-secondary" id="pulisci-form">Pulisci Form</button>
         </div>
         </fieldset>
     </form>
@@ -486,6 +470,6 @@
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="{{ url_for('static', filename='js/scanner.js', v=app_version ~ '-barcode-choice2') }}"></script>
 <script src="{{ url_for('static', filename='js/carosello.js') }}"></script>
-<script src="{{ url_for('static', filename='js/inventario.js', v=app_version ~ '-inv5') }}"></script>
+<script src="{{ url_for('static', filename='js/inventario.js', v=app_version ~ '-inv6') }}"></script>
 {% endblock %}
 
